@@ -248,8 +248,24 @@ journey
 
 ### 技術前提（L2 の境界で確認。設計の産物ではなく与件）
 
-L2 要件定義が閉じ、L3・L4 の段が合意されたあとに確認して、この表を埋める。L1 の時点で決まっている与件は、上の表の「提供形態: Web アプリ」と「AI による抽出」だけである。
+2026-10-18 の L2 の境界で確認した。出どころの「与件」は SALT2 の教材と Sprint2 のお題による指定。メジャーバージョンは教材・お題が名指ししたものだけを書き、それ以外の版は土台作成時に選定する。
 
 | 項目 | 内容 | 出どころ | 使う段 |
 |------|------|---------|--------|
-| 選定した版（土台作成後に追記） | — （土台作成後に追記） | 土台作成時に選定 | — （正はロックファイル） |
+| 全体構成 | フロントエンドとバックエンドを分離し、リポジトリ直下に frontend/ と backend/ を置く | 与件 | L3 画面構成, L4 全段 |
+| フロントエンド: フレームワーク | Vite + React 19 + TypeScript の SPA。ルーティングは react-router-dom | 与件（React のメジャー 19 は与件） | L3 画面構成（モックの媒体を決める） |
+| フロントエンド: CSS の方式 / 部品キット | emotion（@emotion/react, @emotion/styled）／ Material UI v9 | 与件（Material UI のメジャー 9 は与件） | L3 画面構成 |
+| フロントエンド: 状態管理 | サーバー状態は TanStack Query v5、クライアント状態は React Context と useState | 与件（TanStack Query のメジャー 5 は与件） | L3 画面構成, L4 API・IPO 契約 |
+| データストア: 種類 / エンジン | リレーショナル / PostgreSQL 18。ローカルは Docker Compose、本番は AWS RDS for PostgreSQL | 与件（PostgreSQL のメジャー 18 は与件） | L4 データモデル（変種: relational）, L4 インフラ・実行環境 |
+| データアクセス | ORM は SQLAlchemy 2、ドライバは psycopg 3、マイグレーションは Alembic | 与件（SQLAlchemy のメジャー 2、psycopg のメジャー 3 は与件） | L4 データモデル |
+| 境界の方式 | HTTP + JSON。API 仕様は OpenAPI を正本とし、フロントエンドの API クライアントは orval で OpenAPI から自動生成する | 与件 | L4 API・IPO 契約（変種: HTTP+JSON） |
+| バックエンドの言語・構成 | Python + FastAPI。API・サービス・リポジトリの3層構成 | 与件 | L4 API・IPO 契約 |
+| 認証の方式 | JWT を httpOnly Cookie で扱う | 与件 | L4 API・IPO 契約, L4 インフラ・実行環境 |
+| AI 抽出: サービス / モデル | 未定 — L4 API・IPO 契約で決める（お題では OpenAI API・Claude API・Gemini API のいずれも使用可。どれを使うかはチームで決める） | 与件（候補の範囲）／ チームで未決定 | L4 API・IPO 契約, L4 インフラ・実行環境 |
+| AI 抽出: 呼び出し方 | AI API はバックエンド（FastAPI）からのみ呼び出し、ブラウザから直接呼び出さない。出力は Structured Output を使い、Pydantic のモデルで検証する | 与件 | L4 API・IPO 契約 |
+| AI 抽出: 原文の扱い | 外部 AI サービスへの実際の議事録原文の送信は、許可と取り扱い条件の確認が済むまで行なわない。開発時は架空のテストデータを使う | L2 Q25 で合意（送信可否は〔要確認〕） | L4 API・IPO 契約, L4 インフラ・実行環境 |
+| 実行場所 | AWS。フロントエンドは nginx コンテナ、バックエンドは ECS Fargate Spot で、両者は同一 ECS タスク内のサイドカー構成。コンテナイメージは Amazon ECR、ロードバランサーは ALB、データベースは Amazon RDS、秘密情報は SSM Parameter Store、ログ・監視は Amazon CloudWatch | 与件 | L4 インフラ・実行環境（引き継ぐ） |
+| AWS アカウント / IAM の具体設定 | 未定 — L4 インフラ・実行環境で決める（担当 B のインフラ設計で確認する） | チームで未決定 | L4 インフラ・実行環境 |
+| IaC / CI/CD | Terraform ／ GitHub Actions | 与件 | L4 インフラ・実行環境 |
+| テスト | フロントエンドは Vitest と React Testing Library、バックエンドは pytest | 与件 | 検証設計 |
+| 選定した版（土台作成後に追記） | フロントエンド（2026-10-18 確認）: react / react-dom 19.3.1、@mui/material・@mui/icons-material 9.5.0、@emotion/react 11.14.0・@emotion/styled 11.14.1、react-router-dom 7.18.4、@tanstack/react-query 5.104.4、vite 8.3.4、@vitejs/plugin-react 6.1.2、typescript 6.0.3（最新の 7 系から下げた理由は ADR-001）。バックエンドは土台作成後に追記 | 土台作成時に選定 | — （正はロックファイル `frontend/package-lock.json`） |
