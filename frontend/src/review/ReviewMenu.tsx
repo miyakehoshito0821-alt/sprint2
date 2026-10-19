@@ -78,7 +78,7 @@ export function ReviewMenu() {
               </button>
             ))}
             <button onClick={() => { setUser(null); navigate('/login'); }} style={btn(false)}>
-              ログアウトしてログイン画面へ（初回ログインの確認は 山本 さくら で）
+              ログアウトしてログイン画面へ（初回ログインの確認は 中村 美咲 で）
             </button>
           </section>
 

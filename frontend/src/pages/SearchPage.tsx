@@ -12,7 +12,7 @@ import { kindLabel } from '../components/labels';
 export function SearchPage() {
   const me = useMe();
   const navigate = useNavigate();
-  const [q, setQ] = useState('オンボーディング');
+  const [q, setQ] = useState('通知');
   const [meetingId, setMeetingId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -28,7 +28,7 @@ export function SearchPage() {
           <TextField
             data-id="S-10.E-01"
             data-f="F-21"
-            placeholder="キーワード（例: 価格ページ）"
+            placeholder="キーワード（例: リリースノート）"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchOutlined /></InputAdornment> }, htmlInput: { 'aria-label': 'キーワード' } }}

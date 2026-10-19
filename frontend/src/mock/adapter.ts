@@ -2,6 +2,7 @@
 // Every function is async and enforces the same rules the real API will (02-requirements.md).
 // The build replaces this module with the orval-generated client, screen by screen.
 import * as fx from './fixtures';
+import { fallbackExtraction, pasteSamples } from './samples';
 import type { Candidate, ExclusionLog, Item, ItemKind, Meeting, Progress, Session, User } from './types';
 
 export class ApiError extends Error {
@@ -17,7 +18,7 @@ const db = {
   meetings: structuredClone(fx.meetings),
   sessions: structuredClone(fx.sessions),
   items: structuredClone(fx.items),
-  exclusions: [] as ExclusionLog[],
+  exclusions: structuredClone(fx.exclusions) as ExclusionLog[],
   aiEnabled: false,
   failNextExtraction: 'none' as 'none' | 'timeout' | 'error',
   seq: 100,
@@ -193,18 +194,24 @@ export async function extract(userId: string, sessionId: string) {
   const m = db.meetings.find((x) => x.id === s.meetingId)!;
   const activeParticipants = m.participantIds.filter((id) => user(id).active);
   const manual = s.candidates.filter((c) => c.source === 'manual');
-  const ai: Candidate[] = fx.extractionResult(activeParticipants).map((r) => ({
-    id: nextId('c'),
-    kind: r.kind,
-    content: r.content,
-    assigneeId: r.assigneeId,
-    due: r.due,
-    aiAssignee: r.assigneeId !== null,
-    aiDue: r.due !== null,
-    unknownAssignee: r.kind === 'todo' && r.assigneeId === null,
-    source: 'ai',
-    excluded: false,
-  }));
+  // Dummy extraction: nothing leaves the browser. A known sample returns its prepared candidates.
+  const result = pasteSamples.find((p) => p.text === s.rawText)?.extraction ?? fallbackExtraction;
+  const ai: Candidate[] = result.map((r) => {
+    // R-07-2: only an active participant of this meeting can be the estimated assignee.
+    const assigneeId = r.assigneeId && activeParticipants.includes(r.assigneeId) ? r.assigneeId : null;
+    return {
+      id: nextId('c'),
+      kind: r.kind,
+      content: r.content,
+      assigneeId,
+      due: r.due,
+      aiAssignee: assigneeId !== null,
+      aiDue: r.due !== null,
+      unknownAssignee: r.kind === 'todo' && assigneeId === null,
+      source: 'ai',
+      excluded: false,
+    };
+  });
   s.candidates = [...ai, ...manual];
   return s;
 }

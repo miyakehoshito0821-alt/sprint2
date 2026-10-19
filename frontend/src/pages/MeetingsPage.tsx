@@ -47,7 +47,7 @@ function NewMeetingDialog({ onClose }: { onClose: () => void }) {
       <DialogTitle id="new-meeting-title">新しい会議体</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
-          <TextField data-id="S-04.E-06" data-f="F-05" label="会議体の名前" placeholder="例: 案件C：南海フーズ 打ち合わせ" value={name} onChange={(e) => setName(e.target.value)} required />
+          <TextField data-id="S-04.E-06" data-f="F-05" label="会議体の名前" placeholder="例: 通知告知打ち合わせ" value={name} onChange={(e) => setName(e.target.value)} required />
           <Box>
             <Typography sx={{ fontWeight: 700, mb: 0.5 }}>参加者（1名以上）</Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>

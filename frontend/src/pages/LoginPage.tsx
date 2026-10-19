@@ -6,7 +6,7 @@ import { ApiError, login } from '../mock/adapter';
 import { useAuth } from '../mock/session';
 
 export function LoginPage() {
-  const [email, setEmail] = useState('suzuki@example.com');
+  const [email, setEmail] = useState('sato.megumi@example.com');
   const [password, setPassword] = useState('mock-password-123');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,12 +56,11 @@ export function LoginPage() {
       <Box data-review-aid sx={{ mt: 2, p: 1.5, width: '100%', maxWidth: 400, bgcolor: '#26282B', color: '#F2F2F2', border: '2px dashed #9AA0A6', borderRadius: 1, fontSize: 13, fontFamily: 'system-ui, sans-serif' }}>
         <div style={{ fontWeight: 700, marginBottom: 6 }}>確認用（本番には出ません）: この利用者で入る</div>
         {[
-          ['suzuki@example.com', 'メンバー 鈴木'],
+          ['sato.megumi@example.com', 'メンバー 佐藤めぐみ'],
           ['takahashi@example.com', '議事録の担当 高橋'],
           ['tanaka@example.com', 'PM 田中'],
-          ['sato@example.com', 'システム管理者 佐藤'],
-          ['yamamoto@example.com', '初回ログイン 山本'],
-          ['nakamura@example.com', '無効の利用者 中村'],
+          ['ito@example.com', 'システム管理者 伊藤'],
+          ['nakamura@example.com', '初回ログイン 中村（営業）'],
         ].map(([mail, label]) => (
           <button key={mail} type="button" onClick={() => setEmail(mail)} style={{ marginRight: 6, marginBottom: 6, background: email === mail ? '#7FD1AE' : 'transparent', color: email === mail ? '#111' : '#F2F2F2', border: '1px solid #5A5F64', borderRadius: 999, padding: '3px 10px', cursor: 'pointer', fontSize: 12 }}>
             {label}

@@ -29,8 +29,8 @@ export const features: { id: string; name: string; scope: 1 | 2; where: string }
 ];
 
 export const reviewUsers = [
-  { userId: 'u3', label: 'メンバー', note: '鈴木 彩' },
-  { userId: 'u4', label: '議事録の担当', note: '高橋 翔（メンバー。今回の取り込み係）' },
-  { userId: 'u1', label: 'PM', note: '田中 美咲' },
-  { userId: 'u2', label: 'システム管理者', note: '佐藤 健太（案件A・Bの参加者ではない）' },
+  { userId: 'u3', label: 'メンバー', note: '佐藤 めぐみ（通知告知打ち合わせにも参加）' },
+  { userId: 'u8', label: '議事録の担当', note: '高橋 彩（メンバー。今回の取り込み係）' },
+  { userId: 'u1', label: 'PM', note: '田中 大輔' },
+  { userId: 'u6', label: 'システム管理者', note: '伊藤 翔（通知告知打ち合わせの参加者ではない）' },
 ];

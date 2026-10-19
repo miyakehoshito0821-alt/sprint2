@@ -6,7 +6,7 @@ import CloudUploadOutlined from '@mui/icons-material/CloudUploadOutlined';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError, createSession, getAiEnabled, getMeeting, listUsers } from '../mock/adapter';
-import { sampleRawText } from '../mock/fixtures';
+import { pasteSamples } from '../mock/samples';
 import { useMe, useMockMutation, useMockQuery } from '../mock/session';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
@@ -75,11 +75,20 @@ export function NewSessionPage() {
                     </FormGroup>
                   </Box>
                   <Box>
-                    <Stack direction="row" sx={{ alignItems: 'baseline', mb: 1 }}>
+                    <Stack direction="row" sx={{ alignItems: 'baseline', flexWrap: 'wrap', gap: 1, mb: 1 }}>
                       <Typography sx={{ fontWeight: 700, flexGrow: 1 }}>原文（議事メモ・文字起こし）</Typography>
-                      <Button data-id="S-07.E-05" data-review-aid size="small" onClick={() => setRaw(sampleRawText)} sx={{ border: '1px dashed', borderColor: 'text.secondary', color: 'text.secondary' }}>
-                        確認用：架空のサンプルを入れる
-                      </Button>
+                      <Box data-id="S-07.E-05" data-review-aid sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'baseline' }}>
+                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                          確認用：サンプルの原文を入れる
+                        </Typography>
+                        {pasteSamples
+                          .filter((p) => p.meetingId === null || p.meetingId === meetingId)
+                          .map((p) => (
+                            <Button key={p.label} size="small" onClick={() => { setRaw(p.text); setDate(p.date); }} sx={{ border: '1px dashed', borderColor: 'text.secondary', color: 'text.secondary' }}>
+                              {p.label}
+                            </Button>
+                          ))}
+                      </Box>
                     </Stack>
                     <TextField
                       data-id="S-07.E-06"
