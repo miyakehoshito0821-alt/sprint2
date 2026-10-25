@@ -144,9 +144,6 @@ export function AdminMeetingsPage() {
         empty={<EmptyNote title="会議はまだありません" body="会議は「会議」メニューの「新しい会議」から作れます。" />}
         successMessage="参加者を保存しました。"
       >
-        <Alert data-id="S-12.E-01" severity="info" sx={{ mb: 2 }}>
-          閲覧・編集の範囲を「会議の参加者」で判定するか「開催回の参加者」で判定するかは〔要確認〕です（問題定義レビュー 指摘3）。このモックは暫定で会議の参加者で判定しています。
-        </Alert>
         <Paper data-id="S-12.E-02" data-f="F-04" sx={{ overflowX: 'auto' }}>
           <Table size="small">
             <TableHead>
