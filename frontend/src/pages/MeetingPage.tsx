@@ -56,7 +56,7 @@ function ReviewTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
           これまでの開催回すべてから集めています。期限の近い順（期限なしは最後）。
         </Typography>
-        <TodoTable screen="S-05.TAB-REVIEW" items={todos} />
+        <TodoTable screen="S-05.TAB-REVIEW" items={todos} originDate={(t) => sessionDate(t.sessionId)} />
       </Box>
       <Box>
         <Typography data-id="S-05.E-16" variant="h2" sx={{ mb: 1 }}>
