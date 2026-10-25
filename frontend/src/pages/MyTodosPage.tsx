@@ -32,7 +32,7 @@ export function MyTodosPage() {
         }
       />
       <Typography data-id="S-03.E-02" variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
-        参加しているすべての会議体から、自分が担当する未完了の ToDo を期限の近い順に並べています（期限なしは最後）。
+        参加しているすべての会議から、自分が担当する未完了の ToDo を期限の近い順に並べています（期限なしは最後）。
       </Typography>
       <StateFrame
         screen="S-03"

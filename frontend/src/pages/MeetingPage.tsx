@@ -30,7 +30,7 @@ function ReviewTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
   const me = useMe();
   const sessions = useMockQuery(['sessions', meeting.id], () => listSessions(meeting.id, me.id)).data ?? [];
   const resolve = useMockMutation((id: string) => updateItem(me.id, id, { resolved: true }));
-  const todos = items.filter(isUnfinished).sort((a, b) => b.carryover - a.carryover || (a.due ?? '9999').localeCompare(b.due ?? '9999'));
+  const todos = items.filter(isUnfinished).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || b.carryover - a.carryover);
   const opens = items.filter((i) => i.kind === 'open' && !i.resolved);
   const last = sessions.find((s) => s.status === 'confirmed');
   const sessionDate = (id: string) => sessions.find((s) => s.id === id)?.date;
@@ -54,7 +54,7 @@ function ReviewTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
           未完了の ToDo
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
-          これまでの開催回すべてから集めています。持ち越し回数の多い順。
+          これまでの開催回すべてから集めています。期限の近い順（期限なしは最後）。
         </Typography>
         <TodoTable screen="S-05.TAB-REVIEW" items={todos} />
       </Box>
@@ -140,7 +140,7 @@ function SessionsTab({ meeting }: { meeting: Meeting }) {
         </Button>
         {meeting.status === 'ended' && (
           <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-            終了した会議体には、新しい開催回を作れません。
+            終了した会議には、新しい開催回を作れません。
           </Typography>
         )}
       </Box>

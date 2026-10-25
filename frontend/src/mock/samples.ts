@@ -72,7 +72,7 @@ export const pasteSamples: PasteSample[] = [
     ],
   },
   {
-    label: '短い架空のメモ（どの会議体でも）',
+    label: '短い架空のメモ（どの会議でも）',
     meetingId: null,
     date: '2026-10-20',
     text: `打ち合わせメモ

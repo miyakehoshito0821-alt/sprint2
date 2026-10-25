@@ -16,7 +16,7 @@ export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string
   return (
     <Stack spacing={1.5}>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        参加者だけが、この会議体の議事録・ToDo・原文を見られます。未完了の ToDo を担当している人は、担当を変えるまで外せません。
+        参加者だけが、この会議の議事録・ToDo・原文を見られます。未完了の ToDo を担当している人は、担当を変えるまで外せません。
       </Typography>
       <FormGroup data-id={`${screen}.E-PARTICIPANTS`} data-f="F-05">
         {users.map((u) => {

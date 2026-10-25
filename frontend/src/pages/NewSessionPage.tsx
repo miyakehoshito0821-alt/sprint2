@@ -42,7 +42,7 @@ export function NewSessionPage() {
   return (
     <>
       <Button data-id="S-07.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}?tab=sessions`)} sx={{ mb: 1 }}>
-        会議体に戻る
+        会議に戻る
       </Button>
       <StateFrame screen="S-07" loading={meeting.isLoading} error={meeting.error} empty={null}>
         {meeting.data && (
@@ -64,7 +64,7 @@ export function NewSessionPage() {
                   <Box>
                     <Typography sx={{ fontWeight: 700 }}>この回の参加者</Typography>
                     <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
-                      会議体の参加者が全員入っています。欠席した人のチェックを外してください。会議体の参加者以外は追加できません。
+                      会議の参加者が全員入っています。欠席した人のチェックを外してください。会議の参加者以外は追加できません。
                     </Typography>
                     <FormGroup row data-id="S-07.E-04" data-f="F-06">
                       {users

@@ -80,7 +80,7 @@ export function SessionDetailPage() {
   return (
     <>
       <Button data-id="S-09.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}?tab=sessions`)} sx={{ mb: 1 }}>
-        会議体に戻る
+        会議に戻る
       </Button>
       <StateFrame screen="S-09" loading={session.isLoading} error={session.error} empty={null} successMessage="内容を修正しました。">
         {session.data && (
@@ -143,7 +143,7 @@ export function SessionDetailPage() {
                 <AccordionSummary expandIcon={<ExpandMoreOutlined />}>
                   <Typography variant="h3">原文</Typography>
                   <Typography variant="body2" sx={{ color: 'text.secondary', ml: 2, alignSelf: 'center' }}>
-                    この会議体の参加者だけが読めます
+                    この会議の参加者だけが読めます
                   </Typography>
                 </AccordionSummary>
                 <AccordionDetails>

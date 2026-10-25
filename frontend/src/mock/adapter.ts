@@ -36,7 +36,7 @@ const user = (id: string) => {
 const isParticipant = (m: Meeting, userId: string) => m.participantIds.includes(userId);
 const meetingFor = (meetingId: string, userId: string) => {
   const m = db.meetings.find((x) => x.id === meetingId);
-  if (!m || !isParticipant(m, userId)) throw new ApiError(403, 'この会議体の参加者ではないため表示できません');
+  if (!m || !isParticipant(m, userId)) throw new ApiError(403, 'この会議の参加者ではないため表示できません');
   return m;
 };
 const requireRole = (userId: string, roles: ('pm' | 'admin')[]) => {
@@ -99,7 +99,7 @@ export async function getMeeting(meetingId: string, userId: string) {
 export async function createMeeting(userId: string, name: string, participantIds: string[]) {
   await wait();
   requireRole(userId, ['pm', 'admin']);
-  if (!name.trim()) throw new ApiError(400, '会議体の名前を入力してください。');
+  if (!name.trim()) throw new ApiError(400, '会議の名前を入力してください。');
   if (participantIds.length === 0) throw new ApiError(400, '参加者を1名以上選んでください。');
   if (participantIds.some((id) => !user(id).active)) throw new ApiError(400, '無効の利用者は参加者に追加できません。');
   const m: Meeting = { id: nextId('m'), name: name.trim(), participantIds, status: 'active' };
@@ -112,7 +112,7 @@ export async function updateParticipants(userId: string, meetingId: string, part
   await wait();
   requireRole(userId, ['pm', 'admin']);
   const m = db.meetings.find((x) => x.id === meetingId);
-  if (!m) throw new ApiError(404, '会議体が見つかりません');
+  if (!m) throw new ApiError(404, '会議が見つかりません');
   if (participantIds.length === 0) throw new ApiError(400, '参加者を0名にはできません。');
   const added = participantIds.filter((id) => !m.participantIds.includes(id));
   if (added.some((id) => !user(id).active)) throw new ApiError(400, '無効の利用者は参加者に追加できません。');
@@ -120,7 +120,7 @@ export async function updateParticipants(userId: string, meetingId: string, part
   for (const id of removed) {
     const open = db.items.filter((i) => i.meetingId === meetingId && i.assigneeId === id && isUnfinished(i)).length;
     if (open > 0) {
-      throw new ApiError(409, `${user(id).name}さんが担当する未完了の ToDo が ${open} 件あります。先に会議体の参加者が担当を変更してください。`);
+      throw new ApiError(409, `${user(id).name}さんが担当する未完了の ToDo が ${open} 件あります。先に会議の参加者が担当を変更してください。`);
     }
   }
   m.participantIds = participantIds;
@@ -158,11 +158,11 @@ export async function getSession(sessionId: string, userId: string) {
 export async function createSession(userId: string, meetingId: string, date: string, participantIds: string[], rawText: string) {
   await wait();
   const m = meetingFor(meetingId, userId);
-  if (m.status === 'ended') throw new ApiError(400, '終了した会議体には開催回を作れません。');
+  if (m.status === 'ended') throw new ApiError(400, '終了した会議には開催回を作れません。');
   if (!date) throw new ApiError(400, '開催日を入力してください。');
   if (rawText.length === 0) throw new ApiError(400, '原文を貼り付けてください。');
   if (rawText.length > 50000) throw new ApiError(400, '原文は50,000文字までです。');
-  if (participantIds.some((id) => !m.participantIds.includes(id))) throw new ApiError(400, '会議体の参加者以外は追加できません。');
+  if (participantIds.some((id) => !m.participantIds.includes(id))) throw new ApiError(400, '会議の参加者以外は追加できません。');
   const s: Session = { id: nextId('s'), meetingId, date, seq: ++db.seq, participantIds, rawText, status: 'draft', candidates: [], createdBy: userId };
   db.sessions.push(s);
   return s;
@@ -312,7 +312,7 @@ export async function updateItem(userId: string, itemId: string, patch: Partial<
   if (patch.content !== undefined && !patch.content.trim()) throw new ApiError(400, '内容は空にできません。');
   if (patch.assigneeId !== undefined) {
     if (!patch.assigneeId) throw new ApiError(400, '担当者は空にできません。');
-    if (!m.participantIds.includes(patch.assigneeId) || !user(patch.assigneeId).active) throw new ApiError(400, '担当者は有効な会議体の参加者から選んでください。');
+    if (!m.participantIds.includes(patch.assigneeId) || !user(patch.assigneeId).active) throw new ApiError(400, '担当者は有効な会議の参加者から選んでください。');
   }
   Object.assign(i, patch, { updatedBy: userId, updatedAt: now() });
   return i;

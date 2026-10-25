@@ -44,14 +44,14 @@ function NewMeetingDialog({ onClose }: { onClose: () => void }) {
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" data-id="S-04.E-05" aria-labelledby="new-meeting-title">
-      <DialogTitle id="new-meeting-title">新しい会議体</DialogTitle>
+      <DialogTitle id="new-meeting-title">新しい会議</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
-          <TextField data-id="S-04.E-06" data-f="F-05" label="会議体の名前" placeholder="例: 通知告知打ち合わせ" value={name} onChange={(e) => setName(e.target.value)} required />
+          <TextField data-id="S-04.E-06" data-f="F-05" label="会議の名前" placeholder="例: 通知告知打ち合わせ" value={name} onChange={(e) => setName(e.target.value)} required />
           <Box>
             <Typography sx={{ fontWeight: 700, mb: 0.5 }}>参加者（1名以上）</Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
-              参加者だけが、この会議体の議事録・ToDo・原文を見られます。
+              参加者だけが、この会議の議事録・ToDo・原文を見られます。
             </Typography>
             <FormGroup data-id="S-04.E-07" data-f="F-05">
               {users.map((u) => (
@@ -86,12 +86,12 @@ export function MeetingsPage() {
     <>
       <PageHeader
         screen="S-04"
-        title="会議体"
-        sub="参加している会議体だけが表示されます。"
+        title="会議"
+        sub="参加している会議だけが表示されます。"
         actions={
           canCreate && (
             <Button data-id="S-04.E-04" data-f="F-05" variant="contained" startIcon={<AddOutlined />} onClick={() => setCreating(true)}>
-              新しい会議体
+              新しい会議
             </Button>
           )
         }
@@ -101,7 +101,7 @@ export function MeetingsPage() {
         loading={meetings.isLoading}
         error={meetings.error}
         isEmpty={meetings.data?.length === 0}
-        empty={<EmptyNote title="参加している会議体はありません" body="PM かシステム管理者に、会議体の参加者への追加を依頼してください。" />}
+        empty={<EmptyNote title="参加している会議はありません" body="PM かシステム管理者に、会議の参加者への追加を依頼してください。" />}
       >
         <Stack data-id="S-04.E-01" spacing={1.5}>
           {active.map((m) => (
@@ -111,7 +111,7 @@ export function MeetingsPage() {
         {ended.length > 0 && (
           <>
             <Typography data-id="S-04.E-11" variant="h3" sx={{ mt: 4, mb: 1.5, color: 'text.secondary' }}>
-              終了した会議体
+              終了した会議
             </Typography>
             <Stack spacing={1.5}>
               {ended.map((m) => (

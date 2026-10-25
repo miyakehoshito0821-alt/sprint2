@@ -25,7 +25,7 @@ export function StateFrame({ screen, loading, error, isEmpty, empty, successMess
         <LockOutlined sx={{ fontSize: 40, color: 'text.secondary' }} />
         <Typography variant="h2" sx={{ mt: 1 }}>表示できません</Typography>
         <Typography sx={{ mt: 1, color: 'text.secondary' }}>
-          この会議体の参加者ではないため、議事録・ToDo・原文は表示できません。参加が必要な場合は、会議体の PM に参加者への追加を依頼してください。
+          この会議の参加者ではないため、議事録・ToDo・原文は表示できません。参加が必要な場合は、会議の PM に参加者への追加を依頼してください。
         </Typography>
       </Paper>
     );

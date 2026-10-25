@@ -21,7 +21,7 @@ export function MeetingSettingsPage() {
   return (
     <>
       <Button data-id="S-06.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}`)} sx={{ mb: 1 }}>
-        会議体に戻る
+        会議に戻る
       </Button>
       <StateFrame screen="S-06" loading={meeting.isLoading} error={allowed ? meeting.error : new ApiError(403, 'PM またはシステム管理者だけが使えます')} empty={null} successMessage="設定を保存しました。">
         {meeting.data && (
@@ -35,11 +35,11 @@ export function MeetingSettingsPage() {
             </Paper>
             <Paper sx={{ p: 3, borderColor: 'secondary.main' }}>
               <Typography data-id="S-06.E-03" variant="h2" sx={{ mb: 1 }}>
-                会議体の終了
+                会議の終了
               </Typography>
               {meeting.data.status === 'ended' ? (
                 <Alert data-id="S-06.E-04" severity="info">
-                  この会議体は終了しています。新しい開催回は作れませんが、閲覧と、残っている ToDo の更新はできます。
+                  この会議は終了しています。新しい開催回は作れませんが、閲覧と、残っている ToDo の更新はできます。
                 </Alert>
               ) : (
                 <>
@@ -48,14 +48,14 @@ export function MeetingSettingsPage() {
                   </Typography>
                   <Box>
                     <Button data-id="S-06.E-05" data-f="F-24" variant="outlined" color="secondary" onClick={() => setConfirming(true)}>
-                      この会議体を終了する
+                      この会議を終了する
                     </Button>
                   </Box>
                 </>
               )}
             </Paper>
             <Dialog open={confirming} onClose={() => setConfirming(false)} data-id="S-06.E-06">
-              <DialogTitle>会議体を終了しますか</DialogTitle>
+              <DialogTitle>会議を終了しますか</DialogTitle>
               <DialogContent>
                 <DialogContentText>「{meeting.data.name}」を終了します。新しい開催回は作れなくなります。</DialogContentText>
               </DialogContent>

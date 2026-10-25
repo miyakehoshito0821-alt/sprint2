@@ -25,11 +25,11 @@ export function TodoDialog({ item, onClose }: { item: Item; onClose: () => void 
         <Stack spacing={2} sx={{ pt: 1 }}>
           {assigneeInactive && (
             <Alert data-id="S-14.E-01" severity="warning">
-              担当者（{userName(users, item.assigneeId)}）は無効になっています。会議体の参加者から担当者を選び直してください。
+              担当者（{userName(users, item.assigneeId)}）は無効になっています。会議の参加者から担当者を選び直してください。
             </Alert>
           )}
           <TextField data-id="S-14.E-02" data-f="F-20" label="内容" value={content} onChange={(e) => setContent(e.target.value)} multiline required error={!content.trim()} helperText={!content.trim() ? '内容は空にできません。' : ' '} />
-          <TextField data-id="S-14.E-03" data-f="F-12" select label="担当者" value={candidates.some((u) => u.id === assigneeId) ? assigneeId : ''} onChange={(e) => setAssigneeId(e.target.value)} required helperText="有効な会議体の参加者から選びます。">
+          <TextField data-id="S-14.E-03" data-f="F-12" select label="担当者" value={candidates.some((u) => u.id === assigneeId) ? assigneeId : ''} onChange={(e) => setAssigneeId(e.target.value)} required helperText="有効な会議の参加者から選びます。">
             {candidates.map((u) => (
               <MenuItem key={u.id} value={u.id}>
                 {u.name}

@@ -35,12 +35,12 @@ export function AppLayout() {
 
   const main: NavEntry[] = [
     { id: 'NAV.E-01', label: '自分の ToDo', to: '/todos', icon: <AssignmentTurnedInOutlined />, f: 'F-13' },
-    { id: 'NAV.E-02', label: '会議体', to: '/meetings', icon: <GroupsOutlined /> },
+    { id: 'NAV.E-02', label: '会議', to: '/meetings', icon: <GroupsOutlined /> },
     { id: 'NAV.E-03', label: '検索', to: '/search', icon: <SearchOutlined />, f: 'F-21' },
   ];
   const admin: NavEntry[] = [
     { id: 'NAV.E-05', label: '利用者', to: '/admin/users', icon: <PeopleOutlined />, f: 'F-17' },
-    { id: 'NAV.E-06', label: '会議体の設定', to: '/admin/meetings', icon: <TuneOutlined />, f: 'F-05' },
+    { id: 'NAV.E-06', label: '会議の設定', to: '/admin/meetings', icon: <TuneOutlined />, f: 'F-05' },
     { id: 'NAV.E-07', label: 'AI 抽出', to: '/admin/ai', icon: <AutoAwesomeOutlined />, f: 'F-08' },
   ];
   const go = (to: string) => {

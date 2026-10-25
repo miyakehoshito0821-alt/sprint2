@@ -22,7 +22,7 @@ export function SearchPage() {
 
   return (
     <>
-      <PageHeader screen="S-10" title="検索" sub="参加している会議体の、確定した決定事項・ToDo・未決事項から探します（原文の中は探しません）。" />
+      <PageHeader screen="S-10" title="検索" sub="参加している会議の、確定した決定事項・ToDo・未決事項から探します（原文の中は探しません）。" />
       <Paper sx={{ p: 2, mb: 2 }}>
         <Stack spacing={1.5}>
           <TextField
@@ -34,7 +34,7 @@ export function SearchPage() {
             slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchOutlined /></InputAdornment> }, htmlInput: { 'aria-label': 'キーワード' } }}
           />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} data-f="F-25">
-            <TextField data-id="S-10.E-02" select label="会議体" value={meetingId} onChange={(e) => setMeetingId(e.target.value)} sx={{ minWidth: 240 }}>
+            <TextField data-id="S-10.E-02" select label="会議" value={meetingId} onChange={(e) => setMeetingId(e.target.value)} sx={{ minWidth: 240 }}>
               <MenuItem value="">すべて</MenuItem>
               {meetings.map((m) => (
                 <MenuItem key={m.id} value={m.id}>
@@ -52,7 +52,7 @@ export function SearchPage() {
         loading={results.isLoading}
         error={results.error}
         isEmpty={results.data?.length === 0}
-        empty={<EmptyNote title="見つかりませんでした" body="キーワードを短くするか、会議体・期間の条件を外してみてください。" />}
+        empty={<EmptyNote title="見つかりませんでした" body="キーワードを短くするか、会議・期間の条件を外してみてください。" />}
       >
         <Typography data-id="S-10.E-05" variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
           {results.data?.length ?? 0} 件

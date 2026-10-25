@@ -70,7 +70,7 @@ export function TodoTable({ screen, items, meetings, showMeeting, showAssignee =
             <TableHead>
               <TableRow>
                 <TableCell>内容</TableCell>
-                {showMeeting && <TableCell>会議体</TableCell>}
+                {showMeeting && <TableCell>会議</TableCell>}
                 {showAssignee && <TableCell>担当者</TableCell>}
                 <TableCell>期限</TableCell>
                 <TableCell>進捗</TableCell>

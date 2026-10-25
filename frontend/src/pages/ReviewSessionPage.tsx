@@ -71,7 +71,7 @@ function CandidateCard({ c, people, onChange }: { c: Candidate; people: User[]; 
                   value={c.assigneeId ?? ''}
                   onChange={(e) => set({ assigneeId: e.target.value, unknownAssignee: false, aiAssignee: false })}
                   error={needsAssignee}
-                  helperText={needsAssignee ? '担当者が決まっていません。下の3つから選んでください。' : '有効な会議体の参加者（欠席者も選べます）'}
+                  helperText={needsAssignee ? '担当者が決まっていません。下の3つから選んでください。' : '有効な会議の参加者（欠席者も選べます）'}
                 >
                   {people.map((u) => (
                     <MenuItem key={u.id} value={u.id}>
@@ -195,7 +195,7 @@ export function ReviewSessionPage() {
   return (
     <>
       <Button data-id="S-08.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}?tab=sessions`)} sx={{ mb: 1 }}>
-        会議体に戻る
+        会議に戻る
       </Button>
       <StateFrame screen="S-08" loading={session.isLoading} error={session.error} empty={null} successMessage="下書きを保存しました。">
         {session.data && cands && (
@@ -307,7 +307,7 @@ export function ReviewSessionPage() {
                 {confirm.error && <Alert severity="error">{(confirm.error as ApiError).message}</Alert>}
                 {savedAt && !dirty && (
                   <Alert data-id="S-08.E-41" severity="success">
-                    下書きを保存しました（{savedAt}）。会議体の「開催回」から続きを再開できます。
+                    下書きを保存しました（{savedAt}）。会議の「開催回」から続きを再開できます。
                   </Alert>
                 )}
                 <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end', position: 'sticky', bottom: 0, bgcolor: 'background.default', py: 1.5 }}>

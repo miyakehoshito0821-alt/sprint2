@@ -85,7 +85,7 @@ export function AdminUsersPage() {
           </Table>
         </Paper>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-          無効にしても、その人が担当する ToDo は残り、担当者に「無効」と表示されます。担当の付け替えは各会議体の参加者が行ないます。有効なシステム管理者を0名にする操作はできません。
+          無効にしても、その人が担当する ToDo は残り、担当者に「無効」と表示されます。担当の付け替えは各会議の参加者が行ないます。有効なシステム管理者を0名にする操作はできません。
         </Typography>
       </StateFrame>
 
@@ -135,23 +135,23 @@ export function AdminMeetingsPage() {
 
   return (
     <>
-      <PageHeader screen="S-12" title="会議体の設定（管理）" sub="ここで扱うのは会議体の名前・参加者・状態だけです。議事録・ToDo・原文は、参加者でない会議体については表示されません。" />
+      <PageHeader screen="S-12" title="会議の設定（管理）" sub="ここで扱うのは会議の名前・参加者・状態だけです。議事録・ToDo・原文は、参加者でない会議については表示されません。" />
       <StateFrame
         screen="S-12"
         loading={meetings.isLoading}
         error={isAdmin(me) ? meetings.error : forbidden}
         isEmpty={meetings.data?.length === 0}
-        empty={<EmptyNote title="会議体はまだありません" body="会議体は「会議体」メニューの「新しい会議体」から作れます。" />}
+        empty={<EmptyNote title="会議はまだありません" body="会議は「会議」メニューの「新しい会議」から作れます。" />}
         successMessage="参加者を保存しました。"
       >
         <Alert data-id="S-12.E-01" severity="info" sx={{ mb: 2 }}>
-          閲覧・編集の範囲を「会議体の参加者」で判定するか「開催回の参加者」で判定するかは〔要確認〕です（問題定義レビュー 指摘3）。このモックは暫定で会議体の参加者で判定しています。
+          閲覧・編集の範囲を「会議の参加者」で判定するか「開催回の参加者」で判定するかは〔要確認〕です（問題定義レビュー 指摘3）。このモックは暫定で会議の参加者で判定しています。
         </Alert>
         <Paper data-id="S-12.E-02" data-f="F-04" sx={{ overflowX: 'auto' }}>
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>会議体</TableCell>
+                <TableCell>会議</TableCell>
                 <TableCell>参加者</TableCell>
                 <TableCell>状態</TableCell>
                 <TableCell>あなた</TableCell>
