@@ -179,16 +179,21 @@ export function ReviewSessionPage() {
       },
     });
   };
-  const onConfirm = () => {
-    const errs = validateForConfirm(cands ?? []);
-    setErrors(errs);
-    if (errs.length) return;
+  const [zeroConfirm, setZeroConfirm] = useState(false);
+  const doConfirm = () =>
     confirm.mutate(undefined, {
       onSuccess: () => {
         leaving.current = true;
         navigate(`/meetings/${meetingId}/sessions/${sessionId}`, { replace: true });
       },
     });
+  const onConfirm = () => {
+    const errs = validateForConfirm(cands ?? []);
+    setErrors(errs);
+    if (errs.length) return;
+    // R-11-9: a session with no decisions, ToDos or open items can be confirmed after a confirmation dialog
+    if ((cands ?? []).every((c) => c.excluded)) setZeroConfirm(true);
+    else doConfirm();
   };
   const hasAi = (cands ?? []).some((c) => c.source === 'ai');
 
@@ -268,6 +273,9 @@ export function ReviewSessionPage() {
                     </Alert>
                   )}
                 </Paper>
+                <Alert data-id="S-08.E-14" data-f="F-10" severity="info">
+                  前回までの ToDo で、この回に完了・期限の変更・担当者の変更が報告されたものは、確定の前に会議の「次回会議前の確認」で更新してください。AI は既存の ToDo を変えません。既存の ToDo と重なる候補は、確かめて「不要として外す」を選んでください。
+                </Alert>
 
                 {(['decision', 'todo', 'open'] as ItemKind[]).map((k) => {
                   const list = cands.filter((c) => c.kind === k);
@@ -338,6 +346,29 @@ export function ReviewSessionPage() {
           <Button onClick={() => setReextract(false)}>やめる</Button>
           <Button data-id="S-08.E-51" data-f="F-18" variant="contained" onClick={runExtract}>
             抽出し直す
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={zeroConfirm} onClose={() => setZeroConfirm(false)} data-id="S-08.E-52">
+        <DialogTitle>決定事項・ToDo・未決事項なしで確定しますか</DialogTitle>
+        <DialogContent>
+          <DialogContentText>この回は決定事項・ToDo・未決事項なしで確定します。確定すると、この回が「前回」になり、未完了の ToDo の持ち越しが数えられます。確定は取り消せません。</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button data-id="S-08.E-54" onClick={() => setZeroConfirm(false)}>
+            戻って確認する
+          </Button>
+          <Button
+            data-id="S-08.E-53"
+            data-f="F-11"
+            variant="contained"
+            onClick={() => {
+              setZeroConfirm(false);
+              doConfirm();
+            }}
+          >
+            なしで確定する
           </Button>
         </DialogActions>
       </Dialog>

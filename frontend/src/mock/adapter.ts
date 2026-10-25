@@ -231,7 +231,6 @@ export async function deleteDraft(userId: string, sessionId: string) {
 export function validateForConfirm(candidates: Candidate[]): string[] {
   const errors: string[] = [];
   const live = candidates.filter((c) => !c.excluded);
-  if (live.length === 0) errors.push('確定する候補が1件もありません。');
   live.forEach((c) => {
     if (!c.content.trim()) errors.push('内容が空の候補があります。');
     if (c.kind === 'todo' && (c.unknownAssignee || !c.assigneeId)) errors.push(`「${c.content || '（内容なし）'}」の担当者が決まっていません。`);
@@ -333,12 +332,19 @@ export async function search(userId: string, q: string, meetingId?: string, from
 }
 
 // ---- users (F-17, F-23) ----
-export async function addUser(adminId: string, name: string, email: string) {
+export async function addUser(adminId: string, name: string, email: string, callNames: string[] = []) {
   await wait();
   requireRole(adminId, ['admin']);
   if (!name.trim() || !email.trim()) throw new ApiError(400, '氏名とメールアドレスを入力してください。');
   if (db.users.some((u) => u.email === email.trim())) throw new ApiError(409, 'このメールアドレスは登録済みです。');
-  db.users.push({ id: nextId('u'), name: name.trim(), email: email.trim(), roles: [], active: true, mustChangePassword: true });
+  db.users.push({ id: nextId('u'), name: name.trim(), email: email.trim(), roles: [], active: true, mustChangePassword: true, callNames });
+}
+
+/** API-31 (仮): 会議での呼ばれ方の変更 (G-8, Scope 2 on screen) */
+export async function updateCallNames(adminId: string, targetId: string, callNames: string[]) {
+  await wait();
+  requireRole(adminId, ['admin']);
+  user(targetId).callNames = callNames;
 }
 
 const activeAdmins = () => db.users.filter((u) => u.active && u.roles.includes('admin'));

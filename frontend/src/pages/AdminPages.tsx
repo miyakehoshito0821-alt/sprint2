@@ -1,11 +1,12 @@
 // S-11 管理：利用者 (F-17, F-23, F-02) / S-12 管理：会議体の設定 (F-05, F-04) / S-13 管理：AI 抽出 (F-08)
-import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Dialog, IconButton, Tooltip, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
+import EditOutlined from '@mui/icons-material/EditOutlined';
 import { useState } from 'react';
-import { addUser, adminListMeetings, ApiError, getAiEnabled, listUsers, reissuePassword, setAiEnabled, setUserActive, toggleRole } from '../mock/adapter';
+import { addUser, adminListMeetings, ApiError, getAiEnabled, listUsers, reissuePassword, setAiEnabled, setUserActive, toggleRole, updateCallNames } from '../mock/adapter';
 import { isAdmin, useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { Meeting } from '../mock/types';
+import type { Meeting, User } from '../mock/types';
 import { PageHeader } from '../components/AppLayout';
 import { ParticipantEditor } from '../components/ParticipantEditor';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
@@ -13,14 +14,22 @@ import { userName } from '../components/labels';
 
 const forbidden = new ApiError(403, 'システム管理者だけが使えます');
 
+// 会議での呼ばれ方 (G-8): entered as one text, separated by 「、」
+const callHelp = '「、」で区切って複数入力できます。AI が担当者を推定するときに照合します。2人以上に当てはまる呼び方は担当者不明になります。';
+const splitCallNames = (v: string) => v.split(/[、,]/).map((x) => x.trim()).filter(Boolean);
+
 export function AdminUsersPage() {
   const me = useMe();
   const users = useMockQuery(['users'], listUsers);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [callNames, setCallNames] = useState('');
+  const [editingCall, setEditingCall] = useState<User | null>(null);
+  const [editCall, setEditCall] = useState('');
   const [reissued, setReissued] = useState<string | null>(null);
-  const add = useMockMutation(() => addUser(me.id, name, email));
+  const add = useMockMutation(() => addUser(me.id, name, email, splitCallNames(callNames)));
+  const saveCall = useMockMutation((a: { id: string; names: string[] }) => updateCallNames(me.id, a.id, a.names));
   const active = useMockMutation((a: { id: string; on: boolean }) => setUserActive(me.id, a.id, a.on));
   const role = useMockMutation((a: { id: string; r: 'pm' | 'admin' }) => toggleRole(me.id, a.id, a.r));
   const reissue = useMockMutation((id: string) => reissuePassword(me.id, id));
@@ -50,6 +59,7 @@ export function AdminUsersPage() {
               <TableRow>
                 <TableCell>氏名</TableCell>
                 <TableCell>メールアドレス</TableCell>
+                <TableCell>会議での呼ばれ方</TableCell>
                 <TableCell>役割</TableCell>
                 <TableCell>状態</TableCell>
                 <TableCell>操作</TableCell>
@@ -60,6 +70,25 @@ export function AdminUsersPage() {
                 <TableRow key={u.id} data-id="S-11.E-04" sx={{ opacity: u.active ? 1 : 0.6 }}>
                   <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{u.name}</TableCell>
                   <TableCell>{u.email}</TableCell>
+                  <TableCell data-id="S-11.E-09" data-f="F-17">
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                      <span>{u.callNames.length ? u.callNames.join('、') : '—'}</span>
+                      <Tooltip title="呼ばれ方を変更">
+                        <IconButton
+                          data-id="S-11.E-15"
+                          data-f="F-17"
+                          size="small"
+                          aria-label="呼ばれ方を変更"
+                          onClick={() => {
+                            setEditingCall(u);
+                            setEditCall(u.callNames.join('、'));
+                          }}
+                        >
+                          <EditOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                  </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={0.5}>
                       <Chip data-id="S-11.E-05" data-f="F-17" size="small" label="PM" color={u.roles.includes('pm') ? 'primary' : 'default'} variant={u.roles.includes('pm') ? 'filled' : 'outlined'} onClick={() => role.mutate({ id: u.id, r: 'pm' })} />
@@ -95,6 +124,7 @@ export function AdminUsersPage() {
           <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField data-id="S-11.E-11" label="氏名" value={name} onChange={(e) => setName(e.target.value)} required />
             <TextField data-id="S-11.E-12" label="メールアドレス" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <TextField data-id="S-11.E-14" data-f="F-17" label="会議での呼ばれ方（任意）" value={callNames} onChange={(e) => setCallNames(e.target.value)} helperText={callHelp} />
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               追加すると仮パスワードを一度だけ表示します。本人は初回ログインでパスワードを変更します。
             </Typography>
@@ -103,8 +133,26 @@ export function AdminUsersPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAdding(false)}>やめる</Button>
-          <Button data-id="S-11.E-13" data-f="F-17" variant="contained" onClick={() => add.mutate(undefined, { onSuccess: () => { setAdding(false); setReissued(name); setName(''); setEmail(''); } })}>
+          <Button data-id="S-11.E-13" data-f="F-17" variant="contained" onClick={() => add.mutate(undefined, { onSuccess: () => { setAdding(false); setReissued(name); setName(''); setEmail(''); setCallNames(''); } })}>
             追加する
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!editingCall} onClose={() => setEditingCall(null)} fullWidth maxWidth="xs" data-id="S-11.E-30">
+        <DialogTitle>{editingCall?.name} さんの会議での呼ばれ方</DialogTitle>
+        <DialogContent>
+          <TextField data-id="S-11.E-31" label="会議での呼ばれ方" value={editCall} onChange={(e) => setEditCall(e.target.value)} helperText={callHelp} fullWidth sx={{ mt: 1 }} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditingCall(null)}>やめる</Button>
+          <Button
+            data-id="S-11.E-32"
+            data-f="F-17"
+            variant="contained"
+            onClick={() => editingCall && saveCall.mutate({ id: editingCall.id, names: splitCallNames(editCall) }, { onSuccess: () => setEditingCall(null) })}
+          >
+            保存する
           </Button>
         </DialogActions>
       </Dialog>

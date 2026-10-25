@@ -8,6 +8,8 @@ export interface User {
   roles: Role[];
   active: boolean;
   mustChangePassword: boolean;
+  /** 会議での呼ばれ方 (G-8). Optional, several allowed; used by the AI assignee estimate (R-07-2) */
+  callNames: string[];
 }
 
 export type MeetingStatus = 'active' | 'ended';

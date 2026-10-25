@@ -11,14 +11,14 @@ export const TODAY = '2026-10-19';
 // The roster names no system administrator: 伊藤 is a placeholder (an engineer who is not in 通知告知打ち合わせ).
 // 中村 is placed as a user who has not logged in yet, to show the first-login flow.
 export const users: User[] = [
-  { id: 'u1', name: '田中 大輔', email: 'tanaka@example.com', roles: ['pm'], active: true, mustChangePassword: false },
-  { id: 'u2', name: '佐藤 健太', email: 'sato.kenta@example.com', roles: [], active: true, mustChangePassword: false },
-  { id: 'u3', name: '佐藤 めぐみ', email: 'sato.megumi@example.com', roles: [], active: true, mustChangePassword: false },
-  { id: 'u4', name: '鈴木 一郎', email: 'suzuki@example.com', roles: [], active: true, mustChangePassword: false },
-  { id: 'u5', name: '山本 直樹', email: 'yamamoto@example.com', roles: [], active: true, mustChangePassword: false },
-  { id: 'u6', name: '伊藤 翔', email: 'ito@example.com', roles: ['admin'], active: true, mustChangePassword: false },
-  { id: 'u7', name: '中村 美咲', email: 'nakamura@example.com', roles: [], active: true, mustChangePassword: true },
-  { id: 'u8', name: '高橋 彩', email: 'takahashi@example.com', roles: [], active: true, mustChangePassword: false },
+  { id: 'u1', name: '田中 大輔', email: 'tanaka@example.com', roles: ['pm'], active: true, mustChangePassword: false, callNames: ['田中さん', '大輔さん'] },
+  { id: 'u2', name: '佐藤 健太', email: 'sato.kenta@example.com', roles: [], active: true, mustChangePassword: false, callNames: ['佐藤さん', '健太くん'] },
+  { id: 'u3', name: '佐藤 めぐみ', email: 'sato.megumi@example.com', roles: [], active: true, mustChangePassword: false, callNames: ['佐藤さん', 'めぐみさん'] },
+  { id: 'u4', name: '鈴木 一郎', email: 'suzuki@example.com', roles: [], active: true, mustChangePassword: false, callNames: ['鈴木さん'] },
+  { id: 'u5', name: '山本 直樹', email: 'yamamoto@example.com', roles: [], active: true, mustChangePassword: false, callNames: ['山本さん', 'ヤマちゃん'] },
+  { id: 'u6', name: '伊藤 翔', email: 'ito@example.com', roles: ['admin'], active: true, mustChangePassword: false, callNames: ['伊藤さん'] },
+  { id: 'u7', name: '中村 美咲', email: 'nakamura@example.com', roles: [], active: true, mustChangePassword: true, callNames: ['中村さん'] },
+  { id: 'u8', name: '高橋 彩', email: 'takahashi@example.com', roles: [], active: true, mustChangePassword: false, callNames: ['高橋さん'] },
 ];
 
 const all = users.map((u) => u.id);
