@@ -8,7 +8,7 @@
 
 **実行の形**: デプロイするサービス（Web アプリと API を 1 つの ECS タスクで動かす）。ほかに、デプロイと運用の手順の中で動く使い捨てのタスク（§1 の FN-01〜FN-03）がある。
 
-**デプロイ先・実行場所**: AWS 東京リージョン（ap-northeast-1）。担当 B が個人で作った AWS アカウント（従来方式・Free Plan）を使う。ローカルの AWS CLI・Terraform は `bootcamp` プロファイルで操作する。構成（nginx と FastAPI を同じ ECS タスクで動かすサイドカー構成、ECS Fargate Spot、ECR、ALB、RDS、SSM Parameter Store、CloudWatch）はお題の与件（01 §6）。
+**デプロイ先・実行場所**: AWS 東京リージョン（ap-northeast-1）。アベイラビリティゾーンは ap-northeast-1a と ap-northeast-1c の 2 つ（このアカウントで使えるのは 1a・1c・1d。2026-10-29 に `aws ec2 describe-availability-zones` で確認）。担当 B が個人で作った AWS アカウント（従来方式・Free Plan）を使う。ローカルの AWS CLI・Terraform は `bootcamp` プロファイル（ガードレール付きの IAM ユーザー `sprint2`）で操作する。ガードレールは、カスタマー管理ポリシー `sprint2`（Deny だけのポリシー。NAT ゲートウェイと VPC エンドポイントの作成、クレジットを失う Organizations・SSO の操作、ap-northeast-1 と us-east-1 以外のリージョンでの操作、大きな EC2 を禁止する）を、`AdministratorAccess` と並べてこのユーザーに付けたもの（2026-10-29 に付与し、us-west-2 での操作が拒否されることを確認）。AWS のリソース名の頭には、プロジェクト名 `salt-sprint2` と環境名 `prod` を付ける（例: `salt-sprint2-prod-alb`。SSM のパス `/salt-sprint2/prod/` と同じ）。構成（nginx と FastAPI を同じ ECS タスクで動かすサイドカー構成、ECS Fargate Spot、ECR、ALB、RDS、SSM Parameter Store、CloudWatch）はお題の与件（01 §6）。
 
 **Free Plan の制約**: アカウントを作ってから 6 か月たつか、クレジットを使い切った時点で、アカウントが停止される。停止から 90 日以内に有料プランへ切り替えないと、データごと消去される。本番は演習期間中だけ運用し、演習後の扱いはクライアントへの確認事項にした（索引「運用上の確認事項」）。
 
@@ -84,12 +84,12 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 
 | 項目 | 内容 | 対応する N- |
 |------|------|------------|
-| VPC | 1 つの VPC に、2 つのアベイラビリティゾーンのパブリックサブネット（ALB と ECS タスク）とプライベートサブネット（RDS）を 1 つずつ置く。ALB と RDS の DB サブネットグループは、どちらもサブネットが 2 つのアベイラビリティゾーンにある必要があるため。NAT ゲートウェイは置かない（月に 30 ドル以上かかるため） | N-04, N-14 |
+| VPC | 1 つの VPC に、2 つのアベイラビリティゾーン（ap-northeast-1a・ap-northeast-1c）のパブリックサブネット（ALB と ECS タスク）とプライベートサブネット（RDS）を 1 つずつ置く。ALB と RDS の DB サブネットグループは、どちらもサブネットが 2 つのアベイラビリティゾーンにある必要があるため。NAT ゲートウェイは置かない（月に 30 ドル以上かかるため） | N-04, N-14 |
 | ALB のセキュリティグループ | 受け付け: 80 番と 443 番を、どこからでも。443 番は開けるが、ALB に 443 番の受け口を作らない。ブラウザが HTTPS を先に試したときに、すぐ失敗させて HTTP に戻させるため。実際にすぐ失敗するかは §8 の確認 3 で確かめる | N-01 |
 | ECS タスクのセキュリティグループ | 受け付け: 80 番を、ALB のセキュリティグループからだけ。外向き: すべて許可（ECR・SSM・CloudWatch・外部 AI API へ接続するため）。タスクにはパブリック IP を付ける（NAT ゲートウェイを置かないため） | N-07, N-14 |
 | RDS のセキュリティグループ | 受け付け: 5432 番を、ECS タスクのセキュリティグループからだけ。外からは接続できない（パブリックアクセスなし） | N-14 |
 | HTTPS・ドメイン | 使わない。ALB の DNS 名で HTTP 運用する。そのため Cookie の `Secure` を付けない（`COOKIE_SECURE=false`）。パスワード・JWT・原文は暗号化されずに流れるので、本番には架空のデータだけを入れる（冒頭の「検証用途の制約」）。02 N-06 の例外として記録した | N-06, N-14 |
-| 人の権限 | 担当 B が `bootcamp` プロファイルで操作する。AWS の操作をするのは担当 B だけ | N-08 |
+| 人の権限 | 担当 B が `bootcamp` プロファイル（ガードレール付きの IAM ユーザー `sprint2`。冒頭の「デプロイ先・実行場所」）で操作する。AWS の操作をするのは担当 B だけ | N-08 |
 | GitHub Actions の権限 | GitHub の OIDC で、IAM ロールを一時的に引き受ける。アクセスキーは発行せず、GitHub の Secrets にも置かない。ロールは 2 つ: (1) plan 用 — このリポジトリの PR から引き受けられる。読み取りだけ (2) デプロイ用 — このリポジトリの `main` ブランチからだけ引き受けられる。ECR への push、ECS のタスク定義の登録・サービスの更新・RunTask（FN-01）に必要な権限だけ。Terraform の apply の権限は持たない | N-08 |
 | ECS の実行ロール | ECR からのイメージ取得、CloudWatch Logs への書き込み、SSM の `/salt-sprint2/prod/*` の読み取り（と、その復号）だけ | N-08 |
 | ECS のタスクロール | 権限を付けない（アプリは AWS の API を呼ばない。秘密情報は実行ロールが起動時に渡す） | N-08 |
@@ -102,8 +102,8 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 |--------|------|-----------------|---------|------|
 | `DATABASE_HOST` | データベースのホスト名 | Yes | タスク定義（Terraform が RDS の値を入れる）／ローカルは `.env` | N-05 |
 | `DATABASE_PORT` | データベースのポート | No | タスク定義／`.env` | N-05 |
-| `DATABASE_NAME` | データベース名 | No | タスク定義／`.env` | N-05 |
-| `DATABASE_USER` | データベースの利用者名 | Yes | タスク定義／`.env` | N-05 |
+| `DATABASE_NAME` | データベース名。`minutes_todo`（秘密ではないので名前をここに書く） | No | タスク定義／`.env` | N-05 |
+| `DATABASE_USER` | データベースの利用者名。本番は `app_user`（RDS のマスターユーザー。秘密ではないので名前をここに書く） | Yes | タスク定義／`.env` | N-05 |
 | `DATABASE_PASSWORD` | データベースのパスワード | Yes | SSM `/salt-sprint2/prod/database-password`（SecureString）／`.env` | N-08 |
 | `JWT_SECRET_KEY` | JWT の署名鍵 | Yes | SSM `/salt-sprint2/prod/jwt-secret-key`（SecureString）／`.env` | N-06, N-08 |
 | `OPENAI_API_KEY` | OpenAI API の認証。**02 §6 #5 の許可が出るまで登録しない**。キーが無いときは AI 抽出を使えない状態として動く | Yes | SSM `/salt-sprint2/prod/openai-api-key`（SecureString）／`.env`（ゲート3 G3-5。キーが無いときは 05 API-17 が E-AI-DISABLED を返す） | F-07, F-08, N-08 |
