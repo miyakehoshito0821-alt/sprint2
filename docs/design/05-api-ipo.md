@@ -30,7 +30,7 @@
 | 項目 | 決定 | 由来 |
 |------|------|------|
 | 方式 | JWT を httpOnly Cookie で扱う。JWT は PyJWT の HS256 で署名し、中身は `sid`（T-03.id）・`sub`（T-01.id）・`exp` だけ。署名の鍵は SSM Parameter Store から読む（インフラ・実行環境で置き場を決める） | 01 §6, Q6 |
-| Cookie | 名前 `session`。属性 `HttpOnly; Secure; SameSite=Lax; Path=/api`。期限（Max-Age）は7日 | Q6 |
+| Cookie | 名前 `session`。属性 `HttpOnly; SameSite=Lax; Path=/api`。期限（Max-Age）は7日。`Secure` は環境変数 `COOKIE_SECURE` に従う（true なら付ける）。本番は HTTP で運用するため、HTTPS にするまで false（06 §3・§4、02 N-06 の例外） | Q6, ゲート3 G3-1 |
 | 有効の判定 | 保護された操作のたびに、次をすべて満たすことを確かめる。満たさなければ 401 `E-UNAUTHORIZED` を返し、Cookie を消す: (1) JWT の署名と `exp` が正しい (2) T-03 に `sid` の行があり、`revoked_at` が NULL で、`last_activity_at` が現在から7日以内 (3) T-01 の `sub` の行が `is_active = true` | R-01-3, R-00-4, AC-01-4, AC-17-8, 04 T-03 |
 | スライド | (1)〜(3) を満たしたら、T-03.last_activity_at を現在に更新し、`exp` を7日後にした JWT で Cookie を付け直す | R-01-3, Q6 |
 | ほかのログイン状態の失効 | 本人のパスワード変更（API-04）では、本人のほかの T-03 の行に `revoked_at` を入れ、今のものだけ残す。仮パスワードの再発行（API-30）では、対象者のすべての行に `revoked_at` を入れる | R-23-1, Q6 |
@@ -77,6 +77,7 @@
 | 403 | E-FORBIDDEN | 参加者でない・ID が存在しない（会議の中身）・役割が足りない | `[]` | 各画面の「権限なし」の状態（E-STATE-FORBIDDEN）。管理画面は「権限なし」 |
 | 403 | E-PASSWORD-CHANGE-REQUIRED | 仮パスワードのまま、API-02・03・04 以外を呼んだ | `[]` | S-02 へ移す（R-03-3） |
 | 403 | E-CSRF | 書き込みの操作に `X-Requested-With: fetch` が無い | `[]` | E-STATE-ERROR（生成クライアントが必ず付けるので、通常は起きない） |
+| 503 | E-UNAVAILABLE | 死活確認（API-34）で DB に接続できない | `[]` | 画面からは呼ばない（ALB がタスクを不健全と見なす） |
 | 404 | E-NOT-FOUND | 管理の操作で、対象の利用者 ID が存在しない（API-28〜API-31） | `[]` | S-11.E-02（E-STATE-ERROR の文言）と一覧の再読込 |
 | 409 | E-ALREADY-CREATED | 画面が送った開催回の ID の行がすでにある（二重送信） | `[{field: "sessionId", rule: "exists"}]` | S-08: その開催回の S-09（Scope 1）／S-08 の再開（Scope 2）へ移す。エラーは出さない |
 | 409 | E-SESSION-CONFIRMED | 確定済みの開催回に、下書きの操作（保存・削除・確定）をした | `[]` | S-08: S-09 へ移す。S-05: 一覧を再読込する |
@@ -85,13 +86,13 @@
 | 409 | E-LAST-ADMIN | 有効なシステム管理者が0名になる | `[{field: "isAdmin" または "active", rule: "last_admin"}]` | S-11.E-02 に、役割なら「有効なシステム管理者が0名になるため、役割を外せません。」、無効化なら「…無効にできません。」 |
 | 409 | E-EMAIL-TAKEN | 登録済みのメールアドレスで利用者を追加した | `[{field: "email", rule: "taken"}]` | S-11.E-10 内の通知「このメールアドレスは登録済みです。」 |
 | 409 | E-USER-INACTIVE | 無効の利用者に仮パスワードを再発行しようとした | `[]` | S-11.E-02（E-08 は押せないので通常は起きない） |
-| 409 | E-AI-DISABLED | AI 抽出が無効なのに抽出を始めた | `[]` | S-08.E-09「AI 抽出は無効です。候補を手で追加してください。」 |
+| 409 | E-AI-DISABLED | AI 抽出が無効（T-04）、または API キーが未設定なのに抽出を始めた | `[]` | S-08.E-09「AI 抽出は無効です。候補を手で追加してください。」 |
 | 429 | E-LOGIN-LOCKED | ロック中のアカウントでログインした | `[]` | S-01.E-05「ログインに続けて失敗したため、15分間ログインできません。」 |
 | 500 | E-INTERNAL | 予期しない失敗（DB の接続断を含む） | `[]` | 各画面の E-STATE-ERROR、または入力中の画面ではその画面のエラー通知 |
 | 502 | E-AI-FAILED | AI サービスの失敗・拒否（refusal）・出力の途中切れ・出力の検証失敗 | `[]` | S-08.E-09「AI 抽出に失敗しました。もう一度試すか、候補を手で追加して進められます。」 |
 | 504 | E-AI-TIMEOUT | AI サービスの呼び出しが115秒で終わらない | `[]` | S-08.E-09「AI 抽出が120秒以内に終わりませんでした（時間切れ）。候補を手で追加して進められます。」 |
 
-**どの操作にも付く共通エラー**: ログインが必要な操作は 401 `E-UNAUTHORIZED`・403 `E-PASSWORD-CHANGE-REQUIRED`（API-02・03・04 を除く）・500 `E-INTERNAL` を返しうる。書き込みの操作は、さらに 403 `E-CSRF` を返しうる。§3 の各操作のエラー表は、これらを「共通エラー」と1行で書き、それ以外のエラーをすべて書く。各操作は、その表にあるエラーだけを返す。
+**どの操作にも付く共通エラー**: API-34（死活確認）を除き、ログインが必要な操作は 401 `E-UNAUTHORIZED`・403 `E-PASSWORD-CHANGE-REQUIRED`（API-02・03・04 を除く）・500 `E-INTERNAL` を返しうる。書き込みの操作は、さらに 403 `E-CSRF` を返しうる。§3 の各操作のエラー表は、これらを「共通エラー」と1行で書き、それ以外のエラーをすべて書く。各操作は、その表にあるエラーだけを返す。
 
 ### 0.7 E-VALIDATION の規則名（rule）
 
@@ -172,7 +173,8 @@ AI 抽出の失敗・時間切れ、ログインの失敗、サーバーエラ�
 | API-31 | 会議での呼ばれ方の変更 | updateCallNames | PUT /api/v1/admin/users/{userId}/call-names | 管理者 | S-11 | F-17 | T-01, T-02 | T-02 | 値の設定 | 2 |
 | API-32 | 管理用の利用者一覧 | adminListUsers | GET /api/v1/admin/users | 管理者 | S-11 | F-02, F-17, F-23 | T-01, T-02 | — | 読み取り | 1（callNames は 2） |
 | API-33 | 下書きの確定 | confirmDraft | POST /api/v1/sessions/{sessionId}/confirm | 参加者 | S-08 | F-11, F-19, F-26 | T-01, T-05, T-06, T-07, T-09, T-10 | T-07, T-09, T-10, T-11 | 状態で判定 | 2 |
-| JOB-01 | 期限切れのログイン状態の削除 | — | なし（日次のジョブ） | システム | なし（スケジュール） | F-01（N-06） | T-03 | T-03 | 冪等 | 1 |
+| API-34 | 死活確認 | getHealth | GET /api/health | 不要（認証・CSRF・初回ログインの強制の対象外） | なし（ALB のヘルスチェック、06 §8 の疎通確認） | N-04（06 §7） | —（DB への接続だけ） | — | 読み取り | 1 |
+| JOB-01 | 期限切れのログイン状態の削除 | — | なし（API-01 の成功のたびに、その処理の中で動く） | システム | なし（API-01） | F-01（N-06） | T-03 | T-03 | 冪等 | 1 |
 
 API-10（会議体の終了。F-24）は Scope 2。F-02（初期利用者の用意）は操作を持たず、初期データとして投入する（04 §5。投入の方法はインフラ・実行環境）。
 
@@ -356,6 +358,7 @@ Item の各項目の元: id・meetingId・sessionId・kind・content・dueOn・p
 5. `is_active` が false なら E-LOGIN-FAILED（R-01-4。失敗回数は変えない）
 6. `failed_login_count` を0、`locked_until` を NULL にする
 7. T-03 に行を作り（user_id・last_activity_at＝現在）、§0.2 の JWT で Cookie を付ける
+8. JOB-01 を動かす（§4。失敗してもログに残してログインは成功させる）
 
 **Output（成功）** — 200
 
@@ -946,7 +949,7 @@ POST /api/v1/auth/login
 
 1. §0.2 の判定。参加者の判定（失敗 → E-FORBIDDEN）
 2. T-05.ended_at が NULL でなければ E-MEETING-ENDED
-3. T-04 が無効なら E-AI-DISABLED（R-07-1）
+3. T-04 が無効、または環境変数 `OPENAI_API_KEY` が設定されていなければ E-AI-DISABLED（R-07-1。キーは外部送信の許可が出るまで登録しない — 06 §4、ゲート3 G3-5）
 4. 入力を検証する（heldOn・rawText の `required`・`format`・`max_length`）
 5. §5.1 のとおり OpenAI を呼ぶ（115秒で打ち切り → E-AI-TIMEOUT。失敗・拒否・途中切れ・検証失敗 → E-AI-FAILED。どちらも §0.9 のログ。R-07-5, R-07-6）
 6. AI の出力の各候補について、§5.3 で担当者を照合し（T-06 の有効な参加者と T-01・T-02。R-07-2）、§5.4 で期限を計算する（R-07-3）。推定が入った担当者・期限には印を付ける（R-07-4）
@@ -971,7 +974,7 @@ POST /api/v1/auth/login
 | 504 | E-AI-TIMEOUT | 115秒で終わらない | S-08.E-09「AI 抽出が120秒以内に終わりませんでした（時間切れ）。候補を手で追加して進められます。」 |
 | — | 共通エラー | 401・403 E-PASSWORD-CHANGE-REQUIRED・403 E-CSRF・500 | S-08.E-09 の失敗の文言 |
 
-画面は API-17 を130秒で打ち切り、打ち切ったら E-AI-TIMEOUT と同じ表示にする（Q9）。
+画面は API-17 を125秒で打ち切り、打ち切ったら E-AI-TIMEOUT と同じ表示にする。待ち時間は、バックエンドの外部呼び出し115秒 < 画面125秒 < ALB と nginx の130秒（06 §1）の順にし、ALB が先に切って HTML の 504 が返ることを避ける（Q9, ゲート3 G3-2）。
 
 ### API-18 候補の保存（下書き。Scope 2）
 
@@ -1634,11 +1637,41 @@ POST /api/v1/meetings/0193…/sessions/confirmed
 | 409 | E-MEETING-ENDED | 終了した会議体 | S-08.E-40「終了した会議には開催回を作れません。」 |
 | — | 共通エラー | 401・403 E-PASSWORD-CHANGE-REQUIRED・403 E-CSRF・500 | S-08.E-40 に E-STATE-ERROR の文言 |
 
+### API-34 死活確認
+
+- **メソッド / パス**: GET /api/health（`/api/v1` の外。版を持たない）
+- **目的**: アプリが動いていて DB に接続できることを、ALB と疎通確認に返す
+- **認証 / 権限**: 不要。§0.2 の判定・§0.4 の CSRF・初回ログインの強制の対象外
+- **呼び出し元**: なし（ALB のヘルスチェック 30 秒ごと、06 §8 の確認 1）
+- **由来**: N-04（06 §7 死活監視、§10 の保留リンク。ゲート3 G3-3）
+- **冪等性**: 読み取り
+- **Scope**: 1
+
+**Input**: なし
+
+**Process**
+
+1. DB に `SELECT 1` を送る（接続プールから。待ち時間 5 秒）
+2. 失敗したら、§0.9 のログ（サーバーエラーとして）に残して E-UNAVAILABLE。成功はログに残さない
+
+**Output（成功）** — 200
+
+| フィールド | 型 | 意味 | 元 (T-) |
+|-----------|-----|------|---------|
+| status | "ok" | 動いている | — |
+
+**Output（エラー）**
+
+| ステータス | コード | 条件 | 画面での扱い (S-) |
+|-----------|--------|------|------------------|
+| 503 | E-UNAVAILABLE | DB に接続できない・5 秒で応答が無い | 画面からは呼ばない。ALB がタスクを不健全と見なす |
+| 500 | E-INTERNAL | 予期しない失敗 | 同上 |
+
 ## 4. 非同期・バッチ
 
 | ID | 起動 | 処理 | 読む / 書く (T-) | 失敗時 | 再実行 | 由来 |
 |----|------|------|-----------------|--------|--------|------|
-| JOB-01 | 1日1回（動かす場所と時刻はインフラ・実行環境で決める） | T-03 のうち、revoked_at が NULL でない行と、last_activity_at が現在から7日より前の行を物理削除する | T-03 (R/W) | ログに残し、次の回に任せる（残った行は §0.2 の判定で無効なので、害は無い） | 冪等 | N-06, 04 Q25 |
+| JOB-01 | API-01（ログイン）が成功するたび。応答を返す前に、ログインのトランザクションとは別に動く（ゲート3 G3-6。定期実行の仕組みを足さないため） | T-03 のうち、revoked_at が NULL でない行と、last_activity_at が現在から7日より前の行を物理削除する | T-03 (R/W) | ログに残し、次のログインに任せる。ログイン自体は成功させる（残った行は §0.2 の判定で無効なので、害は無い） | 冪等 | N-06, 04 Q25 |
 
 ## 5. 外部サービス呼び出し
 
@@ -1651,7 +1684,7 @@ POST /api/v1/meetings/0193…/sessions/confirmed
 - Python SDK の `client.responses.parse(model="gpt-6-luna", input=…, text_format=ExtractionResult, store=False)` で呼び、`output_parsed` を受け取る。tools は渡さない。出典: https://developers.openai.com/api/docs/guides/structured-outputs
 - `store=False`: Responses API の既定ではアプリの状態が30日保持されるため、原文（N-14）を必要以上に残さない。API に送ったデータは既定で学習に使われない。出典: https://developers.openai.com/api/docs/guides/your-data
 - モデル: `gpt-6-luna`（入力 $0.10・出力 $0.50 / 100万トークン、Structured Outputs に対応）。出典: https://developers.openai.com/api/docs/models/gpt-6-luna 。利用者が指定した gpt-4o-mini は 2027-01-14 に提供終了のため採らなかった（https://developers.openai.com/api/docs/deprecations 、Q1）
-- API キーは SSM Parameter Store から読む（インフラ・実行環境で置き場を決める）
+- API キーは環境変数 `OPENAI_API_KEY` で受け取る。本番は SSM `/salt-sprint2/prod/openai-api-key`（SecureString）からタスク定義の `secrets` で渡す。02 §6 #5 の許可が出るまで登録しない（06 §4、ゲート3 G3-5）
 - 送るもの: システムの指示（下の 5.2 の規則）と、ユーザー入力として「開催日（`YYYY-MM-DD` と曜日）」と原文。名簿（氏名・呼ばれ方）は送らない（Q10）
 - 次の場合はすべて E-AI-FAILED: 呼び出しの例外（接続・認証・レート制限・5xx）、出力に refusal がある、出力が途中で切れた（incomplete）、`output_parsed` が無い・Pydantic の検証に失敗した
 - 115秒は、SDK の呼び出しに付けるタイムアウトで守る。再試行はしない（利用者が「もう一度試す」）
