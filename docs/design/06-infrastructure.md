@@ -50,11 +50,11 @@ flowchart LR
 | ECS タスク | 上の 2 つのコンテナを動かす。タスク全体で 0.5 vCPU・メモリ 1GB、x86_64。動かす数は 1。起動の仕方は Fargate Spot だけ。止めるときの待ち時間（`stopTimeout`）は 120 秒 | ECS サービス（Fargate Spot） | N-01, N-03, N-04 |
 | RDS | PostgreSQL 18、db.t4g.micro、1 つのアベイラビリティゾーン（Single-AZ）。ストレージは gp3 の 20GB。外からは接続できない。自動バックアップあり、削除保護あり（§6）。この組み合わせを作れないときのフォールバックは §2 の注記 | マネージドサービス。プライベートサブネット 2 つの DB サブネットグループ | N-04, N-05, N-14 |
 | SSM Parameter Store | 秘密情報を、暗号化された値（SecureString）として置く（§4） | マネージドサービス | N-06, N-08 |
-| ECR | `frontend` と `backend` の 2 つのリポジトリ。タグはコミット SHA で、同じタグの上書きを禁止する。直近の 10 個だけを残す | マネージドサービス | N-08 |
+| ECR | `frontend` と `backend` の 2 つのリポジトリ（名前は `salt-sprint2-prod-frontend`・`salt-sprint2-prod-backend`）。タグはコミット SHA で、同じタグの上書きを禁止する。直近の 10 個だけを残す | マネージドサービス | N-08 |
 | CloudWatch | ログ（保持 3 日）、標準のメトリクス、アラーム（§7） | マネージドサービス | N-04, N-09 |
 | SNS | アラームを担当 B のメールに送る | マネージドサービス | N-04 |
 | AWS Budgets | 月の予算と通知（§9） | マネージドサービス | — （運用の費用管理） |
-| S3（Terraform の状態） | Terraform の状態ファイルを置く。バージョン管理・暗号化・公開ブロックを有効にする。ロックは S3 のロック機能（`use_lockfile`）で行い、DynamoDB は使わない | マネージドサービス。担当 B が最初に 1 回だけ手で作る | N-08 |
+| Terraform の状態 | Terraform の状態ファイル（`terraform.tfstate`）は、担当 B の手元に置く（backend は設定しない）。生成したパスワードを含むので、`.gitignore` に入れて Git に載せない。手元の PC を失うと状態も失うため、担当 B が手元でバックアップを取る（2026-10-29 構築時に変更。S3 は使わない） | 担当 B の手元のファイル | N-08 |
 | 外部 AI API | AI 抽出（F-07）。FastAPI からだけ呼ぶ。**02 §6 #5 の許可が出るまでは呼ばない**。API キーを登録しないことで、仕組みの側でも送れないようにする（§4） | 外部サービス。OpenAI API・モデル `gpt-6-luna`（05 §5） | N-03, N-08 |
 
 ### 使い捨てのタスク（FN-）
@@ -119,7 +119,7 @@ GitHub Actions には、AWS のアカウント ID とロールの ARN だけを�
 | 項目 | 内容 |
 |------|------|
 | ブランチ戦略 | `feature/*` → `dev` → `main`。`dev` から `main` への PR を担当 B が承認してマージすると、本番にデプロイされる |
-| CI で走る検査（`dev` への PR） | frontend: lint（oxlint）・型チェック（`tsc -b`）・テスト（Vitest）・orval で生成し直した API クライアントに差分が無いこと。backend: lint・型チェック・テスト（pytest。PostgreSQL 18 のコンテナを立てた結合テストを含む）・OpenAPI を書き出して `backend/openapi.json` と差分が無いこと（05 §0.1、ゲート3 G3-9）。infra: `terraform fmt -check`・`terraform validate`・`terraform plan`（plan 用のロール）。E2E: Playwright（J-01〜J-04 のハッピーパスと axe の検査。ジョブの中で PostgreSQL 18・uvicorn・`vite preview` を立て、本番には流さない。再試行は 1 回まで。失敗時はトレースとスクリーンショットを artifact に残す — 07 §0.2）。どれか 1 つでも失敗したら、マージできない。backend の lint と型チェックの道具は、土台を作るときに決めて CI の設定と 01 §6 に書く |
+| CI で走る検査（`dev` への PR） | frontend: lint（oxlint）・型チェック（`tsc -b`）・テスト（Vitest）・orval で生成し直した API クライアントに差分が無いこと。backend: lint・型チェック・テスト（pytest。PostgreSQL 18 のコンテナを立てた結合テストを含む）・OpenAPI を書き出して `backend/openapi.json` と差分が無いこと（05 §0.1、ゲート3 G3-9）。infra: `terraform fmt -check`・`terraform validate`・`terraform plan`（plan 用のロール。状態は担当 B の手元にあるため、CI の plan は状態と突き合わせられない — 下の「インフラの変更の反映」の (1) を参照）。E2E: Playwright（J-01〜J-04 のハッピーパスと axe の検査。ジョブの中で PostgreSQL 18・uvicorn・`vite preview` を立て、本番には流さない。再試行は 1 回まで。失敗時はトレースとスクリーンショットを artifact に残す — 07 §0.2）。どれか 1 つでも失敗したら、マージできない。backend の lint と型チェックの道具は、土台を作るときに決めて CI の設定と 01 §6 に書く |
 | デプロイのトリガー | `main` へのマージ（GitHub Actions、デプロイ用のロール）。CD が扱うのはアプリだけ（イメージのビルドと ECR への push、マイグレーション、タスク定義のイメージタグの更新、ECS サービスの更新、疎通確認）で、インフラの変更は反映しない |
 | デプロイ手順 | 下の 1〜7 の順。どこかで失敗したら、その先には進まず、ワークフローの失敗として担当 B に通知される |
 | マイグレーション適用 | FN-01。デプロイ手順 3 で、新しい `backend` イメージを使った使い捨てのタスクで流す。成功したときだけ ECS サービスを更新する。アプリの起動時には流さない。マイグレーションは、新旧どちらのアプリでも動く形（足してから外す、の順）で書く。論理スキーマはデータモデル設計書（04） |
@@ -128,8 +128,8 @@ GitHub Actions には、AWS のアカウント ID とロールの ARN だけを�
 | ロールバック（データベース） | 本番では `alembic downgrade` を使わない。データが壊れたときの最後の手段は、RDS のある時点への復元（PITR）。復元すると別のインスタンスができるので、担当 B が `DATABASE_HOST` を切り替えて `terraform apply` し、手順 4〜6 をやり直す。復元した時点より後のデータは失われる |
 | 元に戻せない手順 | 手順 3（マイグレーション）。新旧どちらのアプリでも動く形で書くことで、アプリだけを戻せるようにして受け入れる |
 | リリースの承認 | 担当 B。`dev` から `main` への PR を承認したときがリリース |
-| インフラのコード | リポジトリ直下の `infra/`。Terraform の状態は S3（§1） |
-| インフラの変更の反映 | **担当 B が手元で手動で `terraform apply` する**（`bootcamp` プロファイル）。CD では apply しない。人が plan を確かめずにインフラの変更やドリフトの解消が本番に反映されるのを防ぐため。手順: (1) `infra/` を変える PR で、CI の `terraform plan` の結果を担当 B が確かめる (2) マージしたあと、担当 B が手元で `terraform plan` を流し、PR のときと同じ差分であることを確かめてから `terraform apply` する (3) アプリがそのインフラの変更を前提にするときは、(2) を済ませてから、アプリの変更を `main` にマージする。最初の構築（OIDC のロールを作る前）も同じく担当 B が手元で行う |
+| インフラのコード | リポジトリ直下の `infrastructure/`。環境ごとの変数は `infrastructure/environments/dev/terraform.tfvars`（ディレクトリ名は dev だが、中の環境名は `prod`）。Terraform の状態は担当 B の手元（§1） |
+| インフラの変更の反映 | **担当 B が手元で手動で `terraform apply` する**（`bootcamp` プロファイル）。CD では apply しない。人が plan を確かめずにインフラの変更やドリフトの解消が本番に反映されるのを防ぐため。手順: (1) `infrastructure/` を変える PR で、担当 B が手元（状態のある所）で `terraform plan` を流して差分を確かめる（CI の plan は状態を持たないので、構文と権限の確認にとどまる） (2) マージしたあと、担当 B が手元で `terraform plan` を流し、PR のときと同じ差分であることを確かめてから `terraform apply` する。そのとき `frontend_image_tag`・`backend_image_tag` は、いま動いているイメージのタグ（コミット SHA）にする（違うタグを書くと、そのイメージに戻る） (3) アプリがそのインフラの変更を前提にするときは、(2) を済ませてから、アプリの変更を `main` にマージする。最初の構築（OIDC のロールを作る前）も同じく担当 B が手元で行う。サービスの起動・停止は `desired_count`（0 か 1）を変えて apply する |
 
 デプロイ手順:
 
