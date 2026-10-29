@@ -8,7 +8,7 @@
 
 **実行の形**: デプロイするサービス（Web アプリと API を 1 つの ECS タスクで動かす）。ほかに、デプロイと運用の手順の中で動く使い捨てのタスク（§1 の FN-01〜FN-03）がある。
 
-**デプロイ先・実行場所**: AWS 東京リージョン（ap-northeast-1）。担当 B が個人で作った AWS アカウント（従来方式・Free Plan）を使う。ローカルの AWS CLI・Terraform は `bootcamp` プロファイルで操作する。構成（nginx と FastAPI を同じ ECS タスクで動かすサイドカー構成、ECS Fargate Spot、ECR、ALB、RDS、SSM Parameter Store、CloudWatch）はお題の与件（01 §6）。
+**デプロイ先・実行場所**: AWS 東京リージョン（ap-northeast-1）。アベイラビリティゾーンは ap-northeast-1a と ap-northeast-1c の 2 つ（このアカウントで使えるのは 1a・1c・1d。2026-10-29 に `aws ec2 describe-availability-zones` で確認）。担当 B が個人で作った AWS アカウント（従来方式・Free Plan）を使う。ローカルの AWS CLI・Terraform は `bootcamp` プロファイル（ガードレール付きの IAM ユーザー `sprint2`）で操作する。ガードレールは、カスタマー管理ポリシー `sprint2`（Deny だけのポリシー。NAT ゲートウェイと VPC エンドポイントの作成、クレジットを失う Organizations・SSO の操作、ap-northeast-1 と us-east-1 以外のリージョンでの操作、大きな EC2 を禁止する）を、`AdministratorAccess` と並べてこのユーザーに付けたもの（2026-10-29 に付与し、us-west-2 での操作が拒否されることを確認）。AWS のリソース名の頭には、プロジェクト名 `salt-sprint2` と環境名 `prod` を付ける（例: `salt-sprint2-prod-alb`。SSM のパス `/salt-sprint2/prod/` と同じ）。構成（nginx と FastAPI を同じ ECS タスクで動かすサイドカー構成、ECS Fargate Spot、ECR、ALB、RDS、SSM Parameter Store、CloudWatch）はお題の与件（01 §6）。
 
 **Free Plan の制約**: アカウントを作ってから 6 か月たつか、クレジットを使い切った時点で、アカウントが停止される。停止から 90 日以内に有料プランへ切り替えないと、データごと消去される。本番は演習期間中だけ運用し、演習後の扱いはクライアントへの確認事項にした（索引「運用上の確認事項」）。
 
@@ -50,11 +50,11 @@ flowchart LR
 | ECS タスク | 上の 2 つのコンテナを動かす。タスク全体で 0.5 vCPU・メモリ 1GB、x86_64。動かす数は 1。起動の仕方は Fargate Spot だけ。止めるときの待ち時間（`stopTimeout`）は 120 秒 | ECS サービス（Fargate Spot） | N-01, N-03, N-04 |
 | RDS | PostgreSQL 18、db.t4g.micro、1 つのアベイラビリティゾーン（Single-AZ）。ストレージは gp3 の 20GB。外からは接続できない。自動バックアップあり、削除保護あり（§6）。この組み合わせを作れないときのフォールバックは §2 の注記 | マネージドサービス。プライベートサブネット 2 つの DB サブネットグループ | N-04, N-05, N-14 |
 | SSM Parameter Store | 秘密情報を、暗号化された値（SecureString）として置く（§4） | マネージドサービス | N-06, N-08 |
-| ECR | `frontend` と `backend` の 2 つのリポジトリ。タグはコミット SHA で、同じタグの上書きを禁止する。直近の 10 個だけを残す | マネージドサービス | N-08 |
+| ECR | `frontend` と `backend` の 2 つのリポジトリ（名前は `salt-sprint2-prod-frontend`・`salt-sprint2-prod-backend`）。タグはコミット SHA で、同じタグの上書きを禁止する。直近の 10 個だけを残す | マネージドサービス | N-08 |
 | CloudWatch | ログ（保持 3 日）、標準のメトリクス、アラーム（§7） | マネージドサービス | N-04, N-09 |
 | SNS | アラームを担当 B のメールに送る | マネージドサービス | N-04 |
 | AWS Budgets | 月の予算と通知（§9） | マネージドサービス | — （運用の費用管理） |
-| S3（Terraform の状態） | Terraform の状態ファイルを置く。バージョン管理・暗号化・公開ブロックを有効にする。ロックは S3 のロック機能（`use_lockfile`）で行い、DynamoDB は使わない | マネージドサービス。担当 B が最初に 1 回だけ手で作る | N-08 |
+| Terraform の状態 | Terraform の状態ファイル（`terraform.tfstate`）は、担当 B の手元に置く（backend は設定しない）。生成したパスワードを含むので、`.gitignore` に入れて Git に載せない。手元の PC を失うと状態も失うため、担当 B が手元でバックアップを取る（2026-10-29 構築時に変更。S3 は使わない） | 担当 B の手元のファイル | N-08 |
 | 外部 AI API | AI 抽出（F-07）。FastAPI からだけ呼ぶ。**02 §6 #5 の許可が出るまでは呼ばない**。API キーを登録しないことで、仕組みの側でも送れないようにする（§4） | 外部サービス。OpenAI API・モデル `gpt-6-luna`（05 §5） | N-03, N-08 |
 
 ### 使い捨てのタスク（FN-）
@@ -84,12 +84,12 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 
 | 項目 | 内容 | 対応する N- |
 |------|------|------------|
-| VPC | 1 つの VPC に、2 つのアベイラビリティゾーンのパブリックサブネット（ALB と ECS タスク）とプライベートサブネット（RDS）を 1 つずつ置く。ALB と RDS の DB サブネットグループは、どちらもサブネットが 2 つのアベイラビリティゾーンにある必要があるため。NAT ゲートウェイは置かない（月に 30 ドル以上かかるため） | N-04, N-14 |
+| VPC | 1 つの VPC に、2 つのアベイラビリティゾーン（ap-northeast-1a・ap-northeast-1c）のパブリックサブネット（ALB と ECS タスク）とプライベートサブネット（RDS）を 1 つずつ置く。ALB と RDS の DB サブネットグループは、どちらもサブネットが 2 つのアベイラビリティゾーンにある必要があるため。NAT ゲートウェイは置かない（月に 30 ドル以上かかるため） | N-04, N-14 |
 | ALB のセキュリティグループ | 受け付け: 80 番と 443 番を、どこからでも。443 番は開けるが、ALB に 443 番の受け口を作らない。ブラウザが HTTPS を先に試したときに、すぐ失敗させて HTTP に戻させるため。実際にすぐ失敗するかは §8 の確認 3 で確かめる | N-01 |
 | ECS タスクのセキュリティグループ | 受け付け: 80 番を、ALB のセキュリティグループからだけ。外向き: すべて許可（ECR・SSM・CloudWatch・外部 AI API へ接続するため）。タスクにはパブリック IP を付ける（NAT ゲートウェイを置かないため） | N-07, N-14 |
 | RDS のセキュリティグループ | 受け付け: 5432 番を、ECS タスクのセキュリティグループからだけ。外からは接続できない（パブリックアクセスなし） | N-14 |
 | HTTPS・ドメイン | 使わない。ALB の DNS 名で HTTP 運用する。そのため Cookie の `Secure` を付けない（`COOKIE_SECURE=false`）。パスワード・JWT・原文は暗号化されずに流れるので、本番には架空のデータだけを入れる（冒頭の「検証用途の制約」）。02 N-06 の例外として記録した | N-06, N-14 |
-| 人の権限 | 担当 B が `bootcamp` プロファイルで操作する。AWS の操作をするのは担当 B だけ | N-08 |
+| 人の権限 | 担当 B が `bootcamp` プロファイル（ガードレール付きの IAM ユーザー `sprint2`。冒頭の「デプロイ先・実行場所」）で操作する。AWS の操作をするのは担当 B だけ | N-08 |
 | GitHub Actions の権限 | GitHub の OIDC で、IAM ロールを一時的に引き受ける。アクセスキーは発行せず、GitHub の Secrets にも置かない。ロールは 2 つ: (1) plan 用 — このリポジトリの PR から引き受けられる。読み取りだけ (2) デプロイ用 — このリポジトリの `main` ブランチからだけ引き受けられる。ECR への push、ECS のタスク定義の登録・サービスの更新・RunTask（FN-01）に必要な権限だけ。Terraform の apply の権限は持たない | N-08 |
 | ECS の実行ロール | ECR からのイメージ取得、CloudWatch Logs への書き込み、SSM の `/salt-sprint2/prod/*` の読み取り（と、その復号）だけ | N-08 |
 | ECS のタスクロール | 権限を付けない（アプリは AWS の API を呼ばない。秘密情報は実行ロールが起動時に渡す） | N-08 |
@@ -102,8 +102,8 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 |--------|------|-----------------|---------|------|
 | `DATABASE_HOST` | データベースのホスト名 | Yes | タスク定義（Terraform が RDS の値を入れる）／ローカルは `.env` | N-05 |
 | `DATABASE_PORT` | データベースのポート | No | タスク定義／`.env` | N-05 |
-| `DATABASE_NAME` | データベース名 | No | タスク定義／`.env` | N-05 |
-| `DATABASE_USER` | データベースの利用者名 | Yes | タスク定義／`.env` | N-05 |
+| `DATABASE_NAME` | データベース名。`minutes_todo`（秘密ではないので名前をここに書く） | No | タスク定義／`.env` | N-05 |
+| `DATABASE_USER` | データベースの利用者名。本番は `app_user`（RDS のマスターユーザー。秘密ではないので名前をここに書く） | Yes | タスク定義／`.env` | N-05 |
 | `DATABASE_PASSWORD` | データベースのパスワード | Yes | SSM `/salt-sprint2/prod/database-password`（SecureString）／`.env` | N-08 |
 | `JWT_SECRET_KEY` | JWT の署名鍵 | Yes | SSM `/salt-sprint2/prod/jwt-secret-key`（SecureString）／`.env` | N-06, N-08 |
 | `OPENAI_API_KEY` | OpenAI API の認証。**02 §6 #5 の許可が出るまで登録しない**。キーが無いときは AI 抽出を使えない状態として動く | Yes | SSM `/salt-sprint2/prod/openai-api-key`（SecureString）／`.env`（ゲート3 G3-5。キーが無いときは 05 API-17 が E-AI-DISABLED を返す） | F-07, F-08, N-08 |
@@ -119,7 +119,7 @@ GitHub Actions には、AWS のアカウント ID とロールの ARN だけを�
 | 項目 | 内容 |
 |------|------|
 | ブランチ戦略 | `feature/*` → `dev` → `main`。`dev` から `main` への PR を担当 B が承認してマージすると、本番にデプロイされる |
-| CI で走る検査（`dev` への PR） | frontend: lint（oxlint）・型チェック（`tsc -b`）・テスト（Vitest）・orval で生成し直した API クライアントに差分が無いこと。backend: lint・型チェック・テスト（pytest。PostgreSQL 18 のコンテナを立てた結合テストを含む）・OpenAPI を書き出して `backend/openapi.json` と差分が無いこと（05 §0.1、ゲート3 G3-9）。infra: `terraform fmt -check`・`terraform validate`・`terraform plan`（plan 用のロール）。E2E: Playwright（J-01〜J-04 のハッピーパスと axe の検査。ジョブの中で PostgreSQL 18・uvicorn・`vite preview` を立て、本番には流さない。再試行は 1 回まで。失敗時はトレースとスクリーンショットを artifact に残す — 07 §0.2）。どれか 1 つでも失敗したら、マージできない。backend の lint は Ruff（`ruff check` と `ruff format --check`。2026-10-29 決定）。backend の型チェックの道具は、土台を作るときに決めて CI の設定と 01 §6 に書く。CI の Node は frontend/.nvmrc の 22（手元と同じ）、Python は uv が backend/pyproject.toml の requires-python を満たす版を入れ、依存は `uv sync --locked` で揃える。ワークフローは `.github/workflows/ci.yml`。使うアクションはコミット SHA でピン留めする |
+| CI で走る検査（`dev` への PR） | frontend: lint（oxlint）・型チェック（`tsc -b`）・テスト（Vitest）・orval で生成し直した API クライアントに差分が無いこと。backend: lint・型チェック・テスト（pytest。PostgreSQL 18 のコンテナを立てた結合テストを含む）・OpenAPI を書き出して `backend/openapi.json` と差分が無いこと（05 §0.1、ゲート3 G3-9）。infra: `terraform fmt -check`・`terraform validate`・`terraform plan`（plan 用のロール。状態は担当 B の手元にあるため、CI の plan は状態と突き合わせられない — 下の「インフラの変更の反映」の (1) を参照）。E2E: Playwright（J-01〜J-04 のハッピーパスと axe の検査。ジョブの中で PostgreSQL 18・uvicorn・`vite preview` を立て、本番には流さない。再試行は 1 回まで。失敗時はトレースとスクリーンショットを artifact に残す — 07 §0.2）。どれか 1 つでも失敗したら、マージできない。backend の lint は Ruff（`ruff check` と `ruff format --check`。2026-10-29 決定）。backend の型チェックの道具は、土台を作るときに決めて CI の設定と 01 §6 に書く。CI の Node は frontend/.nvmrc の 22（手元と同じ）、Python は uv が backend/pyproject.toml の requires-python を満たす版を入れ、依存は `uv sync --locked` で揃える。ワークフローは `.github/workflows/ci.yml`。使うアクションはコミット SHA でピン留めする |
 | デプロイのトリガー | `main` へのマージ（GitHub Actions、デプロイ用のロール）。CD が扱うのはアプリだけ（イメージのビルドと ECR への push、マイグレーション、タスク定義のイメージタグの更新、ECS サービスの更新、疎通確認）で、インフラの変更は反映しない |
 | デプロイ手順 | 下の 1〜7 の順。どこかで失敗したら、その先には進まず、ワークフローの失敗として担当 B に通知される |
 | マイグレーション適用 | FN-01。デプロイ手順 3 で、新しい `backend` イメージを使った使い捨てのタスクで流す。成功したときだけ ECS サービスを更新する。アプリの起動時には流さない。マイグレーションは、新旧どちらのアプリでも動く形（足してから外す、の順）で書く。論理スキーマはデータモデル設計書（04） |
@@ -128,8 +128,8 @@ GitHub Actions には、AWS のアカウント ID とロールの ARN だけを�
 | ロールバック（データベース） | 本番では `alembic downgrade` を使わない。データが壊れたときの最後の手段は、RDS のある時点への復元（PITR）。復元すると別のインスタンスができるので、担当 B が `DATABASE_HOST` を切り替えて `terraform apply` し、手順 4〜6 をやり直す。復元した時点より後のデータは失われる |
 | 元に戻せない手順 | 手順 3（マイグレーション）。新旧どちらのアプリでも動く形で書くことで、アプリだけを戻せるようにして受け入れる |
 | リリースの承認 | 担当 B。`dev` から `main` への PR を承認したときがリリース |
-| インフラのコード | リポジトリ直下の `infra/`。Terraform の状態は S3（§1） |
-| インフラの変更の反映 | **担当 B が手元で手動で `terraform apply` する**（`bootcamp` プロファイル）。CD では apply しない。人が plan を確かめずにインフラの変更やドリフトの解消が本番に反映されるのを防ぐため。手順: (1) `infra/` を変える PR で、CI の `terraform plan` の結果を担当 B が確かめる (2) マージしたあと、担当 B が手元で `terraform plan` を流し、PR のときと同じ差分であることを確かめてから `terraform apply` する (3) アプリがそのインフラの変更を前提にするときは、(2) を済ませてから、アプリの変更を `main` にマージする。最初の構築（OIDC のロールを作る前）も同じく担当 B が手元で行う |
+| インフラのコード | リポジトリ直下の `infrastructure/`。環境ごとの変数は `infrastructure/environments/dev/terraform.tfvars`（ディレクトリ名は dev だが、中の環境名は `prod`）。Terraform の状態は担当 B の手元（§1） |
+| インフラの変更の反映 | **担当 B が手元で手動で `terraform apply` する**（`bootcamp` プロファイル）。CD では apply しない。人が plan を確かめずにインフラの変更やドリフトの解消が本番に反映されるのを防ぐため。手順: (1) `infrastructure/` を変える PR で、担当 B が手元（状態のある所）で `terraform plan` を流して差分を確かめる（CI の plan は状態を持たないので、構文と権限の確認にとどまる） (2) マージしたあと、担当 B が手元で `terraform plan` を流し、PR のときと同じ差分であることを確かめてから `terraform apply` する。そのとき `frontend_image_tag`・`backend_image_tag` は、いま動いているイメージのタグ（コミット SHA）にする（違うタグを書くと、そのイメージに戻る） (3) アプリがそのインフラの変更を前提にするときは、(2) を済ませてから、アプリの変更を `main` にマージする。最初の構築（OIDC のロールを作る前）も同じく担当 B が手元で行う。サービスの起動・停止は `desired_count`（0 か 1）を変えて apply する |
 
 デプロイ手順:
 
