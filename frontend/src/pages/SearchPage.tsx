@@ -1,5 +1,5 @@
 // S-10 検索 (F-21, F-25)
-import { Box, Chip, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +8,8 @@ import { useMe, useMockQuery } from '../mock/session';
 import { PageHeader } from '../components/AppLayout';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 import { kindLabel } from '../components/labels';
+
+const SEARCH_LIMIT = 200;
 
 export function SearchPage() {
   const me = useMe();
@@ -19,6 +21,9 @@ export function SearchPage() {
   const meetings = useMockQuery(['my-meetings'], () => listMyMeetings(me.id)).data ?? [];
   const results = useMockQuery(['search', q, meetingId, from, to], () => search(me.id, q, meetingId, from, to));
   const name = (id: string) => meetings.find((m) => m.id === id)?.name;
+  // API-26 returns at most 200 results and flags the rest as truncated (05-api-ipo.md API-26, Q17)
+  const shown = results.data?.slice(0, SEARCH_LIMIT);
+  const truncated = (results.data?.length ?? 0) > SEARCH_LIMIT;
 
   return (
     <>
@@ -55,11 +60,16 @@ export function SearchPage() {
         empty={<EmptyNote title="見つかりませんでした" body="キーワードを短くするか、会議・期間の条件を外してみてください。" />}
       >
         <Typography data-id="S-10.E-05" variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
-          {results.data?.length ?? 0} 件
+          {shown?.length ?? 0} 件
         </Typography>
+        {truncated && (
+          <Alert data-id="S-10.E-08" severity="info" sx={{ mb: 1 }}>
+            200件を超えたため、新しい順に200件を表示しています。キーワードや期間で絞り込んでください。
+          </Alert>
+        )}
         <Paper>
           <List data-id="S-10.E-06" disablePadding>
-            {results.data?.map((i) => (
+            {shown?.map((i) => (
               <ListItemButton key={i.id} divider data-id="S-10.E-07" onClick={() => navigate(`/meetings/${i.meetingId}/sessions/${i.sessionId}`)}>
                 <ListItemText
                   primary={

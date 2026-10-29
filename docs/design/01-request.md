@@ -277,7 +277,7 @@ journey
 | 境界の方式 | HTTP + JSON。API 仕様は OpenAPI を正本とし、フロントエンドの API クライアントは orval で OpenAPI から自動生成する | 与件 | L4 API・IPO 契約（変種: HTTP+JSON） |
 | バックエンドの言語・構成 | Python + FastAPI。API・サービス・リポジトリの3層構成 | 与件 | L4 API・IPO 契約 |
 | 認証の方式 | JWT を httpOnly Cookie で扱う | 与件 | L4 API・IPO 契約, L4 インフラ・実行環境 |
-| AI 抽出: サービス / モデル | 未定 — L4 API・IPO 契約で決める（お題では OpenAI API・Claude API・Gemini API のいずれも使用可。どれを使うかはチームで決める） | 与件（候補の範囲）／ チームで未決定 | L4 API・IPO 契約, L4 インフラ・実行環境 |
+| AI 抽出: サービス / モデル | OpenAI API・モデル `gpt-6-luna`（Responses API、Structured Outputs、`store=False`）。利用者は gpt-4o-mini を指定したが、2027-01-14 に提供終了（2026-10-14 告知、https://developers.openai.com/api/docs/deprecations ）のため、同じ OpenAI API で後継として案内されている gpt-6-luna に変えた（利用者の了承 2026-10-29） | 与件（候補の範囲）／ L4 API・IPO 契約で決定（05-api-ipo.md §5） | L4 API・IPO 契約, L4 インフラ・実行環境 |
 | AI 抽出: 呼び出し方 | AI API はバックエンド（FastAPI）からのみ呼び出し、ブラウザから直接呼び出さない。出力は Structured Output を使い、Pydantic のモデルで検証する | 与件 | L4 API・IPO 契約 |
 | AI 抽出: 原文の扱い | 外部 AI サービスへの実際の議事録原文の送信は、許可と取り扱い条件の確認が済むまで行なわない。開発時は架空のテストデータを使う | L2 Q25 で合意（送信可否は〔要確認〕） | L4 API・IPO 契約, L4 インフラ・実行環境 |
 | 実行場所 | AWS。フロントエンドは nginx コンテナ、バックエンドは ECS Fargate Spot で、両者は同一 ECS タスク内のサイドカー構成。コンテナイメージは Amazon ECR、ロードバランサーは ALB、データベースは Amazon RDS、秘密情報は SSM Parameter Store、ログ・監視は Amazon CloudWatch。独自ドメインと HTTPS は使わず、ALB の DNS 名で HTTP 運用する（Cookie の Secure を付けない）。そのため本番には架空のデータだけを入れる（検証用途の制約、2026-10-26） | 与件。HTTP 運用は L4 インフラ・実行環境で決定（06-infrastructure.md） | L4 インフラ・実行環境（引き継ぐ） |
