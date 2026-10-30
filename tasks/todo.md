@@ -77,19 +77,19 @@
 
 ---
 
-### - [ ] Task 4: frontend のテストの土台と TypeScript 7 の再確認
+### - [x] Task 4: frontend のテストの土台と TypeScript 7 の再確認
 
 **Description:** Vitest・React Testing Library・MSW を入れ、`npm test` を足す。ADR-001 の宿題として、TypeScript 7 系に上げられるか（Vite・プラグイン・型定義との組み合わせ）を確かめ、結果を ADR-001 に追記する。
 
 **Acceptance criteria:**
-- [ ] `npm test` で Vitest が動き、MSW を使った見本のテストが1件通る（`frontend/tests/integration/`）
-- [ ] TC-U-17（FE 側。`[...text].length`）が通る
-- [ ] TypeScript の版の判断（上げる／6 系のまま）と理由を ADR-001 に書く。選んだ版を 01 §6 に書く
-- [ ] CI の frontend のジョブで、`npm test` と `npx tsc -b` が動く（CI 変更あり）
+- [x] `npm test` で Vitest が動き、MSW を使った見本のテストが1件通る（`frontend/tests/integration/`）
+- [x] TC-U-17（FE 側。`[...text].length`）が通る
+- [x] TypeScript の版の判断（上げる／6 系のまま）と理由を ADR-001 に書く。選んだ版を 01 §6 に書く
+- [x] CI の frontend のジョブで、`npm test` と `npx tsc -b` が動く（CI 変更あり）
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
-- [ ] Build succeeds: `cd frontend && npm run build`
+- [x] Tests pass: `cd frontend && npm test`
+- [x] Build succeeds: `cd frontend && npm run build`
 
 **Dependencies:** None
 

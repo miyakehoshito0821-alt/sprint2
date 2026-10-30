@@ -54,7 +54,7 @@
 npm ci
 npm run lint                  # oxlint
 npx tsc -b                    # 型チェック
-npm test                      # Vitest（unit と tests/integration）         ※ task 4 で追加
+npm test                      # Vitest（src の単体と tests/integration）
 npm run api:generate && git diff --exit-code src/api   # orval の生成に差分なし ※ task 5 で追加
 npm run build                 # tsc -b && vite build
 npm run dev                   # http://localhost:5173/（/api は localhost:8000 へ中継）

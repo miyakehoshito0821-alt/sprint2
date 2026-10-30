@@ -46,3 +46,14 @@ TypeScript は最新の 7 系ではなく、テンプレートが指定する 6 
 - 要求定義書 §6 の「選定した版」の行に、この表を書き写す
 - 実装の開始時に、TypeScript 7 系への更新を確かめ直す
 - Material UI v9 の書き方は公式の移行ガイドで確かめた。system props は `sx` へ移し、`TextField` の `InputProps`／`inputProps` は `slotProps` を使う: https://mui.com/material-ui/migration/upgrade-to-v9/
+
+## Update 2026-10-30: TypeScript 7 系へ上げた（実装 task 4）
+
+Consequences の「実装の開始時に、TypeScript 7 系への更新を確かめ直す」を行なった。
+
+- 公式のスターター `create-vite@9.3.3`（2026-10-30 時点の最新）の `react-ts` テンプレートは、`typescript: ~7.0.2` を指定するようになった。6 系に留めた理由（スターターがまだ 6 系を指定している）は無くなった
+- テンプレートの `tsconfig.json`・`tsconfig.app.json`・`tsconfig.node.json`・`vite.config.ts` は、このリポジトリのものと同一（差分なし）
+- TypeScript だけを 7.0.2 に上げ、`tsc -b`・`vite build`・oxlint・Vitest がすべて通ることを確かめた。ほかのパッケージの版は変えていない
+- テストの道具（Vitest 5.0.5 など）の peerDependencies は TypeScript 7 と両立する（msw: `typescript >=5.9.x`）
+
+**決定**: TypeScript 7.0.2（`~7.0.2`）を使う。正はロックファイル `frontend/package-lock.json`。

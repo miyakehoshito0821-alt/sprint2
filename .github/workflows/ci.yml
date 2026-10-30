@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: frontend (lint, Vitest)
+    name: frontend (lint, tsc, Vitest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -39,6 +39,9 @@ jobs:
 
       - name: Lint (oxlint)
         run: npm run lint
+
+      - name: Typecheck (tsc -b)
+        run: npx tsc -b
 
       - name: Check for a test script
         id: test-script
