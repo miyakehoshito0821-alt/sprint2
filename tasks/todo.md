@@ -8,18 +8,18 @@
 
 ## Phase 1: 土台
 
-### - [ ] Task 1: backend の土台
+### - [x] Task 1: backend の土台
 
 **Description:** `backend/` を uv のプロジェクトとして作る。FastAPI のアプリ、環境変数から読む設定（06 §4）、死活確認（API-34）、Ruff、型チェックの道具、pytest、ローカルの Docker Compose（PostgreSQL 18 と backend）を揃える。版は、入れる時点でレジストリと公式のリリース情報を確かめて選ぶ。
 
 **Acceptance criteria:**
-- [ ] `docker compose up -d` で PostgreSQL 18 と backend が立ち上がる。`GET http://localhost:8000/api/health` が DB に接続できれば 200 `{status:"ok"}`、できなければ 503 `E-UNAVAILABLE` を返す（API-34）
-- [ ] `uv run ruff check .`・`uv run ruff format --check .`・型チェック・`uv run pytest` が通る
-- [ ] 選んだ版を 01 §6「選定した版」に書く。型チェックの道具を SPEC の Commands に書く
+- [x] `docker compose up -d` で PostgreSQL 18 と backend が立ち上がる。`GET http://localhost:8000/api/health` が DB に接続できれば 200 `{status:"ok"}`、できなければ 503 `E-UNAVAILABLE` を返す（API-34）
+- [x] `uv run ruff check .`・`uv run ruff format --check .`・型チェック・`uv run pytest` が通る
+- [x] 選んだ版を 01 §6「選定した版」に書く。型チェックの道具を SPEC の Commands に書く
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`（API-34 の 200 と 503）
-- [ ] Manual check: `curl localhost:8000/api/health`
+- [x] Tests pass: `cd backend && uv run pytest`（API-34 の 200 と 503）
+- [x] Manual check: `curl localhost:8000/api/health`
 
 **Dependencies:** None
 

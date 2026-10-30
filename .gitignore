@@ -1,0 +1,9 @@
+# Secrets for local runs (06 §4)
+.env
+
+# Python
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
