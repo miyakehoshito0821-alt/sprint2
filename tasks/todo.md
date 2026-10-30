@@ -31,18 +31,18 @@
 
 ---
 
-### - [ ] Task 2: 認証と設定のテーブル（T-01〜T-04）
+### - [x] Task 2: 認証と設定のテーブル（T-01〜T-04）
 
 **Description:** SQLAlchemy 2 のモデルと Alembic の最初のマイグレーションで T-01 users、T-02 user_call_names、T-03 auth_sessions、T-04 system_settings（初期の1行を含む。04 §5）を作る。DB への接続とセッションの依存も作る。
 
 **Acceptance criteria:**
-- [ ] `alembic upgrade head` で4つのテーブルが 04 §3 のとおり（列・型・CHECK・UNIQUE・インデックス）にでき、T-04 に `ai_extraction_enabled = false` の1行が入る
-- [ ] TC-U-01・TC-U-05 が通る（制約を DB に直接 INSERT して確かめる）
-- [ ] `alembic downgrade base` から `upgrade head` に戻せる（ローカルだけ）
+- [x] `alembic upgrade head` で4つのテーブルが 04 §3 のとおり（列・型・CHECK・UNIQUE・インデックス）にでき、T-04 に `ai_extraction_enabled = false` の1行が入る
+- [x] TC-U-01・TC-U-05 が通る（制約を DB に直接 INSERT して確かめる）
+- [x] `alembic downgrade base` から `upgrade head` に戻せる（ローカルだけ）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest tests/unit tests/integration`
-- [ ] Manual check: `psql` で `\d users` などを 04 と見比べる
+- [x] Tests pass: `cd backend && uv run pytest tests/unit tests/integration`
+- [x] Manual check: `psql` で `\d users` などを 04 と見比べる
 
 **Dependencies:** Task 1
 
