@@ -46,7 +46,7 @@ task 8 本番用イメージ ─ task 9 CD ─ task 10 使い捨てタスク（F
 - task 8: 本番用のイメージ（backend・frontend と nginx の設定）
 - task 9: CD のワークフロー（FN-01 と疎通確認まで）とロールバック
 - task 10: 使い捨てのタスク FN-02・FN-03 とそのワークフロー
-- **Checkpoint B**: 本番で TC-SMOKE-1〜3 が通る（TC-SMOKE-4 は API-01 が要るので task 11 で足す。2026-10-30）
+- **Checkpoint B**: 本番で TC-SMOKE-1〜4 が通る
 
 ### Phase 3: Scope 1 の縦切り
 - task 11・12: F-01 ログイン・ログアウト（BE／FE）

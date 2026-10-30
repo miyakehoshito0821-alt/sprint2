@@ -90,7 +90,7 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 | RDS のセキュリティグループ | 受け付け: 5432 番を、ECS タスクのセキュリティグループからだけ。外からは接続できない（パブリックアクセスなし） | N-14 |
 | HTTPS・ドメイン | 使わない。ALB の DNS 名で HTTP 運用する。そのため Cookie の `Secure` を付けない（`COOKIE_SECURE=false`）。パスワード・JWT・原文は暗号化されずに流れるので、本番には架空のデータだけを入れる（冒頭の「検証用途の制約」）。02 N-06 の例外として記録した | N-06, N-14 |
 | 人の権限 | 担当 B が `bootcamp` プロファイル（ガードレール付きの IAM ユーザー `sprint2`。冒頭の「デプロイ先・実行場所」）で操作する。AWS の操作をするのは担当 B だけ | N-08 |
-| GitHub Actions の権限 | GitHub の OIDC で、IAM ロールを一時的に引き受ける。アクセスキーは発行せず、GitHub の Secrets にも置かない。信頼ポリシーの条件はトークンの `sub` で書く。このリポジトリは 2026-07-15 以降に作られたため、`sub` は ID つきの形（`repo:mitsushin71-sudo@251262785/SALT_Sprint2@1423220406:ref:refs/heads/main`）になる（https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/ 。`gh api repos/<owner>/<repo>/actions/oidc/customization/sub` で確かめられる。2026-10-30、実装 task 9 で確定）。ロールは 2 つ: (1) plan 用 — このリポジトリの PR から引き受けられる。読み取りだけ (2) デプロイ用 — このリポジトリの `main` ブランチからだけ引き受けられる。ECR への push、ECS のタスク定義の登録・サービスの更新・RunTask（FN-01）に必要な権限だけ。Terraform の apply の権限は持たない | N-08 |
+| GitHub Actions の権限 | GitHub の OIDC で、IAM ロールを一時的に引き受ける。アクセスキーは発行せず、GitHub の Secrets にも置かない。ロールは 2 つ: (1) plan 用 — このリポジトリの PR から引き受けられる。読み取りだけ (2) デプロイ用 — このリポジトリの `main` ブランチからだけ引き受けられる。ECR への push、ECS のタスク定義の登録・サービスの更新・RunTask（FN-01）に必要な権限だけ。Terraform の apply の権限は持たない | N-08 |
 | ECS の実行ロール | ECR からのイメージ取得、CloudWatch Logs への書き込み、SSM の `/salt-sprint2/prod/*` の読み取り（と、その復号）だけ | N-08 |
 | ECS のタスクロール | 権限を付けない（アプリは AWS の API を呼ばない。秘密情報は実行ロールが起動時に渡す） | N-08 |
 
@@ -112,7 +112,7 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 | `APP_ENV` | 実行環境の名前（`local` / `production`）。ログに入れる | Yes | タスク定義／`.env` | N-09 |
 | `ONEOFF_INPUT` | FN-02・FN-03 の入力（JSON）。そのタスクを動かすときだけ渡す | — | SSM `/salt-sprint2/prod/oneoff/initial-users` または `/salt-sprint2/prod/oneoff/user-admin`（SecureString）。**担当 B がタスクの直前に登録し、終わったらすぐ削除する** | F-02, 02 §6 #14, N-08 |
 
-GitHub Actions には、デプロイ用のロールの ARN（`AWS_DEPLOY_ROLE_ARN`。`terraform output github_deploy_role_arn`）と ALB の DNS 名（`ALB_DNS_NAME`。§8 の疎通確認の宛先。`terraform output alb_dns_name`）だけを、リポジトリの変数（Variables）として置く。秘密情報ではない。アカウント ID は ECR へのログインで分かるので置かない。サブネットとセキュリティグループは、FN-01 を動かすときに ECS サービスの設定から読む（2026-10-30、実装 task 9 で確定）
+GitHub Actions には、AWS のアカウント ID とロールの ARN だけを、リポジトリの変数（Variables）として置く。秘密情報ではない。
 
 ## 5. ビルド・デプロイ・ロールバック
 
@@ -124,7 +124,7 @@ GitHub Actions には、デプロイ用のロールの ARN（`AWS_DEPLOY_ROLE_AR
 | デプロイ手順 | 下の 1〜7 の順。どこかで失敗したら、その先には進まず、ワークフローの失敗として担当 B に通知される |
 | マイグレーション適用 | FN-01。デプロイ手順 3 で、新しい `backend` イメージを使った使い捨てのタスクで流す。成功したときだけ ECS サービスを更新する。アプリの起動時には流さない。マイグレーションは、新旧どちらのアプリでも動く形（足してから外す、の順）で書く。論理スキーマはデータモデル設計書（04） |
 | サービスの切り替え | ECS のローリング更新。「最低限動いている割合」100%・「同時に動かせる上限」200%。新しいタスクが ALB のヘルスチェックに通ってから、古いタスクを止める。デプロイ失敗時の自動ロールバック（deployment circuit breaker の rollback）を有効にする |
-| ロールバック（アプリ） | 手動で起動するワークフロー（`workflow_dispatch`）に戻したいコミット SHA を渡し、その SHA の `frontend` と `backend` のイメージで、手順 4〜6 をやり直す（`.github/workflows/rollback.yml`。デプロイ用のロールは `main` からだけ引き受けられるので、`main` から起動する。ECR に残るのは直近の 10 個なので、戻せるのはそこまで）。マイグレーションは流さない。ヘルスチェックに通らない版は、ECS が自動で前の版に戻す |
+| ロールバック（アプリ） | 手動で起動するワークフロー（`workflow_dispatch`）に戻したいコミット SHA を渡し、その SHA の `frontend` と `backend` のイメージで、手順 4〜6 をやり直す。マイグレーションは流さない。ヘルスチェックに通らない版は、ECS が自動で前の版に戻す |
 | ロールバック（データベース） | 本番では `alembic downgrade` を使わない。データが壊れたときの最後の手段は、RDS のある時点への復元（PITR）。復元すると別のインスタンスができるので、担当 B が `DATABASE_HOST` を切り替えて `terraform apply` し、手順 4〜6 をやり直す。復元した時点より後のデータは失われる |
 | 元に戻せない手順 | 手順 3（マイグレーション）。新旧どちらのアプリでも動く形で書くことで、アプリだけを戻せるようにして受け入れる |
 | リリースの承認 | 担当 B。`dev` から `main` への PR を承認したときがリリース |
