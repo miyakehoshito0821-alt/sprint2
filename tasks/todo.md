@@ -124,17 +124,17 @@
 
 ---
 
-### - [ ] Task 6: 時計の注入と SEED-BASE のフィクスチャ
+### - [x] Task 6: 時計の注入と SEED-BASE のフィクスチャ
 
 **Description:** backend の「現在時刻」を依存として注入できるようにし、テストでは 2026-10-19（Asia/Tokyo）に固定する。SEED-BASE（07 §0.4）のうち、この時点で作れる部分（利用者 U1〜U8 と呼ばれ方）を pytest のフィクスチャにする。会議体（M1〜M3）は task 14 で足す。
 
 **Acceptance criteria:**
-- [ ] サービスは `datetime.now()` を直接呼ばず、注入した時計を使う（ruff のルールか grep で確かめる）
-- [ ] 結合テストは、ケースごとに空の DB に SEED-BASE を入れて始まる
-- [ ] テスト用のパスワードはテストのコードの中だけにある（N-08）
+- [x] サービスは `datetime.now()` を直接呼ばず、注入した時計を使う（ruff のルールか grep で確かめる）
+- [x] 結合テストは、ケースごとに空の DB に SEED-BASE を入れて始まる
+- [x] テスト用のパスワードはテストのコードの中だけにある（N-08）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`
+- [x] Tests pass: `cd backend && uv run pytest`
 
 **Dependencies:** Task 2
 

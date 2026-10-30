@@ -14,6 +14,7 @@ from sqlalchemy import Connection, create_engine, text
 from app.config import get_settings
 from app.db import get_engine
 from tests.conftest import BASE_SETTINGS
+from tests.seed import SeedBase, insert_seed_base
 
 ALEMBIC_INI = os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini")
 
@@ -45,3 +46,9 @@ def db() -> Iterator[Connection]:
         transaction = connection.begin()
         yield connection
         transaction.rollback()
+
+
+@pytest.fixture
+def seed(db: Connection) -> SeedBase:
+    """SEED-BASE (07 §0.4) inside the test's transaction."""
+    return insert_seed_base(db)
