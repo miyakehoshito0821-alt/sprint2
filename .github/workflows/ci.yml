@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: frontend (lint, tsc, Vitest)
+    name: frontend (orval, lint, tsc, Vitest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -36,6 +36,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
+
+      # The committed client must match what orval generates from backend/openapi.json (05 §0.1).
+      - name: API client is up to date (orval)
+        run: |
+          npm run api:generate
+          git diff --stat -- src/api/generated
+          test -z "$(git status --porcelain -- src/api/generated)"
 
       - name: Lint (oxlint)
         run: npm run lint
@@ -58,7 +65,7 @@ jobs:
         run: npm test
 
   backend:
-    name: backend (lint, mypy, pytest)
+    name: backend (lint, OpenAPI, mypy, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -109,6 +116,13 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
+
+      # The committed OpenAPI document must match the app (05 §0.1, gate 3 G3-9).
+      - name: OpenAPI is up to date
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: |
+          uv run python -m app.export_openapi
+          git diff --exit-code -- openapi.json
 
       - name: Typecheck (mypy)
         if: hashFiles('backend/pyproject.toml') != ''

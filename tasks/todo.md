@@ -101,18 +101,18 @@
 
 ---
 
-### - [ ] Task 5: orval の生成クライアントと Vite の中継
+### - [x] Task 5: orval の生成クライアントと Vite の中継
 
 **Description:** orval を入れ、`backend/openapi.json` から `frontend/src/api/` に TanStack Query のクライアントを生成する。共通ヘッダ `X-Requested-With: fetch` と、`credentials` の扱いを fetch の mutator で付ける。`npm run dev` で `/api` を `localhost:8000` に中継する。
 
 **Acceptance criteria:**
-- [ ] `npm run api:generate` で生成でき、生成し直しても `git diff` に差分が出ない
-- [ ] 生成した `getHealth` を MSW で返したテストが通る。書き込みの操作にヘッダが付くことをテストで確かめる
-- [ ] CI に orval の差分チェックと backend の OpenAPI の差分チェックを足す（CI 変更あり）
+- [x] `npm run api:generate` で生成でき、生成し直しても `git diff` に差分が出ない
+- [x] 生成した `getHealth` を MSW で返したテストが通る。書き込みの操作にヘッダが付くことをテストで確かめる
+- [x] CI に orval の差分チェックと backend の OpenAPI の差分チェックを足す（CI 変更あり）
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: `npm run dev` と `docker compose up` で、ブラウザから `/api/health` が返る
+- [x] Tests pass: `cd frontend && npm test`
+- [x] Manual check: `npm run dev` と `docker compose up` で、ブラウザから `/api/health` が返る
 
 **Dependencies:** Task 3, Task 4
 
