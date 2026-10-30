@@ -174,11 +174,11 @@ locals {
       secrets = []
     }
     initial-users = {
-      command = null
+      command = ["python", "-m", "app.oneoff.initial_users"]
       secrets = [{ name = "ONEOFF_INPUT", valueFrom = local.oneoff_input_parameter_arns["initial-users"] }]
     }
     user-admin = {
-      command = null
+      command = ["python", "-m", "app.oneoff.user_admin"]
       secrets = [{ name = "ONEOFF_INPUT", valueFrom = local.oneoff_input_parameter_arns["user-admin"] }]
     }
   }

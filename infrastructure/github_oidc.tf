@@ -2,8 +2,8 @@
 # GitHub Actions OIDC (06 §3). No access keys are issued.
 # (1) plan role: assumable from pull requests of this repository, read only
 # (2) deploy role: assumable from the main branch only; ECR push, task
-#     definition registration, service update and RunTask of FN-01. It cannot
-#     run terraform apply.
+#     definition registration, service update and RunTask of FN-01..FN-03. It
+#     cannot run terraform apply.
 # Subjects follow https://docs.github.com/en/actions/reference/security/oidc;
 # a job that references a GitHub environment gets a different subject and is
 # not allowed here. This repository emits the immutable sub claim
@@ -111,10 +111,12 @@ data "aws_iam_policy_document" "github_deploy" {
     resources = [aws_ecs_service.app.id]
   }
 
+  # FN-01 from the deploy workflow; FN-02 / FN-03 from the one-off workflow, which only the
+  # operator may start (06 §1)
   statement {
-    sid       = "RunMigration"
+    sid       = "RunOneOffTasks"
     actions   = ["ecs:RunTask"]
-    resources = ["arn:aws:ecs:${local.region}:${local.account_id}:task-definition/${module.ecs_oneoff["migrate"].task_definition_family}:*"]
+    resources = [for m in module.ecs_oneoff : "arn:aws:ecs:${local.region}:${local.account_id}:task-definition/${m.task_definition_family}:*"]
 
     condition {
       test     = "ArnEquals"

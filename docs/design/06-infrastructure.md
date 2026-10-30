@@ -64,8 +64,8 @@ flowchart LR
 | ID | 名前 | 起点 | 処理 | 入力 | 対応 |
 |----|------|------|------|------|------|
 | FN-01 | マイグレーション | デプロイのワークフロー（§5 手順 3） | `alembic upgrade head` を流す。終了コードが 0 でなければ、デプロイを止める | なし（データベースの接続情報は §4 から） | §5 |
-| FN-02 | 初期アカウントの登録 | 手動で起動するワークフロー（担当 B だけが実行できる） | 8 名の名簿と仮パスワードの JSON（`{"users": [{"name", "email", "isPm", "isAdmin", "callNames": [], "temporaryPassword"}]}`）を読み、05 API-27 と同じ規則で検証して、T-01（must_change_password = true）と T-02 に書く。少なくとも 1 名は isAdmin（R-02-4）、仮パスワードはすべて異なり 12 文字以上（R-02-1, R-03-1）。1 件でも誤りがあれば何も書かずに終わる。仮パスワードはハッシュにして保存し、ログには出さない（ゲート3 G3-8） | SSM の一時的な値 `/salt-sprint2/prod/oneoff/initial-users`（§4） | F-02, AC-02-1〜AC-02-5, N-06, N-08 |
-| FN-03 | パスワード再設定・利用者の追加 | 手動で起動するワークフロー（担当 B だけが実行できる） | 1 名分の再設定か追加を行う。入力 JSON は `{"action": "reset" | "add", "email", "name"（add のとき）, "callNames"（add のとき、任意）, "temporaryPassword"}`。reset は 05 API-30 の Process 4・5 と同じ書き込み（T-01 の更新と T-03 の失効）、add は 05 API-27 と同じ（T-01・T-02）。仮パスワードは入力の値を使い、ログに出さない（ゲート3 G3-8） | SSM の一時的な値 `/salt-sprint2/prod/oneoff/user-admin`（§4） | 02 §6 #14（2026-10-29 に合意済みの運用手順。§11）, N-06, N-08 |
+| FN-02 | 初期アカウントの登録 | 手動で起動するワークフロー（`.github/workflows/oneoff.yml`。担当 B だけが `main` から実行できる） | 8 名の名簿と仮パスワードの JSON（`{"users": [{"name", "email", "isPm", "isAdmin", "callNames": [], "temporaryPassword"}]}`）を読み、05 API-27 と同じ規則で検証して、T-01（must_change_password = true）と T-02 に書く。少なくとも 1 名は isAdmin（R-02-4）、仮パスワードはすべて異なり 12 文字以上（R-02-1, R-03-1）。1 件でも誤りがあれば何も書かずに終わる。仮パスワードはハッシュにして保存し、ログには出さない（ゲート3 G3-8） | SSM の一時的な値 `/salt-sprint2/prod/oneoff/initial-users`（§4） | F-02, AC-02-1〜AC-02-5, N-06, N-08 |
+| FN-03 | パスワード再設定・利用者の追加 | 手動で起動するワークフロー（`.github/workflows/oneoff.yml`。担当 B だけが `main` から実行できる） | 1 名分の再設定か追加を行う。入力 JSON は `{"action": "reset" | "add", "email", "name"（add のとき）, "callNames"（add のとき、任意）, "temporaryPassword"}`。reset は 05 API-30 の Process 4・5 と同じ書き込み（T-01 の更新と T-03 の失効）、add は 05 API-27 と同じ（T-01・T-02）。仮パスワードは入力の値を使い、ログに出さない（ゲート3 G3-8） | SSM の一時的な値 `/salt-sprint2/prod/oneoff/user-admin`（§4） | 02 §6 #14（2026-10-29 に合意済みの運用手順。§11）, N-06, N-08 |
 
 ## 2. 環境
 
@@ -90,7 +90,7 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 | RDS のセキュリティグループ | 受け付け: 5432 番を、ECS タスクのセキュリティグループからだけ。外からは接続できない（パブリックアクセスなし） | N-14 |
 | HTTPS・ドメイン | 使わない。ALB の DNS 名で HTTP 運用する。そのため Cookie の `Secure` を付けない（`COOKIE_SECURE=false`）。パスワード・JWT・原文は暗号化されずに流れるので、本番には架空のデータだけを入れる（冒頭の「検証用途の制約」）。02 N-06 の例外として記録した | N-06, N-14 |
 | 人の権限 | 担当 B が `bootcamp` プロファイル（ガードレール付きの IAM ユーザー `sprint2`。冒頭の「デプロイ先・実行場所」）で操作する。AWS の操作をするのは担当 B だけ | N-08 |
-| GitHub Actions の権限 | GitHub の OIDC で、IAM ロールを一時的に引き受ける。アクセスキーは発行せず、GitHub の Secrets にも置かない。信頼ポリシーの条件はトークンの `sub` で書く。このリポジトリは 2026-07-15 以降に作られたため、`sub` は ID つきの形（`repo:mitsushin71-sudo@251262785/SALT_Sprint2@1423220406:ref:refs/heads/main`）になる（https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/ 。`gh api repos/<owner>/<repo>/actions/oidc/customization/sub` で確かめられる。2026-10-30、実装 task 9 で確定）。ロールは 2 つ: (1) plan 用 — このリポジトリの PR から引き受けられる。読み取りだけ (2) デプロイ用 — このリポジトリの `main` ブランチからだけ引き受けられる。ECR への push、ECS のタスク定義の登録・サービスの更新・RunTask（FN-01）に必要な権限だけ。Terraform の apply の権限は持たない | N-08 |
+| GitHub Actions の権限 | GitHub の OIDC で、IAM ロールを一時的に引き受ける。アクセスキーは発行せず、GitHub の Secrets にも置かない。信頼ポリシーの条件はトークンの `sub` で書く。このリポジトリは 2026-07-15 以降に作られたため、`sub` は ID つきの形（`repo:mitsushin71-sudo@251262785/SALT_Sprint2@1423220406:ref:refs/heads/main`）になる（https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/ 。`gh api repos/<owner>/<repo>/actions/oidc/customization/sub` で確かめられる。2026-10-30、実装 task 9 で確定）。ロールは 2 つ: (1) plan 用 — このリポジトリの PR から引き受けられる。読み取りだけ (2) デプロイ用 — このリポジトリの `main` ブランチからだけ引き受けられる。ECR への push、ECS のタスク定義の登録・サービスの更新・RunTask（FN-01〜FN-03）に必要な権限だけ。Terraform の apply の権限は持たない | N-08 |
 | ECS の実行ロール | ECR からのイメージ取得、CloudWatch Logs への書き込み、SSM の `/salt-sprint2/prod/*` の読み取り（と、その復号）だけ | N-08 |
 | ECS のタスクロール | 権限を付けない（アプリは AWS の API を呼ばない。秘密情報は実行ロールが起動時に渡す） | N-08 |
 
@@ -112,7 +112,7 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 | `APP_ENV` | 実行環境の名前（`local` / `production`）。ログに入れる | Yes | タスク定義／`.env` | N-09 |
 | `ONEOFF_INPUT` | FN-02・FN-03 の入力（JSON）。そのタスクを動かすときだけ渡す | — | SSM `/salt-sprint2/prod/oneoff/initial-users` または `/salt-sprint2/prod/oneoff/user-admin`（SecureString）。**担当 B がタスクの直前に登録し、終わったらすぐ削除する** | F-02, 02 §6 #14, N-08 |
 
-GitHub Actions には、デプロイ用のロールの ARN（`AWS_DEPLOY_ROLE_ARN`。`terraform output github_deploy_role_arn`）と ALB の DNS 名（`ALB_DNS_NAME`。§8 の疎通確認の宛先。`terraform output alb_dns_name`）だけを、リポジトリの変数（Variables）として置く。秘密情報ではない。アカウント ID は ECR へのログインで分かるので置かない。サブネットとセキュリティグループは、FN-01 を動かすときに ECS サービスの設定から読む（2026-10-30、実装 task 9 で確定）
+GitHub Actions には、デプロイ用のロールの ARN（`AWS_DEPLOY_ROLE_ARN`。`terraform output github_deploy_role_arn`）と ALB の DNS 名（`ALB_DNS_NAME`。§8 の疎通確認の宛先。`terraform output alb_dns_name`）と、FN-02・FN-03 を動かせる人の GitHub のログイン名（`OPERATOR_GITHUB_LOGIN`。担当 B）だけを、リポジトリの変数（Variables）として置く。秘密情報ではない。アカウント ID は ECR へのログインで分かるので置かない。サブネットとセキュリティグループは、FN-01 を動かすときに ECS サービスの設定から読む（2026-10-30、実装 task 9 で確定）
 
 ## 5. ビルド・デプロイ・ロールバック
 
@@ -219,7 +219,7 @@ flowchart LR
 | 使えるサービスの確認 | Free Plan のアカウントで、Fargate Spot・ALB を作れることを、担当 B がコンソールで確かめる |
 | RDS の作成可否確認 | 担当 B が AWS コンソールで、PostgreSQL 18 × db.t4g.micro の組み合わせを作れるかを、構築の前に確かめる。選べない場合は PostgreSQL 16.x を採る（§2 の注記） |
 | 東京の単価 | §9 の概算を、担当 B が AWS の料金計算ツールで確かめる |
-| 02 §6 #14 の手順 | FN-03 を使う次の手順を、Scope 1 の正式な運用手順とする（2026-10-29 合意。02 §6 #14）: (1) 本人か PM が Slack で担当 B に依頼し、担当 B はシステム管理者か PM に本人確認を取る (2) 担当 B が仮パスワードを含む入力を SSM の一時的な値に登録する (3) 手動のワークフローで FN-03 を動かす (4) 終わったらすぐ SSM の値を削除する (5) 仮パスワードは Slack のチャンネルではなく本人に直接伝え、本人は初回ログインでパスワードを変える（N-06） |
+| 02 §6 #14 の手順 | FN-03 を使う次の手順を、Scope 1 の正式な運用手順とする（2026-10-29 合意。02 §6 #14）: (1) 本人か PM が Slack で担当 B に依頼し、担当 B はシステム管理者か PM に本人確認を取る (2) 担当 B が仮パスワードを含む入力を SSM の一時的な値に登録する (3) 手動のワークフロー（`oneoff.yml` で user-admin を選ぶ）で FN-03 を動かす (4) 終わったらすぐ SSM の値を削除する (5) 仮パスワードは Slack のチャンネルではなく本人に直接伝え、本人は初回ログインでパスワードを変える（N-06） |
 
 ## 完全性の確認
 

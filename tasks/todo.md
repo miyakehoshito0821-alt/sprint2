@@ -229,19 +229,21 @@
 **Description:** 初期アカウントの登録（FN-02）と、パスワードの再設定・利用者の追加（FN-03）を、backend のコマンドとして作る。どちらも `ONEOFF_INPUT` の JSON を読む。あわせて、担当 B だけが手動で起動できるワークフローを作る。仮パスワードはハッシュにして保存し、ログには出さない。
 
 **Acceptance criteria:**
-- [ ] FN-02 は、1件でも誤り（管理者0名、仮パスワードの重複、12文字未満など）があれば何も書かずに終わる。正しければ T-01（must_change_password = true）と T-02 に書く。TC-02-* が通る
-- [ ] FN-03 の reset は T-01 を更新して T-03 を失効させる。add は API-27 と同じ規則で書く
-- [ ] ログに仮パスワード・メールアドレスが出ないことをテストで確かめる
+- [x] FN-02 は、1件でも誤り（管理者0名、仮パスワードの重複、12文字未満など）があれば何も書かずに終わる。正しければ T-01（must_change_password = true）と T-02 に書く。TC-02-* が通る
+- [x] FN-03 の reset は T-01 を更新して T-03 を失効させる。add は API-27 と同じ規則で書く
+- [x] ログに仮パスワード・メールアドレスが出ないことをテストで確かめる
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest tests/integration/test_oneoff.py`
+- [x] Tests pass: `cd backend && uv run pytest tests/integration/test_oneoff.py`
 - [ ] Manual check: 担当 B が本番で FN-02 を1回流し、8名でログインできることを確かめる（task 11 の後）
 
 **Dependencies:** Task 2, Task 6, Task 9
 
 **Design references:** FN-02, FN-03, F-02, AC-02-1〜AC-02-5, 02 §6 #14, 06 §11, N-06, N-08, TC-02-*
 
-**Files likely touched:** `backend/app/oneoff/initial_users.py`, `backend/app/oneoff/user_admin.py`, `backend/tests/integration/test_oneoff.py`, `.github/workflows/oneoff.yml`
+**Files likely touched:** `backend/app/oneoff/`（inputs・initial_users・user_admin）, `backend/app/security/passwords.py`, `backend/tests/`（unit/test_oneoff_input.py・integration/test_oneoff.py）, `.github/workflows/oneoff.yml`, `scripts/deploy/run-oneoff.sh`, `infrastructure/`（ecs.tf のコマンド・github_oidc.tf の RunTask）
+
+**状況（2026-10-30）:** 処理とワークフローはできた（テスト・本番用イメージでの実行・actionlint・shellcheck・terraform validate が通る）。TC-02-01 のうち「仮パスワードで API-01 が 200」は API-01 ができる task 11 で確かめる。本番で流すには、task 9 の担当 B の作業に加えて、この PR の `infrastructure/` の変更の apply と、Variables `OPERATOR_GITHUB_LOGIN` の登録が要る。下の手動の確認が済んだら完了にする
 
 **Estimated scope:** M（CI 変更あり）
 
@@ -261,7 +263,7 @@
 **Description:** API-01（ロックを含む）・API-02・API-03・JOB-01 と、05 §0.2 の Cookie・有効の判定・スライドを作る。パスワードのハッシュは pwdlib[argon2]、JWT は PyJWT（書く前に公式ドキュメントで確かめる）。
 
 **Acceptance criteria:**
-- [ ] TC-01-* と TC-U-03・TC-U-04 が通る（ロックは5回目で15分、7日の操作なしで無効）
+- [ ] TC-01-* と TC-U-03・TC-U-04 が通る（TC-02-01 の「FN-02 で登録した仮パスワードで API-01 が 200、`mustChangePassword: true`」も、task 10 から引き継いでここで確かめる）（ロックは5回目で15分、7日の操作なしで無効）
 - [ ] ログインの失敗が 05 §0.9 の形でログに残り、メールアドレスはマスクされている
 - [ ] 401 で Cookie が消える
 - [ ] `scripts/deploy/smoke.sh` に確認 4（TC-SMOKE-4: 未登録の架空のアドレスで API-01 → 401 `E-LOGIN-FAILED`）を足す（task 9 から。06 §8）
