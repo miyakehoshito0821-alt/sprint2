@@ -43,7 +43,7 @@
 **版**: 選んだ版はロックファイルが正。
 - frontend: 選定済み（`frontend/package-lock.json`、ADR-001）
 - backend と、frontend にあとから足すもの（orval・Vitest・MSW・Playwright など）: 入れるときにレジストリと公式のリリース情報を確かめ、互換性のある中でいちばん新しい安定版を選ぶ。選んだ版は 01 §6「選定した版」に書く。最新から下げたときは理由を ADR に残す
-- backend の型チェックの道具: backend の土台を作るときに選ぶ（06 §5 の指定）
+- backend の型チェックの道具: mypy（strict、pydantic のプラグイン）。task 1 で選んだ（06 §5 の指定）
 
 ## Commands
 
@@ -54,25 +54,25 @@
 npm ci
 npm run lint                  # oxlint
 npx tsc -b                    # 型チェック
-npm test                      # Vitest（unit と tests/integration）         ※ task fe-test で追加
-npm run api:generate && git diff --exit-code src/api   # orval の生成に差分なし ※ task fe-api で追加
+npm test                      # Vitest（src の単体と tests/integration）
+npm run api:generate && test -z "$(git status --porcelain -- src/api/generated)"   # orval の生成に差分なし
 npm run build                 # tsc -b && vite build
 npm run dev                   # http://localhost:5173/（/api は localhost:8000 へ中継）
 
-# backend（cd backend）                                                  ※ task be-scaffold で追加
+# backend（cd backend）
 uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
-uv run <型チェック>            # 道具は task be-scaffold で選び、ここと CI に書く
-uv run pytest tests/unit
+uv run mypy .                 # 型チェック
+uv run pytest tests/unit      # DB なし
 uv run pytest tests/integration   # PostgreSQL 18 の実物が要る（Docker Compose か CI の service container）
 uv run python -m app.export_openapi && git diff --exit-code openapi.json   # OpenAPI に差分なし
 
-# ローカルの起動（ENV-01、06 §2）                                          ※ task be-scaffold で追加
+# ローカルの起動（ENV-01、06 §2）。初回は .env.example を .env に写して DATABASE_PASSWORD を入れる
 docker compose up -d          # PostgreSQL 18（5432）と backend（8000、コードを直すと自動で再起動）
-docker compose exec backend alembic upgrade head
+docker compose exec backend alembic upgrade head   # マイグレーション（04 §7）
 
-# E2E（cd e2e）                                                          ※ task e2e で追加
+# E2E（cd e2e）                                                          ※ task 26 で追加
 npx playwright test           # J-01〜J-04 のハッピーパスと axe の検査（07 §4.1）
 
 # infrastructure（cd infrastructure）

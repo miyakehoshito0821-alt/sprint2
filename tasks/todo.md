@@ -8,18 +8,18 @@
 
 ## Phase 1: 土台
 
-### - [ ] Task 1: backend の土台
+### - [x] Task 1: backend の土台
 
 **Description:** `backend/` を uv のプロジェクトとして作る。FastAPI のアプリ、環境変数から読む設定（06 §4）、死活確認（API-34）、Ruff、型チェックの道具、pytest、ローカルの Docker Compose（PostgreSQL 18 と backend）を揃える。版は、入れる時点でレジストリと公式のリリース情報を確かめて選ぶ。
 
 **Acceptance criteria:**
-- [ ] `docker compose up -d` で PostgreSQL 18 と backend が立ち上がる。`GET http://localhost:8000/api/health` が DB に接続できれば 200 `{status:"ok"}`、できなければ 503 `E-UNAVAILABLE` を返す（API-34）
-- [ ] `uv run ruff check .`・`uv run ruff format --check .`・型チェック・`uv run pytest` が通る
-- [ ] 選んだ版を 01 §6「選定した版」に書く。型チェックの道具を SPEC の Commands に書く
+- [x] `docker compose up -d` で PostgreSQL 18 と backend が立ち上がる。`GET http://localhost:8000/api/health` が DB に接続できれば 200 `{status:"ok"}`、できなければ 503 `E-UNAVAILABLE` を返す（API-34）
+- [x] `uv run ruff check .`・`uv run ruff format --check .`・型チェック・`uv run pytest` が通る
+- [x] 選んだ版を 01 §6「選定した版」に書く。型チェックの道具を SPEC の Commands に書く
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`（API-34 の 200 と 503）
-- [ ] Manual check: `curl localhost:8000/api/health`
+- [x] Tests pass: `cd backend && uv run pytest`（API-34 の 200 と 503）
+- [x] Manual check: `curl localhost:8000/api/health`
 
 **Dependencies:** None
 
@@ -31,18 +31,18 @@
 
 ---
 
-### - [ ] Task 2: 認証と設定のテーブル（T-01〜T-04）
+### - [x] Task 2: 認証と設定のテーブル（T-01〜T-04）
 
 **Description:** SQLAlchemy 2 のモデルと Alembic の最初のマイグレーションで T-01 users、T-02 user_call_names、T-03 auth_sessions、T-04 system_settings（初期の1行を含む。04 §5）を作る。DB への接続とセッションの依存も作る。
 
 **Acceptance criteria:**
-- [ ] `alembic upgrade head` で4つのテーブルが 04 §3 のとおり（列・型・CHECK・UNIQUE・インデックス）にでき、T-04 に `ai_extraction_enabled = false` の1行が入る
-- [ ] TC-U-01・TC-U-05 が通る（制約を DB に直接 INSERT して確かめる）
-- [ ] `alembic downgrade base` から `upgrade head` に戻せる（ローカルだけ）
+- [x] `alembic upgrade head` で4つのテーブルが 04 §3 のとおり（列・型・CHECK・UNIQUE・インデックス）にでき、T-04 に `ai_extraction_enabled = false` の1行が入る
+- [x] TC-U-01・TC-U-05 が通る（制約を DB に直接 INSERT して確かめる）
+- [x] `alembic downgrade base` から `upgrade head` に戻せる（ローカルだけ）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest tests/unit tests/integration`
-- [ ] Manual check: `psql` で `\d users` などを 04 と見比べる
+- [x] Tests pass: `cd backend && uv run pytest tests/unit tests/integration`
+- [x] Manual check: `psql` で `\d users` などを 04 と見比べる
 
 **Dependencies:** Task 1
 
@@ -54,18 +54,18 @@
 
 ---
 
-### - [ ] Task 3: API の共通規約
+### - [x] Task 3: API の共通規約
 
 **Description:** すべての操作が使う共通部を作る。共通エラー形式と例外ハンドラ（422 を `E-VALIDATION` と §0.7 の rule に変える）、CSRF の依存（`X-Requested-With: fetch`）、camelCase の Pydantic の基底、文字数の数え方と前後の空白の除去、ログの共通部（05 §0.9）、`openapi.json` の書き出しコマンド。
 
 **Acceptance criteria:**
-- [ ] 05 §0.5〜§0.7 の形でエラーが返る。ヘッダの無い書き込みは処理の前に 403 `E-CSRF`
-- [ ] `uv run python -m app.export_openapi` で `backend/openapi.json` が書き出され、コミットしたものと差分が無い
-- [ ] TC-C-01〜07 のうち、この task で作るもの（エラー形式・CSRF）と TC-U-17（BE 側）が通る
+- [x] 05 §0.5〜§0.7 の形でエラーが返る。ヘッダの無い書き込みは処理の前に 403 `E-CSRF`
+- [x] `uv run python -m app.export_openapi` で `backend/openapi.json` が書き出され、コミットしたものと差分が無い
+- [x] TC-C-01〜07 のうち、この task で作るもの（エラー形式・CSRF）と TC-U-17（BE 側）が通る
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`
-- [ ] Manual check: `openapi.json` の operationId が 05 §1 と同じ綴り
+- [x] Tests pass: `cd backend && uv run pytest`
+- [x] Manual check: `openapi.json` の operationId が 05 §1 と同じ綴り
 
 **Dependencies:** Task 1
 
@@ -77,19 +77,19 @@
 
 ---
 
-### - [ ] Task 4: frontend のテストの土台と TypeScript 7 の再確認
+### - [x] Task 4: frontend のテストの土台と TypeScript 7 の再確認
 
 **Description:** Vitest・React Testing Library・MSW を入れ、`npm test` を足す。ADR-001 の宿題として、TypeScript 7 系に上げられるか（Vite・プラグイン・型定義との組み合わせ）を確かめ、結果を ADR-001 に追記する。
 
 **Acceptance criteria:**
-- [ ] `npm test` で Vitest が動き、MSW を使った見本のテストが1件通る（`frontend/tests/integration/`）
-- [ ] TC-U-17（FE 側。`[...text].length`）が通る
-- [ ] TypeScript の版の判断（上げる／6 系のまま）と理由を ADR-001 に書く。選んだ版を 01 §6 に書く
-- [ ] CI の frontend のジョブで、`npm test` と `npx tsc -b` が動く（CI 変更あり）
+- [x] `npm test` で Vitest が動き、MSW を使った見本のテストが1件通る（`frontend/tests/integration/`）
+- [x] TC-U-17（FE 側。`[...text].length`）が通る
+- [x] TypeScript の版の判断（上げる／6 系のまま）と理由を ADR-001 に書く。選んだ版を 01 §6 に書く
+- [x] CI の frontend のジョブで、`npm test` と `npx tsc -b` が動く（CI 変更あり）
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
-- [ ] Build succeeds: `cd frontend && npm run build`
+- [x] Tests pass: `cd frontend && npm test`
+- [x] Build succeeds: `cd frontend && npm run build`
 
 **Dependencies:** None
 
@@ -101,18 +101,18 @@
 
 ---
 
-### - [ ] Task 5: orval の生成クライアントと Vite の中継
+### - [x] Task 5: orval の生成クライアントと Vite の中継
 
 **Description:** orval を入れ、`backend/openapi.json` から `frontend/src/api/` に TanStack Query のクライアントを生成する。共通ヘッダ `X-Requested-With: fetch` と、`credentials` の扱いを fetch の mutator で付ける。`npm run dev` で `/api` を `localhost:8000` に中継する。
 
 **Acceptance criteria:**
-- [ ] `npm run api:generate` で生成でき、生成し直しても `git diff` に差分が出ない
-- [ ] 生成した `getHealth` を MSW で返したテストが通る。書き込みの操作にヘッダが付くことをテストで確かめる
-- [ ] CI に orval の差分チェックと backend の OpenAPI の差分チェックを足す（CI 変更あり）
+- [x] `npm run api:generate` で生成でき、生成し直しても `git diff` に差分が出ない
+- [x] 生成した `getHealth` を MSW で返したテストが通る。書き込みの操作にヘッダが付くことをテストで確かめる
+- [x] CI に orval の差分チェックと backend の OpenAPI の差分チェックを足す（CI 変更あり）
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: `npm run dev` と `docker compose up` で、ブラウザから `/api/health` が返る
+- [x] Tests pass: `cd frontend && npm test`
+- [x] Manual check: `npm run dev` と `docker compose up` で、ブラウザから `/api/health` が返る
 
 **Dependencies:** Task 3, Task 4
 
@@ -124,17 +124,17 @@
 
 ---
 
-### - [ ] Task 6: 時計の注入と SEED-BASE のフィクスチャ
+### - [x] Task 6: 時計の注入と SEED-BASE のフィクスチャ
 
 **Description:** backend の「現在時刻」を依存として注入できるようにし、テストでは 2026-10-19（Asia/Tokyo）に固定する。SEED-BASE（07 §0.4）のうち、この時点で作れる部分（利用者 U1〜U8 と呼ばれ方）を pytest のフィクスチャにする。会議体（M1〜M3）は task 14 で足す。
 
 **Acceptance criteria:**
-- [ ] サービスは `datetime.now()` を直接呼ばず、注入した時計を使う（ruff のルールか grep で確かめる）
-- [ ] 結合テストは、ケースごとに空の DB に SEED-BASE を入れて始まる
-- [ ] テスト用のパスワードはテストのコードの中だけにある（N-08）
+- [x] サービスは `datetime.now()` を直接呼ばず、注入した時計を使う（ruff のルールか grep で確かめる）
+- [x] 結合テストは、ケースごとに空の DB に SEED-BASE を入れて始まる
+- [x] テスト用のパスワードはテストのコードの中だけにある（N-08）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`
+- [x] Tests pass: `cd backend && uv run pytest`
 
 **Dependencies:** Task 2
 
@@ -146,18 +146,18 @@
 
 ---
 
-### - [ ] Task 7: OpenAI への最初の接続
+### - [x] Task 7: OpenAI への最初の接続
 
 **Description:** AI 抽出が使うクライアントを、機能より先に作る。ExtractionResult（05 §5.3）の Pydantic モデルと、`client.responses.parse(..., text_format=ExtractionResult, store=False)` を115秒のタイムアウトで呼ぶ関数を作り、失敗を E-AI-FAILED・E-AI-TIMEOUT・キーなしに分ける。SDK の書き方は、書く前に公式ドキュメントで確かめ、URL をコミットメッセージに残す。
 
 **Acceptance criteria:**
-- [ ] テストでは SDK をモックにして、成功・例外・refusal・incomplete・検証失敗・タイムアウト・キーなしの7通りが正しく分かれる
-- [ ] 送るのは指示（05 §5.2）・開催日と曜日・原文だけで、名簿を送らない（テストで確かめる）
-- [ ] 手元で架空のサンプル1件を使って実際に呼ぶコマンドがあり、`OPENAI_API_KEY` が無いときは「キーなし」と報告して終わる
+- [x] テストでは SDK をモックにして、成功・例外・refusal・incomplete・検証失敗・タイムアウト・キーなしの7通りが正しく分かれる
+- [x] 送るのは指示（05 §5.2）・開催日と曜日・原文だけで、名簿を送らない（テストで確かめる）
+- [x] 手元で架空のサンプル1件を使って実際に呼ぶコマンドがあり、`OPENAI_API_KEY` が無いときは「キーなし」と報告して終わる
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest tests/unit`
-- [ ] Manual check（利用者が実行。架空のサンプルだけ）: `cd backend && OPENAI_API_KEY=... uv run python -m app.ai.try_extract "../docs/samples/プロダクト定例_2026-09-22.txt" 2026-09-22`
+- [x] Tests pass: `cd backend && uv run pytest tests/unit`
+- [x] Manual check（利用者が実行。架空のサンプルだけ）: `cd backend && OPENAI_API_KEY=... uv run python -m app.ai.try_extract "../docs/samples/プロダクト定例_2026-09-22.txt" 2026-09-22`
 
 **Dependencies:** Task 3
 

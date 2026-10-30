@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: frontend (lint, Vitest)
+    name: frontend (orval, lint, tsc, Vitest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -37,8 +37,18 @@ jobs:
 
       - run: npm ci
 
+      # The committed client must match what orval generates from backend/openapi.json (05 §0.1).
+      - name: API client is up to date (orval)
+        run: |
+          npm run api:generate
+          git diff --stat -- src/api/generated
+          test -z "$(git status --porcelain -- src/api/generated)"
+
       - name: Lint (oxlint)
         run: npm run lint
+
+      - name: Typecheck (tsc -b)
+        run: npx tsc -b
 
       - name: Check for a test script
         id: test-script
@@ -55,12 +65,31 @@ jobs:
         run: npm test
 
   backend:
-    name: backend (lint, pytest)
+    name: backend (lint, OpenAPI, mypy, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
+    # The integration tests talk to a real PostgreSQL 18 (06 §2, 07 §0.1).
+    # The password exists only inside this throwaway job container.
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_DB: minutes_todo
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: ci-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_HOST: localhost
+      DATABASE_PASSWORD: ci-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,6 +116,17 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
+
+      # The committed OpenAPI document must match the app (05 §0.1, gate 3 G3-9).
+      - name: OpenAPI is up to date
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: |
+          uv run python -m app.export_openapi
+          git diff --exit-code -- openapi.json
+
+      - name: Typecheck (mypy)
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: uv run mypy .
 
       - name: Test (pytest)
         if: hashFiles('backend/pyproject.toml') != ''

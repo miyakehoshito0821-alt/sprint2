@@ -1,0 +1,31 @@
+"""Settings from environment variables (06 §4). Locally they come from the repository's .env."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
+
+    database_host: str = "localhost"
+    database_port: int = 5432
+    database_name: str = "minutes_todo"
+    database_user: str = "app_user"
+    database_password: str = ""
+    # 06 §4: not registered until 02 §6 #5 allows sending raw text. Empty: AI extraction is off.
+    openai_api_key: str = ""
+    log_level: str = "INFO"
+    app_env: str = "local"
+
+    @property
+    def database_url(self) -> str:
+        return (
+            f"postgresql+psycopg://{self.database_user}:{self.database_password}"
+            f"@{self.database_host}:{self.database_port}/{self.database_name}"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
