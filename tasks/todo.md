@@ -205,7 +205,7 @@
 **Description:** `main` へのマージで 06 §5 の手順 1〜6 を流すワークフローを作る。手順は、イメージのビルド、ECR への push、FN-01（マイグレーション）、タスク定義のイメージタグの更新、ECS サービスの更新、疎通確認（TC-SMOKE-1〜4）。コミット SHA を渡して手順 4〜6 をやり直す、手動のロールバックのワークフローも作る。アクションはコミット SHA でピン留めする。
 
 **Acceptance criteria:**
-- [ ] `main` へのマージで本番まで届き、TC-SMOKE-1〜4 が通る
+- [ ] `main` へのマージで本番まで届き、TC-SMOKE-1〜3 が通る（確認 4 は task 11 で足す。2026-10-30 利用者が判断）
 - [ ] FN-01 が失敗したら、サービスを更新せずに止まる
 - [ ] ロールバックのワークフローで、前の SHA に戻せる（担当 B が1回試す）
 
@@ -216,7 +216,9 @@
 
 **Design references:** 06 §3（GitHub Actions の権限）, 06 §5, 06 §8, FN-01, TC-SMOKE-1〜4
 
-**Files likely touched:** `.github/workflows/deploy.yml`, `.github/workflows/rollback.yml`, `scripts/smoke.sh`
+**Files likely touched:** `.github/workflows/deploy.yml`, `.github/workflows/rollback.yml`, `scripts/deploy/`（smoke・migrate・deploy-service・render-task-definition とそのテスト）, `infrastructure/github_oidc.tf`（`sub` の形）
+
+**状況（2026-10-30）:** ワークフローとスクリプトはできた（actionlint・shellcheck・terraform validate・render のテスト・手元のコンテナへの smoke が通る）。本番で流すには担当 B の作業が要る: (1) `infrastructure/` の OIDC の変更を plan・apply (2) リポジトリの Variables に `AWS_DEPLOY_ROLE_ARN`・`ALB_DNS_NAME` を登録 (3) README「First build」の手順でサービスを動かす（`desired_count = 1`）。そのあと `dev` → `main` で1回デプロイして、上の受入基準を確かめてから完了にする
 
 **Estimated scope:** M（CI 変更あり）
 
@@ -244,7 +246,7 @@
 **Estimated scope:** M（CI 変更あり）
 
 ### Checkpoint B: 本番まで通った
-- [ ] 本番で TC-SMOKE-1〜4 が通る
+- [ ] 本番で TC-SMOKE-1〜3 が通る（TC-SMOKE-4 は task 11 で足し、Checkpoint C で確かめる）
 - [ ] 利用者と担当 B に確認してから次へ進む
 
 ---
@@ -262,6 +264,7 @@
 - [ ] TC-01-* と TC-U-03・TC-U-04 が通る（ロックは5回目で15分、7日の操作なしで無効）
 - [ ] ログインの失敗が 05 §0.9 の形でログに残り、メールアドレスはマスクされている
 - [ ] 401 で Cookie が消える
+- [ ] `scripts/deploy/smoke.sh` に確認 4（TC-SMOKE-4: 未登録の架空のアドレスで API-01 → 401 `E-LOGIN-FAILED`）を足す（task 9 から。06 §8）
 
 **Verification:**
 - [ ] Tests pass: `cd backend && uv run pytest -k "auth or login"`
@@ -385,6 +388,7 @@
 
 ### Checkpoint C: 会議体まで
 - [ ] 手元で、ログイン → パスワード変更 → 会議体の作成 → 参加者の設定 → AI 抽出の設定ができる
+- [ ] 本番で TC-SMOKE-1〜4 が通る
 - [ ] 利用者に確認してから次へ進む
 
 ---
