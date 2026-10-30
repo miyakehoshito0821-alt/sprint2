@@ -48,3 +48,21 @@ Another tag rolls the service to that image.
   hand as SecureString.
 - RDS has deletion protection; `terraform destroy` is run by hand by the
   operator only (06 §9).
+
+## GitHub Actions (CD)
+
+`.github/workflows/deploy.yml` deploys every merge into `main`; `rollback.yml`
+redeploys an earlier SHA (run it from `main`). After `apply`, set two
+repository variables (Settings → Secrets and variables → Actions → Variables):
+
+| Variable | Value |
+|---|---|
+| `AWS_DEPLOY_ROLE_ARN` | `terraform output -raw github_deploy_role_arn` |
+| `ALB_DNS_NAME` | `terraform output -raw alb_dns_name` |
+
+The roles trust the repository's immutable OIDC `sub`
+(`github_oidc_subject_prefix` in `terraform.tfvars`); read it with
+`gh api repos/mitsushin71-sudo/SALT_Sprint2/actions/oidc/customization/sub`.
+CD registers new task definition revisions outside Terraform, so set the
+image tags in `terraform.tfvars` to the running SHA before every `apply`
+(see "Before every apply").
