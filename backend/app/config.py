@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     database_name: str = "minutes_todo"
     database_user: str = "app_user"
     database_password: str = ""
+    # 06 §4: not registered until 02 §6 #5 allows sending raw text. Empty: AI extraction is off.
+    openai_api_key: str = ""
     log_level: str = "INFO"
     app_env: str = "local"
 

@@ -146,18 +146,18 @@
 
 ---
 
-### - [ ] Task 7: OpenAI への最初の接続
+### - [x] Task 7: OpenAI への最初の接続
 
 **Description:** AI 抽出が使うクライアントを、機能より先に作る。ExtractionResult（05 §5.3）の Pydantic モデルと、`client.responses.parse(..., text_format=ExtractionResult, store=False)` を115秒のタイムアウトで呼ぶ関数を作り、失敗を E-AI-FAILED・E-AI-TIMEOUT・キーなしに分ける。SDK の書き方は、書く前に公式ドキュメントで確かめ、URL をコミットメッセージに残す。
 
 **Acceptance criteria:**
-- [ ] テストでは SDK をモックにして、成功・例外・refusal・incomplete・検証失敗・タイムアウト・キーなしの7通りが正しく分かれる
-- [ ] 送るのは指示（05 §5.2）・開催日と曜日・原文だけで、名簿を送らない（テストで確かめる）
-- [ ] 手元で架空のサンプル1件を使って実際に呼ぶコマンドがあり、`OPENAI_API_KEY` が無いときは「キーなし」と報告して終わる
+- [x] テストでは SDK をモックにして、成功・例外・refusal・incomplete・検証失敗・タイムアウト・キーなしの7通りが正しく分かれる
+- [x] 送るのは指示（05 §5.2）・開催日と曜日・原文だけで、名簿を送らない（テストで確かめる）
+- [x] 手元で架空のサンプル1件を使って実際に呼ぶコマンドがあり、`OPENAI_API_KEY` が無いときは「キーなし」と報告して終わる
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest tests/unit`
-- [ ] Manual check（利用者が実行。架空のサンプルだけ）: `cd backend && OPENAI_API_KEY=... uv run python -m app.ai.try_extract "../docs/samples/プロダクト定例_2026-09-22.txt" 2026-09-22`
+- [x] Tests pass: `cd backend && uv run pytest tests/unit`
+- [x] Manual check（利用者が実行。架空のサンプルだけ）: `cd backend && OPENAI_API_KEY=... uv run python -m app.ai.try_extract "../docs/samples/プロダクト定例_2026-09-22.txt" 2026-09-22`
 
 **Dependencies:** Task 3
 

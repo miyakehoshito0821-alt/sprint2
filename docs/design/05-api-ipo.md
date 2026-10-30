@@ -1730,6 +1730,8 @@ POST /api/v1/meetings/0193…/sessions/confirmed
 
 計算した期限が入ったら aiDueUnconfirmed = true（R-07-4）。null なら false。
 
+**AI に渡す形**（2026-10-30、実装 task 7 で確定）: DueExpression は、`type` と、上の表の項目すべて（days・weekOffset・weekday・monthOffset・month・day）を持つ1つのオブジェクトとして渡す。その type で使わない項目は null にする。Structured Outputs は、すべての項目を required にすることを求め、`const` を対応するキーワードに挙げていないため（https://developers.openai.com/api/docs/guides/structured-outputs ）。項目の範囲（表の「項目」の列）と、type ごとの必須・null はサーバーの検証（Pydantic）で確かめ、外れたら E-AI-FAILED にする。
+
 ## 6. 他の文書との対応
 
 ### 6.1 画面設計書 §5 の仮 ID の確定

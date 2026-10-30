@@ -87,6 +87,7 @@ L4 の接頭辞は、その段に入るときに足す（`T-` は 2026-10-29 に
 
 | 日付 | ゲート / 出来事 | 結果 | ADR |
 |------|---------------|------|-----|
+| 2026-10-30 | OpenAI への最初の接続（実装 task 7。凍結後の追記。見た目・契約の変更なし） | `backend/app/ai/` に、ExtractionResult（05 §5.3）、指示（§5.2）、115秒・再試行なしの呼び出し（§5.1）を作った。05 §5.3 に、DueExpression を AI に渡すときの形（使わない項目を null にした1つのオブジェクト）を書き足した。開発者が架空のサンプルで1回呼ぶ `python -m app.ai.try_extract` を置いた（`docs/samples/` 以外は受け付けない。キーなしなら呼ばない）。01 §6 に openai の版を書いた | — |
 | 2026-10-30 | API クライアントの生成（実装 task 5。凍結後の追記。構成の変更なし） | orval 8.45.0 で `backend/openapi.json` から `frontend/src/api/generated/` を生成し、すべての呼び出しは `frontend/src/api/fetcher.ts` を通す（`X-Requested-With: fetch` を付け、05 §0.5 のエラーを `ApiError` にする）。`npm run dev` の `/api` を `localhost:8000` に中継した（06 §2）。CI に、OpenAPI と生成物が最新かのチェックを足した（06 §5、ゲート3 G3-9。利用者が了承） | — |
 | 2026-10-30 | frontend のテストの土台と TypeScript 7（実装 task 4。凍結後の追記。構成の変更なし） | ADR-001 の宿題を確かめ、公式スターターが 7 系を指定するようになったため TypeScript を 7.0.2 に上げた。Vitest・React Testing Library・MSW を入れ、版を 01 §6 に書いた。CI の frontend のジョブに型チェック（`tsc -b`）を足した（06 §5 の検査どおり。利用者が了承） | ADR-001 |
 | 2026-10-30 | backend の土台（実装 task 1。凍結後の追記。構成の変更なし） | 選んだ版を 01 §6「選定した版」に書いた（Python 3.15、FastAPI 0.162 ほか。正は `backend/uv.lock`）。06 §5 で「土台を作るときに決める」としていた backend の型チェックを mypy に決め、06 §5 に書き戻した。ローカルの `.env` の雛形として、値を入れない `.env.example` をリポジトリに置いた | — |
