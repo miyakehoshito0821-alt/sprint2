@@ -6,7 +6,9 @@
 #     run terraform apply.
 # Subjects follow https://docs.github.com/en/actions/reference/security/oidc;
 # a job that references a GitHub environment gets a different subject and is
-# not allowed here.
+# not allowed here. This repository emits the immutable sub claim
+# (repo:<owner>@<id>/<repo>@<id>:..., https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/),
+# so the prefix is a variable rather than built from the repository name.
 ################################################################################
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -32,7 +34,7 @@ data "aws_iam_policy_document" "github_plan_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:pull_request"]
+      values   = ["${var.github_oidc_subject_prefix}:pull_request"]
     }
   }
 }
@@ -65,7 +67,7 @@ data "aws_iam_policy_document" "github_deploy_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = ["${var.github_oidc_subject_prefix}:ref:refs/heads/main"]
     }
   }
 }
