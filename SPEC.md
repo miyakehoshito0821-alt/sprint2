@@ -64,9 +64,9 @@ uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy .                 # 型チェック
-uv run pytest tests/unit      # ※ 単体テストは task 3 から
+uv run pytest tests/unit      # DB なし
 uv run pytest tests/integration   # PostgreSQL 18 の実物が要る（Docker Compose か CI の service container）
-uv run python -m app.export_openapi && git diff --exit-code openapi.json   # OpenAPI に差分なし ※ task 3 で追加
+uv run python -m app.export_openapi && git diff --exit-code openapi.json   # OpenAPI に差分なし
 
 # ローカルの起動（ENV-01、06 §2）。初回は .env.example を .env に写して DATABASE_PASSWORD を入れる
 docker compose up -d          # PostgreSQL 18（5432）と backend（8000、コードを直すと自動で再起動）

@@ -54,18 +54,18 @@
 
 ---
 
-### - [ ] Task 3: API の共通規約
+### - [x] Task 3: API の共通規約
 
 **Description:** すべての操作が使う共通部を作る。共通エラー形式と例外ハンドラ（422 を `E-VALIDATION` と §0.7 の rule に変える）、CSRF の依存（`X-Requested-With: fetch`）、camelCase の Pydantic の基底、文字数の数え方と前後の空白の除去、ログの共通部（05 §0.9）、`openapi.json` の書き出しコマンド。
 
 **Acceptance criteria:**
-- [ ] 05 §0.5〜§0.7 の形でエラーが返る。ヘッダの無い書き込みは処理の前に 403 `E-CSRF`
-- [ ] `uv run python -m app.export_openapi` で `backend/openapi.json` が書き出され、コミットしたものと差分が無い
-- [ ] TC-C-01〜07 のうち、この task で作るもの（エラー形式・CSRF）と TC-U-17（BE 側）が通る
+- [x] 05 §0.5〜§0.7 の形でエラーが返る。ヘッダの無い書き込みは処理の前に 403 `E-CSRF`
+- [x] `uv run python -m app.export_openapi` で `backend/openapi.json` が書き出され、コミットしたものと差分が無い
+- [x] TC-C-01〜07 のうち、この task で作るもの（エラー形式・CSRF）と TC-U-17（BE 側）が通る
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`
-- [ ] Manual check: `openapi.json` の operationId が 05 §1 と同じ綴り
+- [x] Tests pass: `cd backend && uv run pytest`
+- [x] Manual check: `openapi.json` の operationId が 05 §1 と同じ綴り
 
 **Dependencies:** Task 1
 

@@ -4,29 +4,28 @@ import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.errors import ApiError
 from app.db import get_engine
+from app.schemas.base import ApiModel
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-class Health(BaseModel):
+class Health(ApiModel):
     status: Literal["ok"]
 
 
 @router.get(
     "/api/health",
     operation_id="getHealth",
-    response_model=Health,
     responses={503: {"description": "E-UNAVAILABLE"}},
 )
-def get_health(engine: Annotated[Engine, Depends(get_engine)]) -> Health | JSONResponse:
+def get_health(engine: Annotated[Engine, Depends(get_engine)]) -> Health:
     try:
         with engine.connect() as connection:
             connection.execute(text("SET statement_timeout = 5000"))
@@ -36,14 +35,5 @@ def get_health(engine: Annotated[Engine, Depends(get_engine)]) -> Health | JSONR
         logger.error(
             "server error", extra={"operation": "getHealth", "code": "E-UNAVAILABLE"}, exc_info=exc
         )
-        return JSONResponse(
-            status_code=503,
-            content={
-                "error": {
-                    "code": "E-UNAVAILABLE",
-                    "message": "database is unreachable",
-                    "details": [],
-                }
-            },
-        )
+        raise ApiError(503, "E-UNAVAILABLE", "database is unreachable") from exc
     return Health(status="ok")
