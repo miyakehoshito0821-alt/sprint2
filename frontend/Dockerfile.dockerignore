@@ -1,0 +1,9 @@
+# Used with frontend/Dockerfile (context: repository root). Only the frontend sources and the
+# fictional samples the mock still imports are needed; never local secrets (06 §4).
+**
+!frontend/**
+!docs/samples/**
+frontend/node_modules
+frontend/dist
+**/.env
+**/.env.*

@@ -178,23 +178,23 @@
 
 > task 8〜10 は担当 B（06 の運用者）と一緒に進める。インフラの apply は担当 B が手元で行う（06 §5）。
 
-### - [ ] Task 8: 本番用のイメージ
+### - [x] Task 8: 本番用のイメージ
 
 **Description:** backend（uvicorn）と frontend（ビルドした SPA を nginx で配る）の本番用 Dockerfile を作る。nginx の設定は 06 §1 のとおり（`/api/` を `localhost:8000` へ中継、`proxy_read_timeout 130s`、`client_max_body_size 2m`、SIGTERM で処理中のリクエストを終えてから止まる）。
 
 **Acceptance criteria:**
-- [ ] x86_64 で2つのイメージがビルドでき、手元で2つを並べて動かすと `/` が SPA、`/api/health` が 200 を返す
-- [ ] 2MB を超える本文は nginx が 413 で断る
-- [ ] イメージに `.env` や秘密情報が入っていない
+- [x] x86_64 で2つのイメージがビルドでき、手元で2つを並べて動かすと `/` が SPA、`/api/health` が 200 を返す
+- [x] 2MB を超える本文は nginx が 413 で断る
+- [x] イメージに `.env` や秘密情報が入っていない
 
 **Verification:**
-- [ ] Manual check: `docker build` と `docker run` で上の3点
+- [x] Manual check: `docker build` と `docker run` で上の3点
 
 **Dependencies:** Task 1, Task 5
 
 **Design references:** 06 §1（nginx・FastAPI コンテナ）, 06 §5 手順 1, N-03, ゲート3 G3-7
 
-**Files likely touched:** `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `.dockerignore`
+**Files likely touched:** `backend/Dockerfile`, `backend/.dockerignore`, `frontend/Dockerfile`, `frontend/Dockerfile.dockerignore`, `frontend/nginx.conf`, `frontend/nginx-graceful.sh`
 
 **Estimated scope:** S
 
@@ -584,6 +584,8 @@
 **Dependencies:** Task 13, Task 16, Task 21, Task 23, Task 24
 
 **Design references:** 03 §3（実装への転記）, 03 §0（凍結の範囲）, TC-SC-01〜08
+
+- 補足（task 8 から）: モックを外したら、`frontend/Dockerfile` の `docs/samples` のコピーと `Dockerfile.dockerignore` の `!docs/samples/**` も外す
 
 **Files likely touched:** `frontend/src/App.tsx`, `frontend/src/review/`（削除）, `frontend/src/mock/`（削除）, 確認用の要素を持つ各画面（S-01・S-07・S-08）
 
