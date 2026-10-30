@@ -71,8 +71,8 @@ variable "log_level" {
   default     = "INFO"
 }
 
-variable "github_repository" {
-  description = "GitHub repository (owner/name) allowed to assume the OIDC roles (06 §3)"
+variable "github_oidc_subject_prefix" {
+  description = "Prefix of the OIDC sub claim of the repository allowed to assume the OIDC roles (06 §3). Repositories created on or after 2026-07-15 emit the immutable form repo:<owner>@<owner id>/<repo>@<repo id>; read it with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` (sub_claim_prefix)"
   type        = string
 }
 

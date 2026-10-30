@@ -23,4 +23,6 @@ backend_image_tag  = "initial"
 # Keep false until 02 §6 #5 is approved and /salt-sprint2/prod/openai-api-key exists
 openai_api_key_registered = false
 
-github_repository = "mitsushin71-sudo/SALT_Sprint2"
+# sub_claim_prefix of `gh api repos/mitsushin71-sudo/SALT_Sprint2/actions/oidc/customization/sub`
+# (immutable form: the repository was created after 2026-07-15)
+github_oidc_subject_prefix = "repo:mitsushin71-sudo@251262785/SALT_Sprint2@1423220406"
