@@ -1,0 +1,133 @@
+# Tests and lint on pull requests into dev (06 §5).
+# Steps whose project files do not exist yet (backend/pyproject.toml, the
+# frontend "test" script) are skipped with a notice and start running as soon
+# as those files land.
+# Actions are pinned to the commit SHA of the release in the trailing comment.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: frontend (orval, lint, tsc, Vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # The committed client must match what orval generates from backend/openapi.json (05 §0.1).
+      - name: API client is up to date (orval)
+        run: |
+          npm run api:generate
+          git diff --stat -- src/api/generated
+          test -z "$(git status --porcelain -- src/api/generated)"
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Typecheck (tsc -b)
+        run: npx tsc -b
+
+      - name: Check for a test script
+        id: test-script
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::frontend/package.json has no \"test\" script yet; Vitest is skipped"
+          fi
+
+      - name: Test (Vitest)
+        if: steps.test-script.outputs.present == 'true'
+        run: npm test
+
+  backend:
+    name: backend (lint, OpenAPI, mypy, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    # The integration tests talk to a real PostgreSQL 18 (06 §2, 07 §0.1).
+    # The password exists only inside this throwaway job container.
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_DB: minutes_todo
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: ci-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_HOST: localhost
+      DATABASE_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Skip notice
+        if: hashFiles('backend/pyproject.toml') == ''
+        working-directory: .
+        run: echo "::notice::backend/pyproject.toml does not exist yet; backend lint and pytest are skipped"
+
+      # No python-version input: uv picks a Python that satisfies
+      # requires-python in backend/pyproject.toml and downloads it.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        if: hashFiles('backend/pyproject.toml') != ''
+        with:
+          working-directory: backend
+
+      - name: Install dependencies
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: uv sync --locked
+
+      - name: Lint (Ruff)
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      # The committed OpenAPI document must match the app (05 §0.1, gate 3 G3-9).
+      - name: OpenAPI is up to date
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: |
+          uv run python -m app.export_openapi
+          git diff --exit-code -- openapi.json
+
+      - name: Typecheck (mypy)
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: uv run mypy .
+
+      - name: Test (pytest)
+        if: hashFiles('backend/pyproject.toml') != ''
+        run: uv run pytest

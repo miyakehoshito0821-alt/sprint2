@@ -1,0 +1,215 @@
+// S-09 開催回の詳細 and the S-05 開催回 tab on the generated client (07 FE rows of TC-06-06,
+// TC-11-02, TC-11-06, TC-SC-05; J-03-3〜J-03-5 from S-05 to S-09). The API is MSW; people and
+// meetings are SEED-BASE.
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw/http';
+import { describe, expect, it, vi } from 'vitest';
+import type { Exclusion, Item, Meeting, SessionDetail, SessionSummary, UserRef } from '../../src/api/generated/model';
+import { MeetingPage } from '../../src/pages/MeetingPage';
+import { SessionDetailPage } from '../../src/pages/SessionDetailPage';
+import { apiError, kenta, renderApp } from '../app';
+import { server } from '../server';
+
+// See login.test.tsx.
+vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
+
+const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
+const takahashi: UserRef = { id: id(8), name: '高橋 彩', isActive: true };
+const tanaka: UserRef = { id: id(1), name: '田中 大輔', isActive: true };
+const misaki: UserRef = { id: id(7), name: '中村 美咲', isActive: false };
+const m1: Meeting = {
+  id: '0193b000-0000-7000-8000-000000000001',
+  name: 'プロダクト定例',
+  endedAt: null,
+  participants: [takahashi, { id: kenta.id, name: kenta.name, isActive: true }, misaki, tanaka],
+};
+const A = '5f0c0000-0000-4000-8000-00000000000a';
+const session: SessionDetail = {
+  id: A,
+  meetingId: m1.id,
+  heldOn: '2026-10-20',
+  status: 'confirmed',
+  participants: [takahashi, tanaka],
+  confirmedBy: takahashi,
+  confirmedAt: '2026-10-20T05:00:00Z',
+};
+
+const item = (n: number, patch: Partial<Item>): Item => ({
+  id: `0193d000-0000-7000-8000-00000000000${n}`,
+  meetingId: m1.id,
+  sessionId: A,
+  originHeldOn: '2026-10-20',
+  kind: 'decision',
+  content: '',
+  assignee: null,
+  dueOn: null,
+  progress: null,
+  resolved: null,
+  isOverdue: false,
+  position: n,
+  updatedBy: takahashi,
+  updatedAt: '2026-10-20T05:00:00Z',
+  ...patch,
+});
+const items: Item[] = [
+  item(0, { content: 'リリース日は11月1日' }),
+  item(1, { kind: 'todo', content: 'リリースノートの下書き', assignee: takahashi, dueOn: '2026-10-30', progress: 'todo' }),
+  item(2, { kind: 'todo', content: '告知文の確認', assignee: misaki, dueOn: '2026-10-18', progress: 'doing', isOverdue: true }),
+  item(3, { kind: 'open', content: '通知の文面は未定', resolved: false }),
+  item(4, { kind: 'open', content: '配信の時間帯', resolved: true }),
+];
+const excluded: Exclusion[] = [{ id: 'e1', kind: 'todo', content: '重複した ToDo', excludedBy: takahashi, excludedAt: '2026-10-20T04:55:00Z' }];
+
+function given({ meeting = m1, sessions = [] as SessionSummary[] } = {}) {
+  server.use(
+    http.get('*/api/v1/me', () => HttpResponse.json({ user: kenta })),
+    http.get(`*/api/v1/meetings/${m1.id}`, () => HttpResponse.json({ meeting })),
+    http.get(`*/api/v1/meetings/${m1.id}/sessions`, () => HttpResponse.json({ sessions })),
+    http.get(`*/api/v1/sessions/${A}`, () => HttpResponse.json({ session })),
+    http.get(`*/api/v1/sessions/${A}/items`, () => HttpResponse.json({ items })),
+    http.get(`*/api/v1/sessions/${A}/excluded-candidates`, () => HttpResponse.json({ excluded })),
+  );
+}
+
+const real = { s05: <MeetingPage />, s09: <SessionDetailPage /> };
+const text = (dataId: string) => document.querySelector(`[data-id="${dataId}"]`)?.textContent ?? '';
+
+describe('S-09', () => {
+  it('shows who confirmed it and when (TC-11-02 FE)', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+
+    expect(await screen.findByRole('heading', { name: '10/20（火） の開催回' })).toBeInTheDocument();
+    await waitFor(() => expect(text('S-09.E-02')).toBe('プロダクト定例 ・ 確定: 高橋 彩（2026-10-20 14:00）'));
+  });
+
+  it('lists the decisions, ToDo items and open items, and the excluded candidates (AC-11-8, R-10-4)', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+    await screen.findByText('リリース日は11月1日');
+
+    const rows = [...document.querySelectorAll('[data-id="S-09.E-TASK-ROW"]')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent?.replace('\u200b', '')));
+    expect(rows).toEqual([
+      // 内容 (with the 期限切れ badge) / 担当者 / 期限 / 進捗 (the select shows its value)
+      ['リリースノートの下書き', '高橋 彩', '10/30（金）', '未着手'],
+      ['告知文の確認期限切れ', '中村 美咲（無効）', '10/18（日）', '進行中'],
+    ]);
+    expect(screen.getByText('通知の文面は未定')).toBeInTheDocument();
+    expect(within(screen.getByText('配信の時間帯').closest('li')!).getByText('解決済み')).toBeInTheDocument();
+    expect(text('S-09.E-35')).toContain('・重複した ToDo（高橋 彩・2026-10-20 13:55）');
+  });
+
+  it('has no content edit, last update, raw text or delete in Scope 1 (TC-SC-05, TC-11-06 FE)', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+    await screen.findByText('リリース日は11月1日');
+
+    expect(screen.queryByRole('button', { name: '内容を修正' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/最終更新/)).not.toBeInTheDocument();
+    expect(screen.queryByText('原文')).not.toBeInTheDocument();
+    expect(screen.queryByText(/削除/)).not.toBeInTheDocument();
+  });
+
+  it('says so for each empty kind, and shows no excluded section without exclusions', async () => {
+    given();
+    server.use(
+      http.get(`*/api/v1/sessions/${A}/items`, () => HttpResponse.json({ items: [] })),
+      http.get(`*/api/v1/sessions/${A}/excluded-candidates`, () => HttpResponse.json({ excluded: [] })),
+    );
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+
+    expect(await screen.findByText('この回の決定事項はありません。')).toBeInTheDocument();
+    expect(screen.getByText('この回の ToDo はありません。')).toBeInTheDocument();
+    expect(screen.getByText('この回の未決事項はありません。')).toBeInTheDocument();
+    expect(document.querySelector('[data-id="S-09.E-35"]')).toBeNull();
+  });
+
+  it('shows 権限なし to a non-participant', async () => {
+    given();
+    server.use(http.get(`*/api/v1/sessions/${A}`, () => apiError(403, 'E-FORBIDDEN')));
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+
+    expect(await screen.findByText('表示できません')).toBeInTheDocument();
+  });
+});
+
+describe('S-05 開催回', () => {
+  const confirmed: SessionSummary = { id: A, heldOn: '2026-10-20', status: 'confirmed', confirmedBy: takahashi, confirmedAt: '2026-10-20T05:00:00Z' };
+
+  it('shows the meeting from API-07 and lists the confirmed sessions; a row opens S-09', async () => {
+    given({ sessions: [confirmed, { ...confirmed, id: 'older', heldOn: '2026-10-13', confirmedBy: tanaka, confirmedAt: '2026-10-13T06:30:00Z' }] });
+    const router = renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('heading', { name: 'プロダクト定例' })).toBeInTheDocument();
+    expect(screen.getByText('参加者 4 名')).toBeInTheDocument();
+    await screen.findByText('10/13（火） の開催回');
+    const list = document.querySelector<HTMLElement>('[data-id="S-05.E-31"]')!;
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '10/20（火） の開催回確定済み確定: 高橋 彩・2026-10-20 14:00',
+      '10/13（火） の開催回確定済み確定: 田中 大輔・2026-10-13 15:30',
+    ]);
+    expect(screen.queryByText('下書き（確定前）')).not.toBeInTheDocument();
+
+    await user.click(within(list).getByText('10/20（火） の開催回'));
+
+    expect(router.state.location.pathname).toBe(`/meetings/${m1.id}/sessions/${A}`);
+    await waitFor(() => expect(text('S-09.E-02')).toContain('確定: 高橋 彩'));
+  });
+
+  it('says there are no sessions yet', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+
+    expect(await screen.findByText('開催回はまだありません')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '新しい開催回（議事メモを取り込む）' })).toBeEnabled();
+  });
+
+  it('cannot start a session in an ended meeting (TC-06-06 FE)', async () => {
+    given({ meeting: { ...m1, endedAt: '2026-10-25T00:00:00Z' } });
+    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+
+    expect(await screen.findByRole('button', { name: '新しい開催回（議事メモを取り込む）' })).toBeDisabled();
+    expect(screen.getByText('終了した会議には、新しい開催回を作れません。')).toBeInTheDocument();
+  });
+
+  it('shows 権限なし to a non-participant (API-07 403)', async () => {
+    given();
+    server.use(http.get(`*/api/v1/meetings/${m1.id}`, () => apiError(403, 'E-FORBIDDEN')));
+    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+
+    expect(await screen.findByText('表示できません')).toBeInTheDocument();
+  });
+});
+
+it('goes from S-05 through S-07 and S-08 to S-09 (J-03-3〜J-03-5)', async () => {
+  given();
+  let created: string | null = null;
+  server.use(
+    http.get('*/api/v1/settings/ai-extraction', () => HttpResponse.json({ enabled: false, updatedBy: null, updatedAt: null })),
+    http.post(`*/api/v1/meetings/${m1.id}/sessions/confirmed`, async ({ request }) => {
+      created = ((await request.json()) as { sessionId: string }).sessionId;
+      return HttpResponse.json({ sessionId: created }, { status: 201 });
+    }),
+    http.get('*/api/v1/sessions/:sessionId', ({ params }) => HttpResponse.json({ session: { ...session, id: params.sessionId } })),
+    http.get('*/api/v1/sessions/:sessionId/items', () => HttpResponse.json({ items: [items[0]] })),
+    http.get('*/api/v1/sessions/:sessionId/excluded-candidates', () => HttpResponse.json({ excluded: [] })),
+  );
+  const router = renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole('button', { name: '新しい開催回（議事メモを取り込む）' }));
+  fireEvent.change(await screen.findByLabelText(/開催日/), { target: { value: '2026-10-20' } });
+  await user.click(screen.getByLabelText('原文'));
+  await user.paste('田中: リリース日は11月1日にします。');
+  await user.click(screen.getByRole('button', { name: '取り込んで候補の確認へ' }));
+  await user.click(await screen.findByRole('button', { name: '決定事項の候補を追加' }));
+  await user.type(screen.getByLabelText(/内容/), 'リリース日は11月1日');
+  await user.click(screen.getByRole('button', { name: '確定する' }));
+
+  expect(await screen.findByRole('heading', { name: '10/20（火） の開催回' })).toBeInTheDocument();
+  expect(await screen.findByText('リリース日は11月1日')).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(`/meetings/${m1.id}/sessions/${created}`);
+  await waitFor(() => expect(text('S-09.E-02')).toContain('確定: 高橋 彩'));
+});

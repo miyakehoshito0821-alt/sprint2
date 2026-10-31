@@ -1,0 +1,378 @@
+// S-08 候補の確認・確定 — step 2 of 2 (F-07, F-09, F-10, F-11). Scope 1: the candidates live only
+// in this screen until 確定する creates the session with API-20; F-18 (もう一度抽出する) and F-19
+// (下書き保存) are not shown (03 S-08 Scope による違い, TC-SC-04).
+import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, LinearProgress, MenuItem, Paper, Stack, Step, StepLabel, Stepper, TextField, Tooltip, Typography } from '@mui/material';
+import AddOutlined from '@mui/icons-material/AddOutlined';
+import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
+import CheckOutlined from '@mui/icons-material/CheckOutlined';
+import UndoOutlined from '@mui/icons-material/UndoOutlined';
+import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { isForbidden } from '../api/errors';
+import { ApiError } from '../api/fetcher';
+import { extract, useConfirmSession, useGetAiEnabled, useGetMeeting } from '../api/generated/endpoints';
+import type { UserRef } from '../api/generated/model';
+import { blankCandidate, type Candidate, confirmErrors, confirmFailure, extractFailure, fromExtracted, type Imported, inScreenOrder, type Kind, kinds, needsAssignee } from '../lib/candidates';
+import { PageHeader } from '../components/AppLayout';
+import { StateFrame } from '../components/StateFrame';
+import { formatDate, kindLabel } from '../components/labels';
+import { SendNotice } from './NewSessionPage';
+
+/** 05 API-17: the screen gives up after 125 seconds (backend 115 s < screen 125 s < ALB 130 s). */
+const EXTRACT_TIMEOUT_MS = 125_000;
+
+function AiMark({ dataId }: { dataId: string }) {
+  return <Chip data-id={dataId} size="small" icon={<AutoAwesomeOutlined />} label="AI の推定・未確認" color="secondary" variant="outlined" sx={{ fontWeight: 700 }} />;
+}
+
+function CandidateCard({ c, people, onChange }: { c: Candidate; people: UserRef[]; onChange: (next: Candidate) => void }) {
+  const set = (patch: Partial<Candidate>) => onChange({ ...c, ...patch });
+  const exclude = () => set({ excludedAt: new Date().toISOString() });
+  if (c.excludedAt) {
+    return (
+      <Paper data-id="S-08.E-30" sx={{ p: 1.5, bgcolor: 'background.default', borderStyle: 'dashed' }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Typography variant="body2" sx={{ flexGrow: 1, color: 'text.secondary', textDecoration: 'line-through' }}>
+            {c.content || '（内容なし）'}
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            不要として外す（確定時に記録）
+          </Typography>
+          <Button data-id="S-08.E-31" size="small" startIcon={<UndoOutlined />} onClick={() => set({ excludedAt: null })}>
+            元に戻す
+          </Button>
+        </Stack>
+      </Paper>
+    );
+  }
+  const unknown = needsAssignee(c);
+  // A kind other than ToDo carries no assignee, due date or AI estimate (05 API-20 not_applicable).
+  const changeKind = (kind: Kind) => set(kind === 'todo' ? { kind } : { kind, assigneeId: null, dueOn: null, aiAssigneeUnconfirmed: false, aiDueUnconfirmed: false });
+  return (
+    <Paper data-id="S-08.E-20" data-f="F-10" sx={{ p: 2, borderColor: unknown ? 'secondary.main' : 'divider', borderWidth: unknown ? 2 : 1 }}>
+      <Stack spacing={1.5}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <TextField data-id="S-08.E-21" data-f="F-10" select label="種類" value={c.kind} onChange={(e) => changeKind(e.target.value as Kind)} sx={{ width: 140 }}>
+            {kinds.map((k) => (
+              <MenuItem key={k} value={k}>
+                {kindLabel[k]}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Box sx={{ flexGrow: 1 }} />
+          <Chip data-id="S-08.E-34" size="small" label={c.source === 'ai' ? 'AI 抽出' : '手で追加'} variant="outlined" />
+        </Stack>
+        <TextField data-id="S-08.E-22" data-f="F-10" label="内容" multiline value={c.content} onChange={(e) => set({ content: e.target.value })} required error={!c.content.trim()} helperText={!c.content.trim() ? '内容を入力してください。' : ' '} />
+        {c.kind === 'todo' && (
+          <>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <Box sx={{ flex: 1 }}>
+                <TextField
+                  data-id="S-08.E-23"
+                  data-f="F-10"
+                  select
+                  fullWidth
+                  label="担当者（必須）"
+                  value={c.assigneeId ?? ''}
+                  onChange={(e) => set({ assigneeId: e.target.value, aiAssigneeUnconfirmed: false })}
+                  error={unknown}
+                  helperText={unknown ? '担当者が決まっていません。下の3つから選んでください。' : '有効な会議の参加者（欠席者も選べます）'}
+                >
+                  {people.map((u) => (
+                    <MenuItem key={u.id} value={u.id}>
+                      {u.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                {c.aiAssigneeUnconfirmed && (
+                  <Stack direction="row" spacing={1} sx={{ mt: 0.5, alignItems: 'center' }}>
+                    <AiMark dataId="S-08.E-24" />
+                    <Button data-id="S-08.E-25" size="small" startIcon={<CheckOutlined />} onClick={() => set({ aiAssigneeUnconfirmed: false })}>
+                      この担当者で確認
+                    </Button>
+                  </Stack>
+                )}
+              </Box>
+              <Box sx={{ flex: 1 }}>
+                <TextField data-id="S-08.E-26" data-f="F-10" type="date" fullWidth label="期限（任意）" value={c.dueOn ?? ''} onChange={(e) => set({ dueOn: e.target.value || null, aiDueUnconfirmed: false })} slotProps={{ inputLabel: { shrink: true } }} helperText={c.aiDueUnconfirmed ? `開催日から読み取った日付: ${formatDate(c.dueOn)}` : ' '} />
+                {c.aiDueUnconfirmed && (
+                  <Stack direction="row" spacing={1} sx={{ mt: 0.5, alignItems: 'center' }}>
+                    <AiMark dataId="S-08.E-27" />
+                    <Button size="small" startIcon={<CheckOutlined />} onClick={() => set({ aiDueUnconfirmed: false })}>
+                      この期限で確認
+                    </Button>
+                  </Stack>
+                )}
+              </Box>
+            </Stack>
+            {unknown && (
+              <Alert data-id="S-08.E-28" severity="warning" icon={false} sx={{ bgcolor: 'secondary.light' }}>
+                <AlertTitle sx={{ fontSize: '0.9rem' }}>担当者不明 — どれかを選ぶまで確定できません</AlertTitle>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                  <Typography variant="body2" sx={{ alignSelf: 'center' }}>
+                    ① 上の「担当者」で選ぶ
+                  </Typography>
+                  <Button data-id="S-08.E-29" data-f="F-10" size="small" variant="outlined" onClick={() => set({ kind: 'open', assigneeId: null, dueOn: null, aiAssigneeUnconfirmed: false, aiDueUnconfirmed: false, content: `担当者不明：${c.content}` })}>
+                    ② 未決事項に移す
+                  </Button>
+                  <Button data-id="S-08.E-32" data-f="F-10" size="small" variant="outlined" color="inherit" onClick={exclude}>
+                    ③ 不要として外す
+                  </Button>
+                </Stack>
+              </Alert>
+            )}
+          </>
+        )}
+        {c.kind !== 'todo' && (
+          <Box>
+            <Button data-id="S-08.E-33" size="small" color="inherit" onClick={exclude}>
+              不要として外す
+            </Button>
+          </Box>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+export function ReviewSessionPage() {
+  const { meetingId = '', sessionId = '' } = useParams();
+  const imported = useLocation().state as Imported | null;
+  // Scope 1 keeps no draft: without what S-07 handed over (a reload, a link), start again there.
+  if (!imported) return <Navigate to={`/meetings/${meetingId}/sessions/new`} replace />;
+  return <Review meetingId={meetingId} sessionId={sessionId} imported={imported} />;
+}
+
+function Review({ meetingId, sessionId, imported }: { meetingId: string; sessionId: string; imported: Imported }) {
+  const navigate = useNavigate();
+  const meeting = useGetMeeting(meetingId, { query: { retry: false } });
+  const aiEnabled = useGetAiEnabled().data?.enabled ?? false;
+  const [cands, setCands] = useState<Candidate[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [zeroConfirm, setZeroConfirm] = useState(false);
+  const [forbidden, setForbidden] = useState<unknown>(null);
+  const leaving = useRef(false);
+
+  const doExtract = useMutation({
+    mutationFn: async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), EXTRACT_TIMEOUT_MS);
+      try {
+        return await extract(meetingId, { heldOn: imported.heldOn, rawText: imported.rawText }, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    onSuccess: (r) => setCands((now) => [...now, ...r.candidates.map(fromExtracted)]),
+    onError: (e) => {
+      if (isForbidden(e)) setForbidden(e);
+      else if (e instanceof ApiError && e.code === 'E-MEETING-ENDED') setErrors(['終了した会議には開催回を作れません。']);
+    },
+  });
+  const confirm = useConfirmSession();
+
+  // R-11-8: until it is confirmed, everything typed here and in S-07 is unsaved. Warn before
+  // leaving within the app (E-60) and before closing or reloading the tab.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, []);
+
+  const update = (next: Candidate[]) => {
+    setCands(next);
+    setErrors([]);
+  };
+  const toSession = () => {
+    leaving.current = true;
+    navigate(`/meetings/${meetingId}/sessions/${sessionId}`, { replace: true });
+  };
+  const doConfirm = () => {
+    const sent = inScreenOrder(cands);
+    confirm.mutate(
+      { meetingId, data: { sessionId, ...imported, candidates: sent } },
+      {
+        onSuccess: toSession,
+        onError: (e) => {
+          // 05 §0.8: a second send of the same session goes to the session, with no error.
+          if (e instanceof ApiError && e.code === 'E-ALREADY-CREATED') toSession();
+          else if (isForbidden(e)) setForbidden(e);
+          else setErrors(confirmFailure(e, sent));
+        },
+      },
+    );
+  };
+  const onConfirm = () => {
+    const errs = confirmErrors(cands);
+    setErrors(errs);
+    if (errs.length) return;
+    // R-11-9: with nothing left to confirm, ask first (E-52)
+    if (cands.every((c) => c.excludedAt)) setZeroConfirm(true);
+    else doConfirm();
+  };
+  const hasAi = cands.some((c) => c.source === 'ai');
+  const members = meeting.data?.meeting.participants ?? [];
+  const people = members.filter((u) => u.isActive);
+  const attendees = imported.participantIds.map((id) => members.find((u) => u.id === id)?.name).filter(Boolean);
+  const extractError = doExtract.error && !isForbidden(doExtract.error) && !(doExtract.error instanceof ApiError && doExtract.error.code === 'E-MEETING-ENDED');
+
+  return (
+    <>
+      <Button data-id="S-08.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}?tab=sessions`)} sx={{ mb: 1 }}>
+        会議に戻る
+      </Button>
+      <StateFrame screen="S-08" loading={meeting.isLoading} error={forbidden ?? meeting.error} empty={null}>
+        {meeting.data && (
+          <>
+            <PageHeader screen="S-08" title="候補の確認・確定" sub={`${meeting.data.meeting.name} ・ ${formatDate(imported.heldOn)} の開催回`} />
+            <Stepper data-id="S-08.E-02" activeStep={1} sx={{ mb: 2, maxWidth: 520 }}>
+              <Step completed>
+                <StepLabel>開催回の作成と原文の貼り付け</StepLabel>
+              </Step>
+              <Step>
+                <StepLabel>候補の確認・確定</StepLabel>
+              </Step>
+            </Stepper>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 5fr) minmax(0, 7fr)' }, gap: 2.5, alignItems: 'start' }}>
+              {/* left: raw text */}
+              <Paper data-id="S-08.E-03" sx={{ p: 2, position: { md: 'sticky' }, top: { md: 80 } }}>
+                <Typography variant="h3" sx={{ mb: 1 }}>
+                  原文
+                </Typography>
+                <Box data-id="S-08.E-04" sx={{ whiteSpace: 'pre-wrap', fontSize: '0.92rem', lineHeight: 1.8, maxHeight: { md: '62vh' }, overflowY: 'auto', bgcolor: 'background.default', p: 1.5, borderRadius: 1 }}>
+                  {imported.rawText}
+                </Box>
+                <Typography data-id="S-08.E-36" variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
+                  参加者: {attendees.join('、')}
+                </Typography>
+              </Paper>
+
+              {/* right: candidates */}
+              <Stack spacing={2}>
+                <SendNotice screen="S-08" aiEnabled={aiEnabled} />
+                <Paper data-id="S-08.E-05" sx={{ p: 2 }}>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
+                    {!hasAi && (
+                      <Tooltip title={aiEnabled ? '' : 'AI 抽出は無効です（管理 → AI 抽出）。候補を手で追加してください。'}>
+                        <span>
+                          <Button data-id="S-08.E-06" data-f="F-07" variant="contained" startIcon={<AutoAwesomeOutlined />} disabled={!aiEnabled || doExtract.isPending} onClick={() => doExtract.mutate()}>
+                            AI で抽出する
+                          </Button>
+                        </span>
+                      </Tooltip>
+                    )}
+                    <Typography variant="body2" sx={{ color: 'text.secondary', flex: 1 }}>
+                      AI の結果は下書きです。担当者・期限の推定は、確認するまで確定されません。
+                    </Typography>
+                  </Stack>
+                  {doExtract.isPending && (
+                    <Box data-id="S-08.E-08" sx={{ mt: 2 }}>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+                        <CircularProgress size={18} />
+                        <Typography variant="body2">抽出しています。最大120秒かかります。このまま待つか、候補を手で追加して進められます。</Typography>
+                      </Stack>
+                      <LinearProgress />
+                    </Box>
+                  )}
+                  {extractError && (
+                    <Alert data-id="S-08.E-09" data-f="F-07" severity="error" sx={{ mt: 2 }}>
+                      {extractFailure(doExtract.error)}
+                    </Alert>
+                  )}
+                </Paper>
+                <Alert data-id="S-08.E-14" data-f="F-10" severity="info">
+                  前回までの ToDo で、この回に完了・期限の変更・担当者の変更が報告されたものは、確定の前に会議の「次回会議前の確認」で更新してください。AI は既存の ToDo を変えません。既存の ToDo と重なる候補は、確かめて「不要として外す」を選んでください。
+                </Alert>
+
+                {kinds.map((k) => {
+                  const list = cands.filter((c) => c.kind === k);
+                  return (
+                    <Box key={k} data-id={`S-08.E-1${kinds.indexOf(k)}`}>
+                      <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
+                        <Typography variant="h2" sx={{ flexGrow: 1 }}>
+                          {kindLabel[k]} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>{list.filter((c) => !c.excludedAt).length} 件</Box>
+                        </Typography>
+                        <Button data-id="S-08.E-13" data-f="F-09" size="small" startIcon={<AddOutlined />} aria-label={`${kindLabel[k]}の候補を追加`} onClick={() => update([...cands, blankCandidate(k)])}>
+                          候補を追加
+                        </Button>
+                      </Stack>
+                      <Stack spacing={1.5}>
+                        {list.length === 0 && (
+                          <Typography variant="body2" sx={{ color: 'text.secondary', pl: 0.5 }}>
+                            まだありません。
+                          </Typography>
+                        )}
+                        {list.map((c) => (
+                          <CandidateCard key={c.id} c={c} people={people} onChange={(n) => update(cands.map((x) => (x.id === c.id ? n : x)))} />
+                        ))}
+                      </Stack>
+                    </Box>
+                  );
+                })}
+
+                <Divider />
+                {errors.length > 0 && (
+                  <Alert data-id="S-08.E-40" severity="error">
+                    <AlertTitle>確定できません</AlertTitle>
+                    {errors.map((e) => (
+                      <div key={e}>{e}</div>
+                    ))}
+                  </Alert>
+                )}
+                <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end', position: 'sticky', bottom: 0, bgcolor: 'background.default', py: 1.5 }}>
+                  <Typography data-id="S-08.E-42" variant="body2" sx={{ color: 'secondary.main', alignSelf: 'center', mr: 'auto', fontWeight: 700 }}>
+                    未保存の変更があります
+                  </Typography>
+                  <Button data-id="S-08.E-44" data-f="F-11" variant="contained" size="large" disabled={confirm.isPending} onClick={onConfirm}>
+                    確定する
+                  </Button>
+                </Stack>
+              </Stack>
+            </Box>
+          </>
+        )}
+      </StateFrame>
+
+      <Dialog open={zeroConfirm} onClose={() => setZeroConfirm(false)} data-id="S-08.E-52">
+        <DialogTitle>決定事項・ToDo・未決事項なしで確定しますか</DialogTitle>
+        <DialogContent>
+          <DialogContentText>この回は決定事項・ToDo・未決事項なしで確定します。確定すると、この回が「前回」になり、未完了の ToDo の持ち越しが数えられます。確定は取り消せません。</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button data-id="S-08.E-54" onClick={() => setZeroConfirm(false)}>
+            戻って確認する
+          </Button>
+          <Button
+            data-id="S-08.E-53"
+            data-f="F-11"
+            variant="contained"
+            onClick={() => {
+              setZeroConfirm(false);
+              doConfirm();
+            }}
+          >
+            なしで確定する
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={blocker.state === 'blocked'} onClose={() => blocker.reset?.()} data-id="S-08.E-60">
+        <DialogTitle>入力した内容が失われます</DialogTitle>
+        <DialogContent>
+          <DialogContentText>確定も下書き保存もしていない変更があります。このまま移動すると、変更は失われます。</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button data-id="S-08.E-61" variant="contained" onClick={() => blocker.reset?.()}>
+            この画面に留まる
+          </Button>
+          <Button data-id="S-08.E-62" color="error" onClick={() => blocker.proceed?.()}>
+            破棄して移動する
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}

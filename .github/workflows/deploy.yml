@@ -1,0 +1,91 @@
+# Deploy to production (ENV-02) on every merge into main (06 §5 steps 1–6).
+# CD handles the app only: build and push the images, run FN-01, register a task definition with the
+# new image tags, update the ECS service, smoke-check. Infrastructure changes are applied by the
+# operator (担当 B) by hand; this role cannot run terraform apply.
+#
+# Repository variables (not secrets, 06 §4):
+#   AWS_DEPLOY_ROLE_ARN  terraform output github_deploy_role_arn
+#   ALB_DNS_NAME         terraform output alb_dns_name
+# Actions are pinned to the commit SHA of the release in the trailing comment.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # OIDC: assume the deploy role, no access keys (06 §3)
+
+# One deploy at a time; a newer merge waits instead of cancelling a deploy halfway.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+  CLUSTER: salt-sprint2-prod
+  SERVICE: salt-sprint2-prod-app
+  MIGRATE_FAMILY: salt-sprint2-prod-migrate
+  FRONTEND_REPOSITORY: salt-sprint2-prod-frontend
+  BACKEND_REPOSITORY: salt-sprint2-prod-backend
+
+jobs:
+  deploy:
+    name: deploy (build, push, migrate, update, smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check repository variables
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          ALB: ${{ vars.ALB_DNS_NAME }}
+        run: |
+          [ -n "$ROLE" ] || { echo "::error::repository variable AWS_DEPLOY_ROLE_ARN is not set"; exit 1; }
+          [ -n "$ALB" ] || { echo "::error::repository variable ALB_DNS_NAME is not set"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+
+      # Steps 1–2: x86_64 images tagged with the merged commit's SHA. The repositories refuse to
+      # overwrite a tag. The frontend is built from the repository root (the mock still imports
+      # docs/samples/ until task 25).
+      - name: Build and push images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          docker build --platform linux/amd64 -t "$REGISTRY/$BACKEND_REPOSITORY:$TAG" backend/
+          docker build --platform linux/amd64 -f frontend/Dockerfile -t "$REGISTRY/$FRONTEND_REPOSITORY:$TAG" .
+          docker push "$REGISTRY/$BACKEND_REPOSITORY:$TAG"
+          docker push "$REGISTRY/$FRONTEND_REPOSITORY:$TAG"
+
+      # Step 3: FN-01. A failed migration stops here, before the service changes.
+      - name: Migrate (FN-01)
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.BACKEND_REPOSITORY }}:${{ github.sha }}
+        run: sh scripts/deploy/run-oneoff.sh "$CLUSTER" "$SERVICE" "$MIGRATE_FAMILY" "$IMAGE"
+
+      # Steps 4–5
+      - name: Update the service
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          sh scripts/deploy/deploy-service.sh "$CLUSTER" "$SERVICE" \
+            "$REGISTRY/$FRONTEND_REPOSITORY:$TAG" "$REGISTRY/$BACKEND_REPOSITORY:$TAG"
+
+      # Step 6
+      - name: Smoke check (06 §8)
+        env:
+          ALB: ${{ vars.ALB_DNS_NAME }}
+        run: sh scripts/deploy/smoke.sh "$ALB"
