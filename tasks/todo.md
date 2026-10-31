@@ -533,25 +533,29 @@
 
 ### Checkpoint D: J-03 が通る
 - [ ] 手元で J-03-3〜J-03-5（取り込み → 手入力 → 確定 → 詳細）が実 API で通る
-- [ ] 利用者に確認してから次へ進む
+- [x] 利用者に確認してから次へ進む
+
+**状況（2026-10-31）:** J-03-3〜J-03-5 は、FE の結合テスト（`session-detail.test.tsx` の通し）で通る。利用者が判断して task 22 へ進んだ。手元の確認は利用者が行なう
 
 ---
 
-### - [ ] Task 22: 項目の一覧と更新（BE）
+### - [x] Task 22: 項目の一覧と更新（BE）
 
 **Description:** API-22（会議体の項目。確認一覧の並び）、API-24（自分の ToDo）、API-25（Scope 1 の項目。担当者・期限・進捗・解決。content は Scope 2）を作る。期限切れの判定はサーバーで行う。
 
 **Acceptance criteria:**
-- [ ] TC-12-*・TC-13-*・TC-14-*・TC-15-*・TC-16-* と TC-U-19 が通る
-- [ ] Scope 1 の API-25 で content を送ると E-VALIDATION `not_editable`
-- [ ] 同じ値の更新は 200 で、最終更新者・更新日時を変えない
+- [x] TC-12-*・TC-13-*・TC-14-*・TC-15-*・TC-16-* と TC-U-19 が通る
+- [x] Scope 1 の API-25 で content を送ると E-VALIDATION `not_editable`
+- [x] 同じ値の更新は 200 で、最終更新者・更新日時を変えない
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k item`
+- [x] Tests pass: `cd backend && uv run pytest -k item`
 
 **Dependencies:** Task 17
 
 **Design references:** F-12〜F-16, API-22, API-24, API-25, T-10, R-12-*〜R-16-*, 05 §0.8, TC-12-*〜TC-16-*, TC-U-19
+
+**状況（2026-10-31）:** できた。API-22・24・25（`app/api/items.py`・`app/services/items.py`）。BE の TC-12-01〜08（05 は BE の部分）、TC-13-01〜05、TC-14-01・02・04、TC-15-01・03〜08、TC-16-01〜03、TC-U-19、TC-11-01・09・12 の API-22・24・25 の部分、TC-04-02・04・05、TC-05-06 の API-22・25 の部分が通る。並び（期限 → 元の開催回 → position）はサーバーの中で並べる（項目は多くて数千件。並びの規則を1か所で単体テストするため）。API-25 の content（Scope 2）は OpenAPI に載せず、送られたら `not_editable` を返す。progress・resolved の null は `format`。TC-04-08・TC-26-03・07 を API-25 を通す形にした。FE の行は task 23
 
 **Files likely touched:** `backend/app/api/items.py`, `backend/app/services/items.py`, `backend/app/repositories/items.py`, `backend/tests/integration/test_items.py`, `backend/tests/unit/test_ordering.py`, `backend/openapi.json`
 
