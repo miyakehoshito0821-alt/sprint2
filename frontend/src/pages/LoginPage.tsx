@@ -2,30 +2,40 @@
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError, login } from '../mock/adapter';
-import { useAuth } from '../mock/session';
+import { ApiError } from '../api/fetcher';
+import { useLogin } from '../api/generated/endpoints';
+import { useSignedIn } from '../mock/session';
+
+// S-01 エラー表 (03); anything else is the E-STATE-ERROR wording.
+const messages: Record<string, string> = {
+  'E-LOGIN-FAILED': 'メールアドレスまたはパスワードが正しくありません。',
+  'E-LOGIN-LOCKED': 'ログインに続けて失敗したため、15分間ログインできません。',
+};
+const fallbackMessage = '読み込めませんでした。通信状態を確かめて、もう一度お試しください。';
 
 export function LoginPage() {
-  const [email, setEmail] = useState('sato.megumi@example.com');
-  const [password, setPassword] = useState('mock-password-123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { setUser } = useAuth();
+  const signedIn = useSignedIn();
   const navigate = useNavigate();
+  const login = useLogin();
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError(null);
-    try {
-      const u = await login(email, password);
-      setUser(u);
-      navigate(u.mustChangePassword ? '/password' : '/todos');
-    } catch (err) {
-      setError((err as ApiError).message);
-    } finally {
-      setBusy(false);
-    }
+    login.mutate(
+      { data: { email, password } },
+      {
+        onSuccess: (data) => {
+          signedIn(data);
+          navigate(data.user.mustChangePassword ? '/password' : '/todos');
+        },
+        onError: (err) => {
+          setError((err instanceof ApiError && messages[err.code]) || fallbackMessage);
+        },
+      },
+    );
   };
 
   return (
@@ -45,29 +55,14 @@ export function LoginPage() {
               {error}
             </Alert>
           )}
-          <Button data-id="S-01.E-06" data-f="F-01" type="submit" variant="contained" size="large" disabled={busy}>
+          <Button data-id="S-01.E-06" data-f="F-01" type="submit" variant="contained" size="large" disabled={login.isPending}>
             ログイン
           </Button>
           <Typography data-id="S-01.E-07" variant="body2" sx={{ color: 'text.secondary' }}>
-            パスワードを忘れたときは、システム管理者に仮パスワードの再発行を依頼してください。
+            パスワードを忘れたときは、システム管理者に相談してください。
           </Typography>
         </Stack>
       </Paper>
-      <Box data-review-aid sx={{ mt: 2, p: 1.5, width: '100%', maxWidth: 400, bgcolor: '#26282B', color: '#F2F2F2', border: '2px dashed #9AA0A6', borderRadius: 1, fontSize: 13, fontFamily: 'system-ui, sans-serif' }}>
-        <div style={{ fontWeight: 700, marginBottom: 6 }}>確認用（本番には出ません）: この利用者で入る</div>
-        {[
-          ['sato.megumi@example.com', 'メンバー 佐藤めぐみ'],
-          ['takahashi@example.com', '議事録の担当 高橋'],
-          ['tanaka@example.com', 'PM 田中'],
-          ['ito@example.com', 'システム管理者 伊藤'],
-          ['nakamura@example.com', '初回ログイン 中村（営業）'],
-        ].map(([mail, label]) => (
-          <button key={mail} type="button" onClick={() => setEmail(mail)} style={{ marginRight: 6, marginBottom: 6, background: email === mail ? '#7FD1AE' : 'transparent', color: email === mail ? '#111' : '#F2F2F2', border: '1px solid #5A5F64', borderRadius: 999, padding: '3px 10px', cursor: 'pointer', fontSize: 12 }}>
-            {label}
-          </button>
-        ))}
-        <div style={{ color: '#A9AEB3' }}>パスワードは入力済み。「wrong」と入れると失敗を確かめられます（5回で15分ロック）。</div>
-      </Box>
     </Box>
   );
 }

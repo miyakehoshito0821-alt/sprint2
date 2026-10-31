@@ -71,6 +71,8 @@ uv run python -m app.export_openapi && git diff --exit-code openapi.json   # Ope
 # ローカルの起動（ENV-01、06 §2）。初回は .env.example を .env に写して DATABASE_PASSWORD を入れる
 docker compose up -d          # PostgreSQL 18（5432）と backend（8000、コードを直すと自動で再起動）
 docker compose exec backend alembic upgrade head   # マイグレーション（04 §7）
+# ログインする利用者を入れる（FN-02。名簿は docs/samples/ の架空のもの。仮パスワードは自分で決め、リポジトリに書かない — N-08）
+#   docker compose exec -e ONEOFF_INPUT='{"users":[{"name":…,"email":…,"isPm":…,"isAdmin":…,"callNames":[…],"temporaryPassword":…}]}' backend python -m app.oneoff.initial_users
 
 # E2E（cd e2e）                                                          ※ task 26 で追加
 npx playwright test           # J-01〜J-04 のハッピーパスと axe の検査（07 §4.1）

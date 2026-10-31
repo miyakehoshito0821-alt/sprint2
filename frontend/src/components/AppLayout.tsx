@@ -1,5 +1,5 @@
 // Common frame: navigation (F-13 / meetings / F-21 / admin) and the account menu (F-03, F-01 logout).
-import { AppBar, Box, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, AppBar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material';
 import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
@@ -8,8 +8,10 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useLogout } from '../api/generated/endpoints';
 import { isAdmin, isPm, useAuth } from '../mock/session';
 import { tokens } from '../theme/tokens';
 
@@ -22,7 +24,9 @@ interface NavEntry {
 }
 
 export function AppLayout() {
-  const { user, setUser } = useAuth();
+  const { user, checking, failed } = useAuth();
+  const queryClient = useQueryClient();
+  const logout = useLogout();
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
@@ -30,6 +34,14 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
+  if (checking) return null;
+  if (failed) {
+    return (
+      <Alert severity="error" sx={{ m: 2 }} action={<Button color="inherit" onClick={() => window.location.reload()}>再読み込み</Button>}>
+        読み込めませんでした。通信状態を確かめて、もう一度お試しください。
+      </Alert>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   if (user.mustChangePassword && location.pathname !== '/password') return <Navigate to="/password" replace />;
 
@@ -46,6 +58,16 @@ export function AppLayout() {
   const go = (to: string) => {
     navigate(to);
     setDrawerOpen(false);
+  };
+  // API-02: S-01 whatever the answer (05)
+  const signOut = () => {
+    setAnchor(null);
+    logout.mutate(undefined, {
+      onSettled: () => {
+        navigate('/login', { replace: true });
+        queryClient.clear();
+      },
+    });
   };
   const selected = (to: string) => location.pathname === to || (to !== '/todos' && location.pathname.startsWith(to + '/'));
 
@@ -101,7 +123,7 @@ export function AppLayout() {
             <MenuItem data-id="NAV.E-11" data-f="F-03" onClick={() => { setAnchor(null); go('/password'); }}>
               パスワードを変更
             </MenuItem>
-            <MenuItem data-id="NAV.E-12" data-f="F-01" onClick={() => { setAnchor(null); setUser(null); navigate('/login'); }}>
+            <MenuItem data-id="NAV.E-12" data-f="F-01" onClick={signOut}>
               ログアウト
             </MenuItem>
           </Menu>
