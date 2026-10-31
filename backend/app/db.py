@@ -1,8 +1,10 @@
 """Database engine. One connection pool per process."""
 
+from collections.abc import Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
 
@@ -18,3 +20,9 @@ def get_engine() -> Engine:
         pool_timeout=CONNECT_TIMEOUT_SECONDS,
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
     )
+
+
+def get_session() -> Iterator[Session]:
+    """FastAPI dependency: one ORM session per request. Services commit their own work."""
+    with Session(get_engine()) as session:
+        yield session

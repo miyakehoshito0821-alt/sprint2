@@ -1,8 +1,5 @@
 #!/bin/sh
 # Post-deploy smoke checks (06 §8, 07 §2.28 TC-SMOKE). Any failure fails the workflow.
-# Check 4 (API-01 answers 401 to an unknown fictional address) is added together with API-01 in
-# task 11; until then this runs checks 1–3.
-#
 # Usage: smoke.sh <ALB DNS name>
 set -eu
 host=$1
@@ -27,3 +24,14 @@ fi
 elapsed=$(( $(date +%s) - start ))
 [ "$elapsed" -le 5 ] || fail "3 https:// took ${elapsed}s to fail"
 echo "SMOKE 3 ok: https:// failed in ${elapsed}s"
+
+# 4: API-01 answers 401 E-LOGIN-FAILED to an unregistered fictional address (TC-SMOKE-4). No real
+# account is used, so no login lock is touched (N-06). The header is required (05 §0.4).
+body=$(curl -s --max-time 10 -w '\n%{http_code}' -X POST "http://$host/api/v1/auth/login" \
+    -H 'Content-Type: application/json' -H 'X-Requested-With: fetch' \
+    -d '{"email":"smoke-check@example.invalid","password":"smoke-check-not-a-password"}') \
+    || fail "4 POST /api/v1/auth/login failed"
+status=$(printf '%s' "$body" | tail -n 1)
+[ "$status" = 401 ] || fail "4 POST /api/v1/auth/login returned $status"
+printf '%s' "$body" | grep -q '"E-LOGIN-FAILED"' || fail "4 POST /api/v1/auth/login did not return E-LOGIN-FAILED"
+echo "SMOKE 4 ok: login with an unknown address is 401"

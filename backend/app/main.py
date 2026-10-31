@@ -1,14 +1,24 @@
 """FastAPI application. nginx forwards /api/ here (06 §1)."""
 
+from typing import Any
+
 from fastapi import FastAPI
 
-from app.api import health
-from app.api.errors import install_error_handlers
+from app.api import auth, health
+from app.api.errors import document_validation_errors, install_error_handlers
 from app.config import get_settings
 from app.log import configure_logging
 
 configure_logging(get_settings().log_level)
 
-app = FastAPI(title="議事録タスク抽出アシスタント API", version="1")
+
+class App(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        # https://fastapi.tiangolo.com/how-to/extending-openapi/ (FastAPI caches the schema)
+        return document_validation_errors(super().openapi())
+
+
+app = App(title="議事録タスク抽出アシスタント API", version="1")
 install_error_handlers(app)
 app.include_router(health.router)
+app.include_router(auth.router)

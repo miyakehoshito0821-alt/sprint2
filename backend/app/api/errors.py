@@ -12,6 +12,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.security.cookies import clear_session_cookie
+
 logger = logging.getLogger(__name__)
 
 # Pydantic error types → the E-VALIDATION rule names of 05 §0.7. Custom errors raised with
@@ -97,7 +99,10 @@ def _validation_detail(error: dict[str, Any]) -> dict[str, Any]:
 
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)
-    return JSONResponse(error_body(exc.code, exc.message, exc.details), status_code=exc.status)
+    response = JSONResponse(error_body(exc.code, exc.message, exc.details), status_code=exc.status)
+    if exc.code == "E-UNAUTHORIZED":
+        clear_session_cookie(response)  # 05 §0.2
+    return response
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
@@ -126,3 +131,17 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(Exception, _unexpected_error)
+
+
+def document_validation_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    """Document 400 E-VALIDATION instead of FastAPI's default 422, which is never returned.
+    Idempotent, so it can run on the cached schema."""
+    for path in schema.get("paths", {}).values():
+        for operation in path.values():
+            responses = operation.get("responses", {})
+            if responses.pop("422", None) is not None:
+                responses["400"] = {"description": "E-VALIDATION"}
+    schemas = schema.get("components", {}).get("schemas", {})
+    for name in ("HTTPValidationError", "ValidationError", "ValidationErrorCtx"):
+        schemas.pop(name, None)
+    return schema

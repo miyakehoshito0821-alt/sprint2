@@ -171,3 +171,14 @@ def test_openapi_export_writes_the_app_schema(tmp_path: Path) -> None:
     spec = json.loads(path.read_text())
     operation_ids = {op["operationId"] for item in spec["paths"].values() for op in item.values()}
     assert "getHealth" in operation_ids
+
+
+def test_openapi_documents_400_e_validation_not_422(tmp_path: Path) -> None:
+    # 05 §0.6: validation errors are 400 E-VALIDATION; FastAPI's 422 is never returned
+    path = tmp_path / "openapi.json"
+    write_openapi(path)
+    spec = json.loads(path.read_text())
+    login = spec["paths"]["/api/v1/auth/login"]["post"]["responses"]
+    assert "422" not in login
+    assert login["400"] == {"description": "E-VALIDATION"}
+    assert "HTTPValidationError" not in spec["components"]["schemas"]

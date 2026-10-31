@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     database_password: str = ""
     # 06 §4: not registered until 02 §6 #5 allows sending raw text. Empty: AI extraction is off.
     openai_api_key: str = ""
+    # 05 §0.2: signs the session JWT. Production reads it from SSM (06 §4); at least 32 bytes.
+    jwt_secret_key: str = ""
+    # 05 §0.2: add Secure to the session cookie. false until the service runs on HTTPS (06 §3).
+    cookie_secure: bool = False
     log_level: str = "INFO"
     app_env: str = "local"
 
