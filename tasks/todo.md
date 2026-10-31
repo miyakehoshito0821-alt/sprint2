@@ -644,21 +644,23 @@
 
 ---
 
-### - [ ] Task 26: E2E（Playwright・axe）と CI のジョブ
+### - [x] Task 26: E2E（Playwright・axe）と CI のジョブ
 
 **Description:** `e2e/` に Playwright を入れ、TC-E2E-01〜04 を書く。主要画面を開くたびに axe の検査を行う。CI に E2E のジョブ（PostgreSQL 18・uvicorn・`vite preview`、`retries: 1`、失敗時はトレースを残す）を足す。
 
 **Acceptance criteria:**
-- [ ] TC-E2E-01〜04 の Scope 1 の部分が、手元と CI で緑
-- [ ] axe の検査で違反なし（TC-N-10）。N-01 の計測（TC-N-01）を記録する
-- [ ] `OPENAI_API_KEY` を設定せずに流れる
+- [x] TC-E2E-01〜04 の Scope 1 の部分が、手元と CI で緑（CI は PR で確かめる）
+- [x] axe の検査で違反なし（TC-N-10）。N-01 の計測（TC-N-01）を記録する
+- [x] `OPENAI_API_KEY` を設定せずに流れる
 
 **Verification:**
-- [ ] Tests pass: `cd e2e && npx playwright test`
+- [x] Tests pass: `cd e2e && npx playwright test`
 
 **Dependencies:** Task 25
 
 **Design references:** 07 §0.2, 07 §4.1, TC-E2E-01〜04, TC-N-01, TC-N-10, N-01, N-10
+
+**状況（2026-10-31）:** できた。`e2e/`（@playwright/test 1.64.1・@axe-core/playwright 4.14.0、Chromium）に TC-E2E-01〜04 と TC-N-01 の計測を置き、各 spec の主要画面で axe の `color-contrast`・`label` を確かめる（TC-N-10）。backend（uvicorn :8001）と `vite preview`（:4173、`/api` は `API_PROXY_TARGET` で :8001 へ）は Playwright の webServer で起動し、DB は `minutes_todo_e2e`（名前が `_e2e` で終わる DB だけを触る `backend/tests/e2e_seed.py` が、作り直し・マイグレーション・SEED-BASE と J-01・J-02・J-04 の起点の項目を入れる。spec ごとに入れ直す）。CI に e2e のジョブを足した（PostgreSQL 18、JWT の鍵はジョブの中で作る、レポートは artifact）。**TC-N-10 で S-08.E-42 の色のコントラスト不足（4.32:1）が見つかり、利用者が判断して amber を `#9A590A` に変えた**（03 §3・07 §5・索引 §5）。TC-N-01 は各画面とも中央値 0.6 秒未満（07 §5）。手元では、Chromium の OS ライブラリを `sudo npx playwright install-deps chromium` で入れる必要がある
 
 **Files likely touched:** `e2e/package.json`, `e2e/playwright.config.ts`, `e2e/j01.spec.ts`〜`e2e/j04.spec.ts`, `.github/workflows/ci.yml`
 

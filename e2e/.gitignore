@@ -1,0 +1,4 @@
+node_modules
+# Playwright output (07 §0.2: the report is kept as a CI artifact, not committed)
+playwright-report
+test-results

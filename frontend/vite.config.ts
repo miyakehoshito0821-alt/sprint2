@@ -6,10 +6,12 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   // ENV-01 (06 §2): the browser calls /api on the dev server, which forwards it to the backend.
-  // https://vite.dev/config/server-options
+  // `vite preview` forwards the same way (preview.proxy defaults to server.proxy). The e2e tests
+  // point it at their own backend with API_PROXY_TARGET (07 §0.2).
+  // https://vite.dev/config/server-options https://vite.dev/config/preview-options
   server: {
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
     },
   },
   // Unit tests sit next to the code in src/, screen integration tests in tests/integration
