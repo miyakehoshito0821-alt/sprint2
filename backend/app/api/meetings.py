@@ -1,6 +1,5 @@
 """API-05 利用者の一覧, API-06〜09 会議体, API-11 管理用の会議体一覧 (docs/design/05-api-ipo.md)."""
 
-import datetime
 import uuid
 from typing import Annotated, Any
 
@@ -14,7 +13,7 @@ from app.clock import Clock, get_clock
 from app.db import get_session
 from app.models import Meeting as MeetingRow
 from app.models import User
-from app.schemas.base import ApiModel, TrimmedStr
+from app.schemas.base import ApiModel, TrimmedStr, UtcDatetime
 from app.services import meetings as service
 
 router = APIRouter(prefix="/api/v1")
@@ -41,7 +40,7 @@ class UsersResponse(ApiModel):
 class Meeting(ApiModel):
     id: uuid.UUID
     name: str
-    ended_at: datetime.datetime | None
+    ended_at: UtcDatetime | None
     participants: list[UserRef]
 
     @classmethod
@@ -62,7 +61,7 @@ class MeetingResponse(ApiModel):
 class MeetingSummary(ApiModel):
     id: uuid.UUID
     name: str
-    ended_at: datetime.datetime | None
+    ended_at: UtcDatetime | None
     participant_count: int
     open_todo_count: int
     overdue_todo_count: int
@@ -76,7 +75,7 @@ class MeetingsResponse(ApiModel):
 class AdminMeeting(ApiModel):
     id: uuid.UUID
     name: str
-    ended_at: datetime.datetime | None
+    ended_at: UtcDatetime | None
     participants: list[UserRef]
     is_participant: bool
 

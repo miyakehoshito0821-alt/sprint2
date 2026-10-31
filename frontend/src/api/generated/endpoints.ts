@@ -25,6 +25,8 @@ import type {
 
 import type {
   AdminMeetingsResponse,
+  AiExtractionSetting,
+  AiExtractionUpdate,
   Health,
   LoginRequest,
   MeResponse,
@@ -987,6 +989,195 @@ export const useUpdateParticipants = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateParticipantsMutationOptions(options), queryClient);
+    }
+
+export const getGetAiEnabledUrl = () => {
+
+
+
+
+  return `/api/v1/settings/ai-extraction`
+}
+
+/**
+ * @summary Get Ai Extraction
+ */
+export const getAiEnabled = async ( options?: Parameters<typeof customFetch>[1]): Promise<AiExtractionSetting> => {
+
+  return customFetch<AiExtractionSetting>(getGetAiEnabledUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiEnabledQueryKey = () => {
+    return [
+    `/api/v1/settings/ai-extraction`
+    ] as const;
+    }
+
+
+export const getGetAiEnabledQueryOptions = <TData = Awaited<ReturnType<typeof getAiEnabled>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiEnabled>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiEnabledQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiEnabled>>> = ({ signal }) => getAiEnabled({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiEnabled>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAiEnabledQueryResult = NonNullable<Awaited<ReturnType<typeof getAiEnabled>>>
+export type GetAiEnabledQueryError = ErrorType<void>
+
+
+export function useGetAiEnabled<TData = Awaited<ReturnType<typeof getAiEnabled>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiEnabled>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiEnabled>>,
+          TError,
+          Awaited<ReturnType<typeof getAiEnabled>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAiEnabled<TData = Awaited<ReturnType<typeof getAiEnabled>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiEnabled>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAiEnabled>>,
+          TError,
+          Awaited<ReturnType<typeof getAiEnabled>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAiEnabled<TData = Awaited<ReturnType<typeof getAiEnabled>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiEnabled>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Ai Extraction
+ */
+
+export function useGetAiEnabled<TData = Awaited<ReturnType<typeof getAiEnabled>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAiEnabled>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAiEnabledQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetAiEnabledUrl = () => {
+
+
+
+
+  return `/api/v1/settings/ai-extraction`
+}
+
+/**
+ * @summary Put Ai Extraction
+ */
+export const setAiEnabled = async (aiExtractionUpdate: AiExtractionUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AiExtractionSetting> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AiExtractionSetting>(getSetAiEnabledUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(aiExtractionUpdate)
+  }
+);}
+
+
+
+
+
+export const getSetAiEnabledMutationKey = () => ['setAiEnabled'] as const;
+
+export const getSetAiEnabledMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAiEnabled>>, TError,SetAiEnabledMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setAiEnabled>>, TError,SetAiEnabledMutationVariables, TContext> => {
+
+const mutationKey = getSetAiEnabledMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setAiEnabled>>, SetAiEnabledMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setAiEnabled(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetAiEnabledMutationResult = NonNullable<Awaited<ReturnType<typeof setAiEnabled>>>
+    export type SetAiEnabledMutationBody = AiExtractionUpdate
+    export type SetAiEnabledMutationError = ErrorType<void>
+    export type SetAiEnabledMutationVariables = {data: AiExtractionUpdate}
+
+    /**
+ * @summary Put Ai Extraction
+ */
+export const useSetAiEnabled = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAiEnabled>>, TError,SetAiEnabledMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setAiEnabled>>,
+        TError,
+        SetAiEnabledMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetAiEnabledMutationOptions(options), queryClient);
     }
 
 export const getListUsersUrl = () => {

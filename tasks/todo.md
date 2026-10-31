@@ -379,22 +379,24 @@
 
 ---
 
-### - [ ] Task 16: F-08 AI 抽出の設定
+### - [x] Task 16: F-08 AI 抽出の設定
 
 **Description:** API-15・API-16 を作り、S-13 を置き換える。
 
 **Acceptance criteria:**
-- [ ] TC-08-* が通る（初期は無効、システム管理者だけが変えられる、同じ値は 200 で変化なし）
-- [ ] S-13 の切り替えが実 API で動く
+- [x] TC-08-* が通る（初期は無効、システム管理者だけが変えられる、同じ値は 200 で変化なし）
+- [x] S-13 の切り替えが実 API で動く
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k ai_setting` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k ai_setting` と `cd frontend && npm test`
 
 **Dependencies:** Task 14, Task 15
 
 **Design references:** F-08, S-13, API-15, API-16, T-04, R-08-*, AC-08-1, TC-08-*
 
 **Files likely touched:** `backend/app/api/settings.py`, `backend/tests/integration/test_ai_settings.py`, `backend/openapi.json`, `frontend/src/pages/AdminPages.tsx`（S-13 の部分）, `frontend/tests/integration/ai-settings.test.tsx`
+
+**状況（2026-10-31）:** できた。TC-08-01・03・04・05 と TC-08-02 の API-16 の部分が通る。TC-08-02 の API-17 の部分は task 18 で足す。あわせて、日時の出力を 05 §0.1 の形（秒の小数なし）に直した
 
 **Estimated scope:** S
 
@@ -432,6 +434,8 @@
 ### - [ ] Task 18: F-07 AI 抽出（API-17）
 
 **Description:** task 7 のクライアントを使って API-17 を作る。担当者の照合と期限の計算（05 §5.3）を関数として作り、候補の形に直して返す。AI 抽出が無効、またはキーが無いときは E-AI-DISABLED を返す。
+
+- 補足（task 16 から）: TC-08-02 の API-17 の部分（API-16 で有効 → API-17 が 200、無効 → 409 `E-AI-DISABLED`）をここで足す
 
 **Acceptance criteria:**
 - [ ] TC-07-* と TC-U-15・TC-U-16 が通る（SDK はモック）

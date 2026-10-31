@@ -7,6 +7,8 @@
 
 export * from './adminMeeting';
 export * from './adminMeetingsResponse';
+export * from './aiExtractionSetting';
+export * from './aiExtractionUpdate';
 export * from './health';
 export * from './loginRequest';
 export * from './me';

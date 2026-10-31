@@ -17,7 +17,7 @@ from app.clock import get_clock
 from app.config import get_settings
 from app.db import get_engine, get_session
 from app.main import app
-from tests.api_client import Clock
+from tests.api_client import As, Clock
 from tests.conftest import BASE_SETTINGS
 from tests.seed import SeedBase, insert_seed_base
 
@@ -77,3 +77,8 @@ def client(db: Connection, clock: Clock) -> Iterator[TestClient]:
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def as_(client: TestClient, db: Connection, seed: SeedBase) -> As:
+    return As(client, db, seed)
