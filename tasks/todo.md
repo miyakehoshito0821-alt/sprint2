@@ -510,20 +510,22 @@
 
 ---
 
-### - [ ] Task 21: S-09 と S-05「開催回」タブの置き換え
+### - [x] Task 21: S-09 と S-05「開催回」タブの置き換え
 
 **Description:** 確定した開催回の詳細（S-09。外した候補と確定の情報）と、S-05 の開催回の一覧を実 API につなぐ。
 
 **Acceptance criteria:**
-- [ ] TC-11-* の結合 FE の行と、TC-SC-05 が通る
-- [ ] 確定のあと、S-09 に確定した人と日時が出る
+- [x] TC-11-* の結合 FE の行と、TC-SC-05 が通る
+- [x] 確定のあと、S-09 に確定した人と日時が出る
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
+- [x] Tests pass: `cd frontend && npm test`
 
 **Dependencies:** Task 20
 
 **Design references:** F-10, F-11, S-05（開催回タブ）, S-09, API-12, API-13, API-21, API-23, TC-SC-05, モック `mock-agreed` の S-05・S-09
+
+**状況（2026-10-31）:** できた。S-09 は API-13・23・21・07 で、Scope 1 の範囲（決定事項・ToDo・未決事項・外した候補・確定の情報。内容の修正・最終更新・原文は出さない）。S-05 は、外側（見出し・参加者数・設定。API-07）と開催回タブ（API-12。確定済みだけ、行を押すと S-09）を実 API にした。TC-06-06・TC-11-02・TC-11-06 の FE の行、TC-SC-05、S-05 から S-09 までの J-03 の通しが通る。日時は Asia/Tokyo の「2026-10-20 14:00」の形（`src/lib/datetime.ts`）。**置き換えの途中は（2026-10-31 利用者が判断）、S-05 の確認タブとタスク状況タブはモックのままで、実際の会議体ではタブの中が「権限なし」になる。S-09 の ToDo は読むだけの表で、進捗の変更と S-14 は無い**（どちらも task 23 で直す）
 
 **Files likely touched:** `frontend/src/pages/SessionDetailPage.tsx`, `frontend/src/pages/MeetingPage.tsx`（開催回タブ）, `frontend/tests/integration/session-detail.test.tsx`
 

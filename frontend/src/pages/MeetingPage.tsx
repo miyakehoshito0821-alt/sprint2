@@ -1,13 +1,16 @@
 // S-05 会議体: tabs 次回会議前の確認 (F-15, F-16) / タスク状況 (F-14, F-25) / 開催回 (F-06, F-19)
-import { Box, Button, Chip, IconButton, List, ListItem, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material';
+// The frame (API-07) and the 開催回 tab (API-12) are on the API. The other two tabs read the mock
+// until task 23, so for a real meeting they show 権限なし inside the tab (the user decided).
+import { Box, Button, Chip, List, ListItem, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { deleteDraft, getMeeting, isUnfinished, listMeetingItems, listSessions, listUsers, updateItem } from '../mock/adapter';
+import { useGetMeeting, useListSessions } from '../api/generated/endpoints';
+import { formatDateTime } from '../lib/datetime';
+import { isUnfinished, listMeetingItems, listSessions, listUsers, updateItem } from '../mock/adapter';
 import { isAdmin, isPm, useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { Item, Meeting, Progress } from '../mock/types';
+import type { Item, Progress } from '../mock/types';
 import { PageHeader } from '../components/AppLayout';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 import { TodoTable } from '../components/TodoTable';
@@ -26,7 +29,24 @@ function Figure({ dataId, label, value, tone }: { dataId: string; label: string;
   );
 }
 
-function ReviewTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
+/** The meeting as the two mock tabs use it, until task 23. */
+interface MeetingRef {
+  id: string;
+  participantIds: string[];
+}
+
+/** 確認 and タスク状況 still read the mock's items (task 23). */
+function MockItems({ meeting, children }: { meeting: MeetingRef; children: (items: Item[]) => ReactNode }) {
+  const me = useMe();
+  const items = useMockQuery(['meeting-items', meeting.id], () => listMeetingItems(meeting.id, me.id));
+  return (
+    <StateFrame screen="S-05" loading={items.isLoading} error={items.error} empty={null}>
+      {items.data && children(items.data)}
+    </StateFrame>
+  );
+}
+
+function ReviewTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
   const me = useMe();
   const sessions = useMockQuery(['sessions', meeting.id], () => listSessions(meeting.id, me.id)).data ?? [];
   const resolve = useMockMutation((id: string) => updateItem(me.id, id, { resolved: true }));
@@ -87,7 +107,7 @@ function ReviewTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
   );
 }
 
-function StatusTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
+function StatusTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
   const users = useMockQuery(['users'], listUsers).data ?? [];
   const [assignee, setAssignee] = useState('');
   const [progress, setProgress] = useState<Progress | ''>('');
@@ -119,66 +139,42 @@ function StatusTab({ meeting, items }: { meeting: Meeting; items: Item[] }) {
   );
 }
 
-function SessionsTab({ meeting }: { meeting: Meeting }) {
-  const me = useMe();
+/** S-05.TAB-SESSIONS. Scope 1 lists only confirmed sessions; a row opens S-09 (03 Scope による違い). */
+function SessionsTab({ meetingId, ended }: { meetingId: string; ended: boolean }) {
   const navigate = useNavigate();
-  const users = useMockQuery(['users'], listUsers).data ?? [];
-  const sessions = useMockQuery(['sessions', meeting.id], () => listSessions(meeting.id, me.id)).data ?? [];
-  const del = useMockMutation((id: string) => deleteDraft(me.id, id));
+  const query = useListSessions(meetingId, { query: { retry: false } });
+  const sessions = (query.data?.sessions ?? []).filter((s) => s.status === 'confirmed');
   return (
     <Stack spacing={2}>
       <Box>
-        <Button
-          data-id="S-05.E-30"
-          data-f="F-06"
-          variant="contained"
-          startIcon={<AddOutlined />}
-          disabled={meeting.status === 'ended'}
-          onClick={() => navigate(`/meetings/${meeting.id}/sessions/new`)}
-        >
+        <Button data-id="S-05.E-30" data-f="F-06" variant="contained" startIcon={<AddOutlined />} disabled={ended} onClick={() => navigate(`/meetings/${meetingId}/sessions/new`)}>
           新しい開催回（議事メモを取り込む）
         </Button>
-        {meeting.status === 'ended' && (
+        {ended && (
           <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
             終了した会議には、新しい開催回を作れません。
           </Typography>
         )}
       </Box>
-      {sessions.length === 0 ? (
-        <EmptyNote title="開催回はまだありません" body="会議のあと、議事メモや文字起こしを貼り付けて最初の開催回を作ってください。" />
-      ) : (
+      <StateFrame screen="S-05" loading={query.isLoading} error={query.error} isEmpty={sessions.length === 0} empty={<EmptyNote title="開催回はまだありません" body="会議のあと、議事メモや文字起こしを貼り付けて最初の開催回を作ってください。" />}>
         <Paper>
           <List data-id="S-05.E-31" disablePadding>
             {sessions.map((s) => (
-              <ListItem
-                key={s.id}
-                divider
-                secondaryAction={
-                  s.status === 'draft' && (
-                    <Tooltip title="下書きを削除">
-                      <IconButton data-id="S-05.E-33" data-f="F-19" aria-label="下書きを削除" onClick={(e) => { e.stopPropagation(); del.mutate(s.id); }}>
-                        <DeleteOutline />
-                      </IconButton>
-                    </Tooltip>
-                  )
-                }
-                sx={{ cursor: 'pointer' }}
-                onClick={() => navigate(s.status === 'draft' ? `/meetings/${meeting.id}/sessions/${s.id}/review` : `/meetings/${meeting.id}/sessions/${s.id}`)}
-              >
+              <ListItem key={s.id} divider sx={{ cursor: 'pointer' }} onClick={() => navigate(`/meetings/${meetingId}/sessions/${s.id}`)}>
                 <ListItemText
                   primary={
                     <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <span style={{ fontWeight: 700 }}>{formatDate(s.date)} の開催回</span>
-                      {s.status === 'draft' ? <Chip data-id="S-05.E-32" data-f="F-19" size="small" color="secondary" label="下書き（確定前）" /> : <Chip size="small" label="確定済み" variant="outlined" />}
+                      <span style={{ fontWeight: 700 }}>{formatDate(s.heldOn)} の開催回</span>
+                      <Chip size="small" label="確定済み" variant="outlined" />
                     </Stack>
                   }
-                  secondary={s.status === 'confirmed' ? `確定: ${userName(users, s.confirmedBy)}・${s.confirmedAt}` : `作成: ${userName(users, s.createdBy)}。押すと続きから再開します。`}
+                  secondary={`確定: ${s.confirmedBy?.name ?? ''}・${s.confirmedAt ? formatDateTime(s.confirmedAt) : ''}`}
                 />
               </ListItem>
             ))}
           </List>
         </Paper>
-      )}
+      </StateFrame>
     </Stack>
   );
 }
@@ -189,21 +185,22 @@ export function MeetingPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as TabKey) ?? 'review';
-  const meeting = useMockQuery(['meeting', meetingId], () => getMeeting(meetingId, me.id));
-  const items = useMockQuery(['meeting-items', meetingId], () => listMeetingItems(meetingId, me.id));
+  const query = useGetMeeting(meetingId, { query: { retry: false } });
+  const meeting = query.data?.meeting;
   const canSet = isPm(me) || isAdmin(me);
+  const ref: MeetingRef | null = meeting ? { id: meeting.id, participantIds: meeting.participants.map((p) => p.id) } : null;
 
   return (
-    <StateFrame screen="S-05" loading={meeting.isLoading || items.isLoading} error={meeting.error ?? items.error} empty={<EmptyNote title="ToDo も未決事項もまだありません" body="「開催回」タブから最初の開催回を取り込んでください。" />}>
-      {meeting.data && items.data && (
+    <StateFrame screen="S-05" loading={query.isLoading} error={query.error} empty={null}>
+      {meeting && ref && (
         <>
           <PageHeader
             screen="S-05"
-            title={meeting.data.name}
+            title={meeting.name}
             sub={
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <span>参加者 {meeting.data.participantIds.length} 名</span>
-                {meeting.data.status === 'ended' && <Chip size="small" label="終了" />}
+                <span>参加者 {meeting.participants.length} 名</span>
+                {meeting.endedAt && <Chip size="small" label="終了" />}
               </Stack>
             }
             actions={
@@ -219,9 +216,9 @@ export function MeetingPage() {
             <Tab data-id="S-05.E-04" data-f="F-14" value="status" label="タスク状況" />
             <Tab data-id="S-05.E-05" value="sessions" label="開催回" />
           </Tabs>
-          {tab === 'review' && <ReviewTab meeting={meeting.data} items={items.data} />}
-          {tab === 'status' && <StatusTab meeting={meeting.data} items={items.data} />}
-          {tab === 'sessions' && <SessionsTab meeting={meeting.data} />}
+          {tab === 'review' && <MockItems meeting={ref}>{(items) => <ReviewTab meeting={ref} items={items} />}</MockItems>}
+          {tab === 'status' && <MockItems meeting={ref}>{(items) => <StatusTab meeting={ref} items={items} />}</MockItems>}
+          {tab === 'sessions' && <SessionsTab meetingId={meeting.id} ended={meeting.endedAt !== null} />}
         </>
       )}
     </StateFrame>
