@@ -563,21 +563,23 @@
 
 ---
 
-### - [ ] Task 23: S-03・S-05 の確認タブとタスク状況タブ・S-14 の置き換え
+### - [x] Task 23: S-03・S-05 の確認タブとタスク状況タブ・S-14 の置き換え
 
 **Description:** 自分の ToDo（S-03）、S-05 の「次回会議前の確認」「タスク状況」タブ、ToDo の編集ダイアログ（S-14）、未決事項の「解決済みにする」を実 API につなぐ。
 
 **Acceptance criteria:**
-- [ ] TC-12-*〜TC-16-* の結合 FE の行と、TC-SC-03 が通る
-- [ ] 期限切れのバッジ、元の開催回の表示（G-3b）が 03 のとおりに出る
+- [x] TC-12-*〜TC-16-* の結合 FE の行と、TC-SC-03 が通る
+- [x] 期限切れのバッジ、元の開催回の表示（G-3b）が 03 のとおりに出る
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
+- [x] Tests pass: `cd frontend && npm test`
 - [ ] Manual check: J-01-2・J-01-5・J-01-6 を手元で通す
 
 **Dependencies:** Task 21, Task 22
 
 **Design references:** F-12〜F-16, S-03, S-05, S-14, API-22, API-24, API-25, TC-SC-03, モック `mock-agreed` の S-03・S-05・S-14
+
+**状況（2026-10-31）:** できた。S-03（API-24）、S-05 の確認タブ・タスク状況タブ（API-22）、未決事項の「解決済みにする」・進捗・S-14（API-25）を実 API にした。共通の ToDo の表（`TodoTable`）と S-14 は生成クライアントの `Item` を使い、S-09 の ToDo もこの表に戻した（task 21 の読むだけの表を外した）。Scope 1 では持ち越しのバッジ・「うち持ち越し中」・タスク状況の絞り込み・S-14 の内容の修正と最終更新を出さない（TC-SC-03）。S-14 は変わった項目だけを送る。TC-12-01・03・05・06、TC-13-04、TC-14-03・04、TC-15-02・06、TC-16-01 の FE の行と TC-SC-03 が通る。task 21 で残した途中の状態（S-05 の2つのタブの「権限なし」と S-09 の読むだけの表）はなくなった。手動の確認（J-01-2・J-01-5・J-01-6）は利用者が行なう
 
 **Files likely touched:** `frontend/src/pages/MyTodosPage.tsx`, `frontend/src/pages/MeetingPage.tsx`, `frontend/src/components/TodoTable.tsx`, `frontend/src/components/TodoDialog.tsx`, `frontend/tests/integration/todos.test.tsx`
 
