@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from app.api import auth, health
+from app.api import auth, health, meetings
 from app.api.errors import document_validation_errors, install_error_handlers
 from app.config import get_settings
 from app.log import configure_logging
@@ -22,3 +22,4 @@ app = App(title="議事録タスク抽出アシスタント API", version="1")
 install_error_handlers(app)
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(meetings.router)

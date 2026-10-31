@@ -1,0 +1,298 @@
+"""F-04 アクセス制御・F-05 会議体と参加者 against the database (07 §2.4 TC-04-*, §2.5 TC-05-*,
+TC-U-06). The cases on ToDo items (TC-04-01's sessions, TC-04-06, TC-04-08, TC-04-09) need T-07
+and T-10 and are added with them (tasks 17 and 22). Passwords are fictional test values (N-08).
+"""
+
+import uuid
+from typing import Any
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
+
+from tests.api_client import FETCH, login, set_password
+from tests.seed import USERS, SeedBase
+
+EMAILS = {key: email for key, _, email, *_ in USERS}
+NAMES = {key: name for key, name, *_ in USERS}
+
+
+class As:
+    """Logs the client in as one of the SEED-BASE users."""
+
+    def __init__(self, client: TestClient, db: Connection, seed: SeedBase) -> None:
+        self.client, self.db, self.seed = client, db, seed
+
+    def __call__(self, key: str) -> TestClient:
+        password = f"test-only-password-{key}"
+        set_password(self.db, self.seed.users[key], password)
+        self.client.cookies.clear()
+        assert login(self.client, EMAILS[key], password).status_code == 200
+        return self.client
+
+
+@pytest.fixture
+def as_(client: TestClient, db: Connection, seed: SeedBase) -> As:
+    return As(client, db, seed)
+
+
+def create(client: TestClient, name: str, ids: list[Any]) -> httpx2.Response:
+    body = {"name": name, "participantIds": [str(i) for i in ids]}
+    return client.post("/api/v1/meetings", json=body, headers=FETCH)
+
+
+def replace(client: TestClient, meeting_id: Any, ids: list[Any]) -> httpx2.Response:
+    body = {"participantIds": [str(i) for i in ids]}
+    url = f"/api/v1/meetings/{meeting_id}/participants"
+    return client.put(url, json=body, headers=FETCH)
+
+
+def validation(rule: str, field: str = "participantIds") -> dict[str, Any]:
+    return {
+        "error": {
+            "code": "E-VALIDATION",
+            "message": "request validation failed",
+            "details": [{"field": field, "rule": rule}],
+        }
+    }
+
+
+FORBIDDEN = {"error": {"code": "E-FORBIDDEN", "message": "forbidden", "details": []}}
+
+
+def members(db: Connection, meeting_id: uuid.UUID) -> set[uuid.UUID]:
+    rows = db.execute(
+        text("SELECT user_id FROM meeting_participants WHERE meeting_id = :m"), {"m": meeting_id}
+    )
+    return set(rows.scalars())
+
+
+def test_users_for_choosing(as_: As, db: Connection, seed: SeedBase) -> None:
+    # API-05: everyone, inactive included, by name in Japanese order; no address, role or call name
+    db.execute(text("UPDATE users SET is_active = false WHERE id = :u"), {"u": seed.users["U7"]})
+
+    users = as_("U2").get("/api/v1/users").json()["users"]
+
+    # ICU's Japanese order (hiragana before kanji); code point order would start with 中村
+    assert [u["name"] for u in users] == [
+        "伊藤 翔",
+        "高橋 彩",
+        "佐藤 めぐみ",
+        "佐藤 健太",
+        "山本 直樹",
+        "中村 美咲",
+        "田中 大輔",
+        "鈴木 一郎",
+    ]
+    assert {u["name"]: u["isActive"] for u in users}["中村 美咲"] is False
+    assert set(users[0]) == {"id", "name", "isActive"}
+
+
+def test_participant_sees_the_meeting(as_: As, seed: SeedBase) -> None:
+    # TC-04-01, API-07 part
+    response = as_("U4").get(f"/api/v1/meetings/{seed.meetings['M1']}")
+
+    assert response.status_code == 200
+    meeting = response.json()["meeting"]
+    assert meeting["name"] == "プロダクト定例" and meeting["endedAt"] is None
+    assert len(meeting["participants"]) == 8
+    assert meeting["participants"][0] == {
+        "id": str(seed.users["U6"]),
+        "name": "伊藤 翔",
+        "isActive": True,
+    }
+
+
+@pytest.mark.parametrize("who", ["U4", "U6"])
+def test_non_participant_and_unknown_id_get_the_same_403(as_: As, seed: SeedBase, who: str) -> None:
+    # TC-04-02 (U4, a member), TC-04-05 (U6, a system administrator): API-07 part
+    client = as_(who)
+    answers = [
+        client.get(f"/api/v1/meetings/{meeting_id}")
+        for meeting_id in [seed.meetings["M3"], uuid.uuid4(), "not-a-uuid"]
+    ]
+
+    assert [a.status_code for a in answers] == [403, 403, 403]
+    assert all(a.json() == FORBIDDEN for a in answers)
+
+
+def test_my_meetings_lists_only_mine(as_: As, seed: SeedBase) -> None:
+    # TC-04-04, API-06 part; by name in Japanese order
+    meetings = as_("U4").get("/api/v1/meetings").json()["meetings"]
+
+    assert [m["name"] for m in meetings] == ["プロダクト定例", "全体会"]
+    assert meetings[1] == {
+        "id": str(seed.meetings["M2"]),
+        "name": "全体会",
+        "endedAt": None,
+        "participantCount": 8,
+        "openTodoCount": 0,
+        "overdueTodoCount": 0,
+        "unresolvedOpenCount": 0,
+    }
+
+
+def test_pm_creates_a_meeting(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-05-01
+    u1, u3 = seed.users["U1"], seed.users["U3"]
+
+    response = create(as_("U1"), "  新機能打ち合わせ　", [u1, u3])
+
+    assert response.status_code == 201
+    meeting = response.json()["meeting"]
+    assert meeting["name"] == "新機能打ち合わせ"
+    assert [p["name"] for p in meeting["participants"]] == ["佐藤 めぐみ", "田中 大輔"]
+    assert members(db, uuid.UUID(meeting["id"])) == {u1, u3}
+    assert "新機能打ち合わせ" in [
+        m["name"] for m in as_("U3").get("/api/v1/meetings").json()["meetings"]
+    ]
+    assert "新機能打ち合わせ" not in [
+        m["name"] for m in as_("U2").get("/api/v1/meetings").json()["meetings"]
+    ]
+
+
+def test_member_cannot_create_or_change_participants(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # TC-05-02
+    client = as_("U2")
+    before = members(db, seed.meetings["M1"])
+
+    assert create(client, "定例", [seed.users["U2"]]).json() == FORBIDDEN
+    assert replace(client, seed.meetings["M1"], [seed.users["U2"]]).json() == FORBIDDEN
+    assert members(db, seed.meetings["M1"]) == before
+    assert db.execute(text("SELECT count(*) FROM meetings")).scalar() == 3
+
+
+@pytest.mark.parametrize(
+    ("name", "ids", "expected"),
+    [
+        ("　 ", ["U1"], validation("required", "name")),  # TC-05-03 (a)
+        ("x" * 101, ["U1"], validation("max_length", "name")),
+        ("定例", [], validation("min_items")),  # TC-05-03 (b)
+        ("定例", ["U1", "U1"], validation("duplicate")),
+        ("定例", ["unknown"], validation("unknown_user")),
+        ("定例", ["U7"], validation("inactive_user")),  # TC-05-07
+    ],
+)
+def test_create_validation(
+    as_: As, db: Connection, seed: SeedBase, name: str, ids: list[str], expected: dict[str, Any]
+) -> None:
+    db.execute(text("UPDATE users SET is_active = false WHERE id = :u"), {"u": seed.users["U7"]})
+    users = seed.users | {"unknown": uuid.uuid4()}
+
+    response = create(as_("U1"), name, [users[i] for i in ids])
+
+    assert response.status_code == 400
+    assert response.json() == expected
+    assert db.execute(text("SELECT count(*) FROM meetings")).scalar() == 3
+
+
+def test_participants_cannot_be_emptied(as_: As, seed: SeedBase) -> None:
+    # TC-05-04
+    assert replace(as_("U1"), seed.meetings["M1"], []).json() == validation("min_items")
+
+
+def test_admin_manages_a_meeting_they_are_not_in(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-05-05, TC-05-06 (API-07 for the contents until API-22 exists)
+    m3 = seed.meetings["M3"]
+    client = as_("U6")
+
+    listed = {m["name"]: m for m in client.get("/api/v1/admin/meetings").json()["meetings"]}
+    assert listed["通知告知打ち合わせ"]["isParticipant"] is False
+    assert listed["プロダクト定例"]["isParticipant"] is True
+    assert set(listed["通知告知打ち合わせ"]) == {
+        "id",
+        "name",
+        "endedAt",
+        "participants",
+        "isParticipant",
+    }
+
+    wanted = [seed.users[k] for k in ["U1", "U2", "U3", "U8", "U4"]]
+    response = replace(client, m3, wanted)
+    assert response.status_code == 200
+    assert members(db, m3) == set(wanted)
+    assert client.get(f"/api/v1/meetings/{m3}").json() == FORBIDDEN
+
+
+def test_admin_list_is_for_admins_only(as_: As) -> None:
+    assert as_("U1").get("/api/v1/admin/meetings").json() == FORBIDDEN
+
+
+def test_new_participant_must_be_active_but_an_inactive_one_may_stay(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # TC-05-07 (API-09), and 05 API-09: an inactive participant already in may be kept
+    db.execute(text("UPDATE users SET is_active = false WHERE id = :u"), {"u": seed.users["U7"]})
+    m1, m3 = seed.meetings["M1"], seed.meetings["M3"]
+    client = as_("U1")
+
+    added = replace(client, m3, [seed.users[k] for k in ["U1", "U2", "U3", "U8", "U7"]])
+    assert added.json() == validation("inactive_user")
+
+    everyone_but_u2 = [seed.users[k] for k in ["U1", "U3", "U4", "U5", "U6", "U7", "U8"]]
+    assert replace(client, m1, everyone_but_u2).status_code == 200
+    assert members(db, m1) == set(everyone_but_u2)
+
+
+def test_same_participants_change_nothing(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-05-08
+    m1 = seed.meetings["M1"]
+    query = text("SELECT user_id, created_at FROM meeting_participants WHERE meeting_id = :m")
+    before = set(db.execute(query, {"m": m1}).all())
+
+    response = replace(as_("U1"), m1, list(seed.users.values()))
+
+    assert response.status_code == 200
+    assert len(response.json()["meeting"]["participants"]) == 8
+    assert set(db.execute(query, {"m": m1}).all()) == before
+
+
+def test_pm_cannot_manage_a_meeting_they_are_not_in(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # TC-05-09: U2 made PM and taken out of M3
+    m3 = seed.meetings["M3"]
+    db.execute(text("UPDATE users SET is_pm = true WHERE id = :u"), {"u": seed.users["U2"]})
+    db.execute(
+        text("DELETE FROM meeting_participants WHERE meeting_id = :m AND user_id = :u"),
+        {"m": m3, "u": seed.users["U2"]},
+    )
+
+    assert replace(as_("U2"), m3, [seed.users["U2"]]).json() == FORBIDDEN
+    assert replace(as_("U2"), uuid.uuid4(), [seed.users["U2"]]).json() == FORBIDDEN
+
+
+def test_removed_participant_loses_the_meeting(as_: As, seed: SeedBase) -> None:
+    # TC-04-08, the API-09 → API-07 part (AC-04-6)
+    m3 = seed.meetings["M3"]
+    assert replace(as_("U1"), m3, [seed.users[k] for k in ["U1", "U3", "U8"]]).status_code == 200
+
+    assert as_("U2").get(f"/api/v1/meetings/{m3}").json() == FORBIDDEN
+
+
+def test_first_login_user_cannot_use_meetings(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-03-03 on the real operations (API-05, API-06, API-07)
+    client = as_("U2")
+    db.execute(
+        text("UPDATE users SET must_change_password = true WHERE id = :u"), {"u": seed.users["U2"]}
+    )
+
+    for url in ["/api/v1/users", "/api/v1/meetings", f"/api/v1/meetings/{seed.meetings['M1']}"]:
+        assert client.get(url).json()["error"]["code"] == "E-PASSWORD-CHANGE-REQUIRED"
+
+
+def test_ended_at_and_ended_by_come_together(db: Connection, seed: SeedBase) -> None:
+    # TC-U-06
+    for values in ["now(), NULL", f"NULL, '{seed.users['U1']}'"]:
+        with pytest.raises(IntegrityError), db.begin_nested():
+            db.execute(
+                text(f"INSERT INTO meetings (name, ended_at, ended_by) VALUES ('x', {values})")
+            )
+    db.execute(
+        text("INSERT INTO meetings (name, ended_at, ended_by) VALUES ('x', now(), :u)"),
+        {"u": seed.users["U1"]},
+    )

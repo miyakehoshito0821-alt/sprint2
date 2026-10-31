@@ -1,6 +1,67 @@
 {
   "components": {
     "schemas": {
+      "AdminMeeting": {
+        "properties": {
+          "endedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isParticipant": {
+            "title": "Isparticipant",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Participants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "endedAt",
+          "participants",
+          "isParticipant"
+        ],
+        "title": "AdminMeeting",
+        "type": "object"
+      },
+      "AdminMeetingsResponse": {
+        "properties": {
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/AdminMeeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meetings"
+        ],
+        "title": "AdminMeetingsResponse",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -86,6 +147,170 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "Meeting": {
+        "properties": {
+          "endedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Participants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "endedAt",
+          "participants"
+        ],
+        "title": "Meeting",
+        "type": "object"
+      },
+      "MeetingCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "participantIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Participantids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "participantIds"
+        ],
+        "title": "MeetingCreate",
+        "type": "object"
+      },
+      "MeetingResponse": {
+        "properties": {
+          "meeting": {
+            "$ref": "#/components/schemas/Meeting"
+          }
+        },
+        "required": [
+          "meeting"
+        ],
+        "title": "MeetingResponse",
+        "type": "object"
+      },
+      "MeetingSummary": {
+        "properties": {
+          "endedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "openTodoCount": {
+            "title": "Opentodocount",
+            "type": "integer"
+          },
+          "overdueTodoCount": {
+            "title": "Overduetodocount",
+            "type": "integer"
+          },
+          "participantCount": {
+            "title": "Participantcount",
+            "type": "integer"
+          },
+          "unresolvedOpenCount": {
+            "title": "Unresolvedopencount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "endedAt",
+          "participantCount",
+          "openTodoCount",
+          "overdueTodoCount",
+          "unresolvedOpenCount"
+        ],
+        "title": "MeetingSummary",
+        "type": "object"
+      },
+      "MeetingsResponse": {
+        "properties": {
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingSummary"
+            },
+            "title": "Meetings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meetings"
+        ],
+        "title": "MeetingsResponse",
+        "type": "object"
+      },
+      "ParticipantsUpdate": {
+        "properties": {
+          "participantIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Participantids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "participantIds"
+        ],
+        "title": "ParticipantsUpdate",
+        "type": "object"
+      },
       "PasswordChange": {
         "properties": {
           "currentPassword": {
@@ -105,6 +330,46 @@
           "newPassword"
         ],
         "title": "PasswordChange",
+        "type": "object"
+      },
+      "UserRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isActive": {
+            "title": "Isactive",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isActive"
+        ],
+        "title": "UserRef",
+        "type": "object"
+      },
+      "UsersResponse": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "title": "UsersResponse",
         "type": "object"
       }
     }
@@ -134,6 +399,30 @@
           }
         },
         "summary": "Get Health"
+      }
+    },
+    "/api/v1/admin/meetings": {
+      "get": {
+        "operationId": "adminListMeetings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeetingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Get Admin Meetings"
       }
     },
     "/api/v1/auth/login": {
@@ -252,6 +541,163 @@
           }
         },
         "summary": "Put Password"
+      }
+    },
+    "/api/v1/meetings": {
+      "get": {
+        "operationId": "listMyMeetings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          }
+        },
+        "summary": "Get Meetings"
+      },
+      "post": {
+        "operationId": "createMeeting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeetingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Post Meeting"
+      }
+    },
+    "/api/v1/meetings/{meetingId}": {
+      "get": {
+        "operationId": "getMeeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Get Meeting"
+      }
+    },
+    "/api/v1/meetings/{meetingId}/participants": {
+      "put": {
+        "operationId": "updateParticipants",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParticipantsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-PARTICIPANT-HAS-OPEN-TODOS"
+          }
+        },
+        "summary": "Put Participants"
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "operationId": "listUsers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          }
+        },
+        "summary": "Get Users"
       }
     }
   }

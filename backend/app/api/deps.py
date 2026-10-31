@@ -52,3 +52,17 @@ def current_user(login: Annotated[Login, Depends(logged_in)]) -> User:
     if login.user.must_change_password:
         raise ApiError(403, "E-PASSWORD-CHANGE-REQUIRED", "the password must be changed first")
     return login.user
+
+
+def pm_or_admin(user: Annotated[User, Depends(current_user)]) -> User:
+    """05 §0.3 役割の判定: 「PM・管理者」 operations (R-05-1)."""
+    if not (user.is_pm or user.is_admin):
+        raise ApiError(403, "E-FORBIDDEN", "forbidden")
+    return user
+
+
+def admin(user: Annotated[User, Depends(current_user)]) -> User:
+    """05 §0.3 役割の判定: 「管理者」 operations (N-07)."""
+    if not user.is_admin:
+        raise ApiError(403, "E-FORBIDDEN", "forbidden")
+    return user

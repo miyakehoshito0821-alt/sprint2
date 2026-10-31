@@ -336,18 +336,20 @@
 **Description:** T-05・T-06 のマイグレーションと、API-05・06・07・08・09・11 を作る。05 §0.3 の参加者の判定と役割の判定を、共通の依存にする。SEED-BASE に会議体 M1〜M3 を足す。
 
 **Acceptance criteria:**
-- [ ] TC-04-*・TC-05-* と TC-U-06 が通る（存在しない ID と参加していない会議体は同じ 403）
+- [x] TC-04-*・TC-05-* と TC-U-06 が通る（存在しない ID と参加していない会議体は同じ 403）
 - [ ] 未完了の ToDo の担当者を外そうとすると E-PARTICIPANT-HAS-OPEN-TODOS（ToDo のテーブルは task 17 で入るので、この判定のテストは task 17 で足す）
-- [ ] API-11 は会議の中身を返さない
+- [x] API-11 は会議の中身を返さない
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k "meeting or access"`
+- [x] Tests pass: `cd backend && uv run pytest -k "meeting or access"`
 
 **Dependencies:** Task 11
 
 **Design references:** F-04, F-05, API-05〜09, API-11, T-05, T-06, 05 §0.3, R-00-*, R-04-*, R-05-*, N-07, TC-04-*, TC-05-*, TC-U-06
 
 **Files likely touched:** `backend/alembic/versions/0002_meetings.py`, `backend/app/models/meetings.py`, `backend/app/api/meetings.py`, `backend/app/services/meetings.py`, `backend/tests/integration/test_meetings.py`, `backend/openapi.json`
+
+**状況（2026-10-31）:** T-05・T-06、API-05〜09・11、SEED-BASE の M1〜M3 ができた。TC-04-* のうち開催回・項目が要る部分（TC-04-01・02・04・05 の API-07・API-06 以外、TC-04-06・08・09）は、T-07・T-10 を作る task 17・22 で足す。**E-PARTICIPANT-HAS-OPEN-TODOS と API-06 の ToDo・未決事項の件数は T-10 が要るので task 17 に回した**（2 つ目の受入基準はそこで完了にする）。日本語の照合順は ICU の `ja-x-icu`
 
 **Estimated scope:** M
 
@@ -404,6 +406,8 @@
 ### - [ ] Task 17: 開催回の確定（API-20）
 
 **Description:** T-07・T-08・T-10・T-11 のマイグレーションと API-20 を作る。開催回の作成から確定までを1つのトランザクションで行い、確定した人の記録と、持ち越しの加算（R-26 の Scope 1 で必要な部分）までを含める。画面が作った ID で二重送信を防ぐ（E-ALREADY-CREATED）。
+
+- 補足（task 14 から）: API-09 の手順 4（E-PARTICIPANT-HAS-OPEN-TODOS）と、API-06 の `openTodoCount`・`overdueTodoCount`・`unresolvedOpenCount`（いまは 0 を返す。`app/api/meetings.py`）を、T-10 ができたここで足す。TC-04-06・08・09 もここで
 
 **Acceptance criteria:**
 - [ ] TC-06-*・TC-09-*・TC-10-*・TC-11-* のうち API-20 の行と、TC-U-07・08・09・11・12・13 が通る

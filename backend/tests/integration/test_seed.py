@@ -1,4 +1,4 @@
-"""SEED-BASE (07 §0.4): the users every integration case starts from."""
+"""SEED-BASE (07 §0.4): the users and meetings every integration case starts from."""
 
 from sqlalchemy import Connection, text
 
@@ -34,3 +34,18 @@ def test_seed_base_call_names_follow_the_roster(db: Connection, seed: SeedBase) 
 
     assert call_names("U5") == {"山本さん", "ヤマちゃん"}
     assert "佐藤さん" in call_names("U2") & call_names("U3")
+
+
+def test_seed_base_meetings(db: Connection, seed: SeedBase) -> None:
+    def members(meeting: str) -> set[str]:
+        ids = db.execute(
+            text("SELECT user_id FROM meeting_participants WHERE meeting_id = :m"),
+            {"m": seed.meetings[meeting]},
+        ).scalars()
+        keys = {v: k for k, v in seed.users.items()}
+        return {keys[i] for i in ids}
+
+    assert members("M1") == members("M2") == set(seed.users)
+    assert members("M3") == {"U1", "U2", "U3", "U8"}
+    ended = db.execute(text("SELECT count(*) FROM meetings WHERE ended_at IS NOT NULL")).scalar()
+    assert ended == 0
