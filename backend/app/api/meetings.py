@@ -117,20 +117,20 @@ def get_users(
 def get_meetings(
     user: Annotated[User, Depends(current_user)],
     session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> MeetingsResponse:
     return MeetingsResponse(
         meetings=[
             MeetingSummary(
-                id=meeting.id,
-                name=meeting.name,
-                ended_at=meeting.ended_at,
-                participant_count=count,
-                # T-10 arrives in task 17; until then there are no items to count.
-                open_todo_count=0,
-                overdue_todo_count=0,
-                unresolved_open_count=0,
+                id=c.meeting.id,
+                name=c.meeting.name,
+                ended_at=c.meeting.ended_at,
+                participant_count=c.participants,
+                open_todo_count=c.open_todos,
+                overdue_todo_count=c.overdue_todos,
+                unresolved_open_count=c.unresolved_open_items,
             )
-            for meeting, count in service.my_meetings(session, user)
+            for c in service.my_meetings(session, user, clock())
         ]
     )
 

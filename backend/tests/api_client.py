@@ -4,6 +4,7 @@ Fixtures `clock`, `client` and `as_` are in tests/integration/conftest.py.
 
 import datetime
 import uuid
+from typing import Any
 
 import httpx2
 from fastapi.testclient import TestClient
@@ -55,3 +56,47 @@ class As:
         self.client.cookies.clear()
         assert login(self.client, EMAILS[key], password).status_code == 200
         return self.client
+
+
+def candidate(kind: str = "decision", content: str = "内容", **values: Any) -> dict[str, Any]:
+    """A CandidateIn (05 §3) that API-20 accepts as it is, with `values` in camelCase."""
+    body = {
+        "id": str(uuid.uuid4()),
+        "kind": kind,
+        "content": content,
+        "assigneeId": None,
+        "dueOn": None,
+        "aiAssigneeUnconfirmed": False,
+        "aiDueUnconfirmed": False,
+        "source": "manual",
+        "excludedAt": None,
+    }
+    return body | {k: str(v) if isinstance(v, uuid.UUID) else v for k, v in values.items()}
+
+
+def todo(assignee: uuid.UUID, content: str = "ToDo", **values: Any) -> dict[str, Any]:
+    return candidate("todo", content, assigneeId=assignee, **values)
+
+
+def confirm(
+    client: TestClient,
+    meeting_id: Any,
+    candidates: list[dict[str, Any]] | None = None,
+    held_on: str = "2026-10-20",
+    **values: Any,
+) -> httpx2.Response:
+    """API-20 with a valid body; `values` (camelCase) replace or remove (None) its fields."""
+    body: dict[str, Any] = {
+        "sessionId": str(uuid.uuid4()),
+        "heldOn": held_on,
+        "participantIds": [],
+        "rawText": "田中: 今日の議題は…",
+        "candidates": candidates or [],
+    }
+    for key, value in values.items():
+        if value is None:
+            body.pop(key)
+        else:
+            body[key] = value
+    url = f"/api/v1/meetings/{meeting_id}/sessions/confirmed"
+    return client.post(url, json=body, headers=FETCH)

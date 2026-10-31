@@ -27,6 +27,7 @@ import type {
   AdminMeetingsResponse,
   AiExtractionSetting,
   AiExtractionUpdate,
+  ConfirmSession,
   Health,
   LoginRequest,
   MeResponse,
@@ -35,6 +36,7 @@ import type {
   MeetingsResponse,
   ParticipantsUpdate,
   PasswordChange,
+  SessionCreated,
   UsersResponse
 } from './model';
 
@@ -989,6 +991,95 @@ export const useUpdateParticipants = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateParticipantsMutationOptions(options), queryClient);
+    }
+
+export const getConfirmSessionUrl = (meetingId: string,) => {
+
+
+
+
+  return `/api/v1/meetings/${meetingId}/sessions/confirmed`
+}
+
+/**
+ * @summary Post Confirmed Session
+ */
+export const confirmSession = async (meetingId: string,
+    confirmSessionBody: ConfirmSession, options?: Parameters<typeof customFetch>[1]): Promise<SessionCreated> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SessionCreated>(getConfirmSessionUrl(meetingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmSessionBody)
+  }
+);}
+
+
+
+
+
+export const getConfirmSessionMutationKey = () => ['confirmSession'] as const;
+
+export const getConfirmSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmSession>>, TError,ConfirmSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmSession>>, TError,ConfirmSessionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmSession>>, ConfirmSessionMutationVariables> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  confirmSession(meetingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmSessionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmSession>>>
+    export type ConfirmSessionMutationBody = ConfirmSession
+    export type ConfirmSessionMutationError = ErrorType<void>
+    export type ConfirmSessionMutationVariables = {meetingId: string;data: ConfirmSession}
+
+    /**
+ * @summary Post Confirmed Session
+ */
+export const useConfirmSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmSession>>, TError,ConfirmSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmSession>>,
+        TError,
+        ConfirmSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmSessionMutationOptions(options), queryClient);
     }
 
 export const getGetAiEnabledUrl = () => {
