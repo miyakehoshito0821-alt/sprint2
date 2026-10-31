@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from app.api import auth, extractions, health, meetings, sessions, settings
+from app.api import auth, extractions, health, items, meetings, sessions, settings
 from app.api.errors import document_validation_errors, install_error_handlers
 from app.config import get_settings
 from app.log import configure_logging
@@ -25,4 +25,5 @@ app.include_router(auth.router)
 app.include_router(meetings.router)
 app.include_router(sessions.router)
 app.include_router(extractions.router)
+app.include_router(items.router)
 app.include_router(settings.router)

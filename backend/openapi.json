@@ -519,6 +519,77 @@
         "title": "Item",
         "type": "object"
       },
+      "ItemResponse": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/Item"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "title": "ItemResponse",
+        "type": "object"
+      },
+      "ItemUpdate": {
+        "additionalProperties": true,
+        "description": "API-25: only the fields sent are changed. A Scope 2 field (content) is not documented but\nis answered with not_editable, so extra keys are kept for the check.",
+        "properties": {
+          "assigneeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigneeid"
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueon"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "doing",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "resolved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved"
+          }
+        },
+        "title": "ItemUpdate",
+        "type": "object"
+      },
       "ItemsResponse": {
         "properties": {
           "items": {
@@ -671,6 +742,47 @@
         "title": "MeetingCreate",
         "type": "object"
       },
+      "MeetingItemsResponse": {
+        "properties": {
+          "latestConfirmedSession": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opens": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Opens",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "todos": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Todos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "todos",
+          "opens",
+          "latestConfirmedSession",
+          "today"
+        ],
+        "title": "MeetingItemsResponse",
+        "type": "object"
+      },
       "MeetingResponse": {
         "properties": {
           "meeting": {
@@ -749,6 +861,153 @@
           "meetings"
         ],
         "title": "MeetingsResponse",
+        "type": "object"
+      },
+      "MyTodo": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueon"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isOverdue": {
+            "title": "Isoverdue",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "todo",
+              "open"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meetingId": {
+            "format": "uuid",
+            "title": "Meetingid",
+            "type": "string"
+          },
+          "meetingName": {
+            "title": "Meetingname",
+            "type": "string"
+          },
+          "originHeldOn": {
+            "format": "date",
+            "title": "Originheldon",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "doing",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "resolved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "title": "Sessionid",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/UserRef"
+          }
+        },
+        "required": [
+          "id",
+          "meetingId",
+          "sessionId",
+          "originHeldOn",
+          "kind",
+          "content",
+          "assignee",
+          "dueOn",
+          "progress",
+          "resolved",
+          "isOverdue",
+          "position",
+          "updatedBy",
+          "updatedAt",
+          "meetingName"
+        ],
+        "title": "MyTodo",
+        "type": "object"
+      },
+      "MyTodosResponse": {
+        "properties": {
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "todos": {
+            "items": {
+              "$ref": "#/components/schemas/MyTodo"
+            },
+            "title": "Todos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "todos",
+          "today"
+        ],
+        "title": "MyTodosResponse",
         "type": "object"
       },
       "ParticipantsUpdate": {
@@ -871,6 +1130,26 @@
           "confirmedAt"
         ],
         "title": "SessionDetail",
+        "type": "object"
+      },
+      "SessionRef": {
+        "properties": {
+          "heldOn": {
+            "format": "date",
+            "title": "Heldon",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "heldOn"
+        ],
+        "title": "SessionRef",
         "type": "object"
       },
       "SessionResponse": {
@@ -1105,6 +1384,51 @@
         "summary": "Post Logout"
       }
     },
+    "/api/v1/items/{itemId}": {
+      "patch": {
+        "operationId": "updateItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "title": "Itemid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Patch Item"
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "getUser",
@@ -1164,6 +1488,27 @@
           }
         },
         "summary": "Put Password"
+      }
+    },
+    "/api/v1/me/todos": {
+      "get": {
+        "operationId": "listMyTodos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyTodosResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          }
+        },
+        "summary": "Get My Todos"
       }
     },
     "/api/v1/meetings": {
@@ -1306,6 +1651,41 @@
           }
         },
         "summary": "Post Extraction"
+      }
+    },
+    "/api/v1/meetings/{meetingId}/items": {
+      "get": {
+        "operationId": "listMeetingItems",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingItemsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Get Meeting Items"
       }
     },
     "/api/v1/meetings/{meetingId}/participants": {

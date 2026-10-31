@@ -1,7 +1,7 @@
 """F-04 アクセス制御・F-05 会議体と参加者 against the database (07 §2.4 TC-04-*, §2.5 TC-05-*,
-TC-U-06). The ToDo items are confirmed through API-20; the operations that read sessions and
-items (TC-04-01's and TC-04-02's sessions, API-25 in TC-04-08) are added with them (tasks 19 and
-22). Passwords are fictional test values (N-08).
+TC-U-06). The ToDo items are confirmed through API-20 and changed through API-25; TC-04-01's and
+TC-04-02's sessions and items are in test_session_read.py and test_items.py. Passwords are
+fictional test values (N-08).
 """
 
 import uuid
@@ -285,15 +285,15 @@ def test_every_removed_participant_with_open_todos_is_listed(
 
 
 def test_removed_participant_loses_the_meeting(as_: As, db: Connection, seed: SeedBase) -> None:
-    # TC-04-08 (AC-04-6). The reassignment is API-25 in task 22; here it is set directly.
+    # TC-04-08 (AC-04-6): both ToDo items move to U3 with API-25, then U2 can be removed
     u, m3 = seed.users, seed.meetings["M3"]
-    confirm(as_("U1"), m3, [todo(u["U2"], "A"), todo(u["U2"], "B")])
-    db.execute(
-        text("UPDATE items SET assignee_id = :to WHERE assignee_id = :from"),
-        {"to": u["U3"], "from": u["U2"]},
-    )
+    client = as_("U1")
+    confirm(client, m3, [todo(u["U2"], "A"), todo(u["U2"], "B")])
+    for item_id in db.execute(text("SELECT id FROM items")).scalars():
+        body = {"assigneeId": str(u["U3"])}
+        assert client.patch(f"/api/v1/items/{item_id}", json=body, headers=FETCH).status_code == 200
 
-    assert replace(as_("U1"), m3, [u[k] for k in ["U1", "U3", "U8"]]).status_code == 200
+    assert replace(client, m3, [u[k] for k in ["U1", "U3", "U8"]]).status_code == 200
 
     assert members(db, m3) == {u[k] for k in ["U1", "U3", "U8"]}
     assert as_("U2").get(f"/api/v1/meetings/{m3}").json() == FORBIDDEN

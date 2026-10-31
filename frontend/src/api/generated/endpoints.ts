@@ -32,12 +32,16 @@ import type {
   ExtractRequest,
   ExtractionResponse,
   Health,
+  ItemResponse,
+  ItemUpdate,
   ItemsResponse,
   LoginRequest,
   MeResponse,
   MeetingCreate,
+  MeetingItemsResponse,
   MeetingResponse,
   MeetingsResponse,
+  MyTodosResponse,
   ParticipantsUpdate,
   PasswordChange,
   SessionCreated,
@@ -431,6 +435,95 @@ export const useLogout = <TError = ErrorType<void>,
       return useMutation(getLogoutMutationOptions(options), queryClient);
     }
 
+export const getUpdateItemUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/items/${itemId}`
+}
+
+/**
+ * @summary Patch Item
+ */
+export const updateItem = async (itemId: string,
+    itemUpdate: ItemUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ItemResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ItemResponse>(getUpdateItemUrl(itemId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(itemUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateItemMutationKey = () => ['updateItem'] as const;
+
+export const getUpdateItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateItem>>, TError,UpdateItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateItem>>, TError,UpdateItemMutationVariables, TContext> => {
+
+const mutationKey = getUpdateItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateItem>>, UpdateItemMutationVariables> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  updateItem(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateItem>>>
+    export type UpdateItemMutationBody = ItemUpdate
+    export type UpdateItemMutationError = ErrorType<void>
+    export type UpdateItemMutationVariables = {itemId: string;data: ItemUpdate}
+
+    /**
+ * @summary Patch Item
+ */
+export const useUpdateItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateItem>>, TError,UpdateItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateItem>>,
+        TError,
+        UpdateItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateItemMutationOptions(options), queryClient);
+    }
+
 export const getGetUserUrl = () => {
 
 
@@ -619,6 +712,107 @@ export const useChangePassword = <TError = ErrorType<void>,
       > => {
       return useMutation(getChangePasswordMutationOptions(options), queryClient);
     }
+
+export const getListMyTodosUrl = () => {
+
+
+
+
+  return `/api/v1/me/todos`
+}
+
+/**
+ * @summary Get My Todos
+ */
+export const listMyTodos = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyTodosResponse> => {
+
+  return customFetch<MyTodosResponse>(getListMyTodosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyTodosQueryKey = () => {
+    return [
+    `/api/v1/me/todos`
+    ] as const;
+    }
+
+
+export const getListMyTodosQueryOptions = <TData = Awaited<ReturnType<typeof listMyTodos>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTodos>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyTodosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyTodos>>> = ({ signal }) => listMyTodos({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyTodos>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyTodosQueryResult = NonNullable<Awaited<ReturnType<typeof listMyTodos>>>
+export type ListMyTodosQueryError = ErrorType<void>
+
+
+export function useListMyTodos<TData = Awaited<ReturnType<typeof listMyTodos>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTodos>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyTodos>>,
+          TError,
+          Awaited<ReturnType<typeof listMyTodos>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyTodos<TData = Awaited<ReturnType<typeof listMyTodos>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTodos>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyTodos>>,
+          TError,
+          Awaited<ReturnType<typeof listMyTodos>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyTodos<TData = Awaited<ReturnType<typeof listMyTodos>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTodos>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get My Todos
+ */
+
+export function useListMyTodos<TData = Awaited<ReturnType<typeof listMyTodos>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTodos>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyTodosQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListMyMeetingsUrl = () => {
 
@@ -998,6 +1192,107 @@ export const useExtract = <TError = ErrorType<void>,
       > => {
       return useMutation(getExtractMutationOptions(options), queryClient);
     }
+
+export const getListMeetingItemsUrl = (meetingId: string,) => {
+
+
+
+
+  return `/api/v1/meetings/${meetingId}/items`
+}
+
+/**
+ * @summary Get Meeting Items
+ */
+export const listMeetingItems = async (meetingId: string, options?: Parameters<typeof customFetch>[1]): Promise<MeetingItemsResponse> => {
+
+  return customFetch<MeetingItemsResponse>(getListMeetingItemsUrl(meetingId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMeetingItemsQueryKey = (meetingId: string,) => {
+    return [
+    `/api/v1/meetings/${meetingId}/items`
+    ] as const;
+    }
+
+
+export const getListMeetingItemsQueryOptions = <TData = Awaited<ReturnType<typeof listMeetingItems>>, TError = ErrorType<void>>(meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeetingItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMeetingItemsQueryKey(meetingId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMeetingItems>>> = ({ signal }) => listMeetingItems(meetingId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: meetingId !== null && meetingId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMeetingItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMeetingItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listMeetingItems>>>
+export type ListMeetingItemsQueryError = ErrorType<void>
+
+
+export function useListMeetingItems<TData = Awaited<ReturnType<typeof listMeetingItems>>, TError = ErrorType<void>>(
+ meetingId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeetingItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMeetingItems>>,
+          TError,
+          Awaited<ReturnType<typeof listMeetingItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMeetingItems<TData = Awaited<ReturnType<typeof listMeetingItems>>, TError = ErrorType<void>>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeetingItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMeetingItems>>,
+          TError,
+          Awaited<ReturnType<typeof listMeetingItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMeetingItems<TData = Awaited<ReturnType<typeof listMeetingItems>>, TError = ErrorType<void>>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeetingItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Meeting Items
+ */
+
+export function useListMeetingItems<TData = Awaited<ReturnType<typeof listMeetingItems>>, TError = ErrorType<void>>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMeetingItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMeetingItemsQueryOptions(meetingId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUpdateParticipantsUrl = (meetingId: string,) => {
 

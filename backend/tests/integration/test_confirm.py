@@ -1,6 +1,6 @@
 """API-20 開催回を作って確定 against the database (07 TC-06-*, TC-09-*, TC-10-*, TC-11-*, TC-26-*
 rows on API-20; TC-U-13). The database is read directly here; the reads through API-12, 13, 21
-and 23 are in test_session_read.py, those through API-22 and 24 come with task 22.
+and 23 are in test_session_read.py, those through API-22, 24 and 25 in test_items.py.
 """
 
 import datetime
