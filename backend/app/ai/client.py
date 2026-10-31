@@ -11,6 +11,8 @@ No retries: the user tries again from the screen (05 §5.1).
 """
 
 import datetime
+import functools
+from collections.abc import Callable
 from typing import Any
 
 import openai
@@ -18,9 +20,14 @@ from pydantic import ValidationError
 
 from app.ai.prompt import build_input
 from app.ai.schema import ExtractionResult
+from app.config import get_settings
 
 MODEL = "gpt-6-luna"
 TIMEOUT_SECONDS = 115
+
+
+# Takes the meeting date and the raw text; tests replace it through `get_extractor`.
+Extractor = Callable[[datetime.date, str], ExtractionResult]
 
 
 class AiDisabled(Exception):
@@ -75,3 +82,12 @@ def extract_candidates(
     if not isinstance(parsed, ExtractionResult):
         raise AiFailed("no parsed output")
     return parsed
+
+
+def get_extractor() -> Extractor | None:
+    """FastAPI dependency: the extraction call, or None when OPENAI_API_KEY is not set
+    (05 API-17 step 3)."""
+    api_key = get_settings().openai_api_key
+    if not api_key:
+        return None
+    return functools.partial(extract_candidates, api_key=api_key)

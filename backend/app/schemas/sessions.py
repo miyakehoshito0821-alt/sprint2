@@ -1,4 +1,4 @@
-"""Request bodies for the session operations (05 §3 CandidateIn, API-20).
+"""Request bodies for the session operations (05 §3 CandidateIn, API-17, API-20).
 
 Pydantic checks the shape of the body: types and formats, lengths, counts and repeats. The rules
 that depend on whether a candidate is excluded, or on the meeting's participants, are checked by
@@ -37,6 +37,11 @@ def _not_only_spaces(value: str) -> str:
     return value
 
 
+# 05 API-14: 開催日 and 原文, shared by API-17 and API-20.
+HeldOn = Annotated[datetime.date, BeforeValidator(_blank_date_is_missing)]
+RawText = Annotated[str, Field(max_length=50000), AfterValidator(_not_only_spaces)]
+
+
 class CandidateIn(ApiModel):
     id: uuid.UUID
     kind: Kind
@@ -58,11 +63,18 @@ class ConfirmSession(ApiModel):
     """API-20. The order of `candidates` becomes the items' position."""
 
     session_id: uuid.UUID
-    held_on: Annotated[datetime.date, BeforeValidator(_blank_date_is_missing)]
+    held_on: HeldOn
     participant_ids: Annotated[list[uuid.UUID], Field(max_length=50), AfterValidator(_no_repeats)]
-    raw_text: Annotated[str, Field(max_length=50000), AfterValidator(_not_only_spaces)]
+    raw_text: RawText
     candidates: Annotated[
         list[CandidateIn],
         Field(max_length=300),
         AfterValidator(_ids_do_not_repeat),
     ]
+
+
+class ExtractRequest(ApiModel):
+    """API-17"""
+
+    held_on: HeldOn
+    raw_text: RawText

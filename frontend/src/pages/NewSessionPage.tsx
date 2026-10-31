@@ -1,13 +1,16 @@
-// S-07 開催回の作成 (F-06) — step 1 of 2
+// S-07 開催回の作成 (F-06) — step 1 of 2. Scope 1 stores nothing here: 取り込む takes the date,
+// the participants and the raw text to S-08, and API-20 creates the session when it is confirmed
+// (03 S-07 Scope による違い). The session ID is made here (05 §0.8).
 import { Alert, Box, Button, Checkbox, FormControlLabel, FormGroup, Paper, Stack, Step, StepLabel, Stepper, TextField, Typography } from '@mui/material';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import CloudUploadOutlined from '@mui/icons-material/CloudUploadOutlined';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ApiError, createSession, getAiEnabled, getMeeting, listUsers } from '../mock/adapter';
+import { useGetAiEnabled, useGetMeeting } from '../api/generated/endpoints';
+import type { Imported } from '../lib/candidates';
+import { codePointLength } from '../lib/text';
 import { pasteSamples } from '../mock/samples';
-import { useMe, useMockMutation, useMockQuery } from '../mock/session';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
 
@@ -27,17 +30,19 @@ export function SendNotice({ screen, aiEnabled }: { screen: string; aiEnabled: b
 
 export function NewSessionPage() {
   const { meetingId = '' } = useParams();
-  const me = useMe();
   const navigate = useNavigate();
-  const meeting = useMockQuery(['meeting', meetingId], () => getMeeting(meetingId, me.id));
-  const users = useMockQuery(['users'], listUsers).data ?? [];
-  const aiEnabled = useMockQuery(['ai'], getAiEnabled).data ?? false;
-  const [date, setDate] = useState('2026-10-20');
+  const meeting = useGetMeeting(meetingId, { query: { retry: false } });
+  const aiEnabled = useGetAiEnabled().data?.enabled ?? false;
+  const [date, setDate] = useState('');
   const [raw, setRaw] = useState('');
   const [excluded, setExcluded] = useState<string[]>([]);
-  const participants = meeting.data?.participantIds.filter((id) => !excluded.includes(id)) ?? [];
-  const create = useMockMutation(() => createSession(me.id, meetingId, date, participants, raw));
-  const over = raw.length > MAX;
+  const members = meeting.data?.meeting.participants ?? [];
+  const length = codePointLength(raw);
+  const over = length > MAX;
+  const importText = () => {
+    const imported: Imported = { heldOn: date, participantIds: members.map((u) => u.id).filter((id) => !excluded.includes(id)), rawText: raw };
+    navigate(`/meetings/${meetingId}/sessions/${crypto.randomUUID()}/review`, { state: imported });
+  };
 
   return (
     <>
@@ -47,7 +52,7 @@ export function NewSessionPage() {
       <StateFrame screen="S-07" loading={meeting.isLoading} error={meeting.error} empty={null}>
         {meeting.data && (
           <>
-            <PageHeader screen="S-07" title="新しい開催回" sub={meeting.data.name} />
+            <PageHeader screen="S-07" title="新しい開催回" sub={meeting.data.meeting.name} />
             <Stepper data-id="S-07.E-02" activeStep={0} sx={{ mb: 3, maxWidth: 520 }}>
               <Step>
                 <StepLabel>開催回の作成と原文の貼り付け</StepLabel>
@@ -67,11 +72,9 @@ export function NewSessionPage() {
                       会議の参加者が全員入っています。欠席した人のチェックを外してください。会議の参加者以外は追加できません。
                     </Typography>
                     <FormGroup row data-id="S-07.E-04" data-f="F-06">
-                      {users
-                        .filter((u) => meeting.data!.participantIds.includes(u.id))
-                        .map((u) => (
-                          <FormControlLabel key={u.id} control={<Checkbox checked={!excluded.includes(u.id)} onChange={() => setExcluded((x) => (x.includes(u.id) ? x.filter((y) => y !== u.id) : [...x, u.id]))} />} label={u.active ? u.name : `${u.name}（無効）`} />
-                        ))}
+                      {members.map((u) => (
+                        <FormControlLabel key={u.id} control={<Checkbox checked={!excluded.includes(u.id)} onChange={() => setExcluded((x) => (x.includes(u.id) ? x.filter((y) => y !== u.id) : [...x, u.id]))} />} label={u.isActive ? u.name : `${u.name}（無効）`} />
+                      ))}
                     </FormGroup>
                   </Box>
                   <Box>
@@ -100,13 +103,12 @@ export function NewSessionPage() {
                       value={raw}
                       onChange={(e) => setRaw(e.target.value)}
                       error={over}
-                      helperText={over ? `原文は50,000文字までです（いま ${raw.length.toLocaleString()} 文字）。` : `${raw.length.toLocaleString()} / 50,000 文字`}
+                      helperText={over ? `原文は50,000文字までです（いま ${length} 文字）。` : `${length.toLocaleString()} / 50,000 文字`}
                       slotProps={{ htmlInput: { 'aria-label': '原文' } }}
                     />
                   </Box>
-                  {create.error && <Alert data-id="S-07.E-07" severity="error">{(create.error as ApiError).message}</Alert>}
                   <Box>
-                    <Button data-id="S-07.E-08" data-f="F-06" variant="contained" size="large" disabled={!date || raw.length === 0 || over || create.isPending} onClick={() => create.mutate(undefined, { onSuccess: (s) => navigate(`/meetings/${meetingId}/sessions/${s.id}/review`) })}>
+                    <Button data-id="S-07.E-08" data-f="F-06" variant="contained" size="large" disabled={!date || length === 0 || over} onClick={importText}>
                       取り込んで候補の確認へ
                     </Button>
                   </Box>

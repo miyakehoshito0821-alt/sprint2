@@ -435,24 +435,26 @@
 
 ---
 
-### - [ ] Task 18: F-07 AI 抽出（API-17）
+### - [x] Task 18: F-07 AI 抽出（API-17）
 
 **Description:** task 7 のクライアントを使って API-17 を作る。担当者の照合と期限の計算（05 §5.3）を関数として作り、候補の形に直して返す。AI 抽出が無効、またはキーが無いときは E-AI-DISABLED を返す。
 
 - 補足（task 16 から）: TC-08-02 の API-17 の部分（API-16 で有効 → API-17 が 200、無効 → 409 `E-AI-DISABLED`）をここで足す
 
 **Acceptance criteria:**
-- [ ] TC-07-* と TC-U-15・TC-U-16 が通る（SDK はモック）
-- [ ] 失敗・時間切れが 05 §0.9 の形でログに残り、原文はログに出ない
-- [ ] 終了した会議体では E-MEETING-ENDED
+- [x] TC-07-* と TC-U-15・TC-U-16 が通る（SDK はモック）
+- [x] 失敗・時間切れが 05 §0.9 の形でログに残り、原文はログに出ない
+- [x] 終了した会議体では E-MEETING-ENDED
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k extract`
+- [x] Tests pass: `cd backend && uv run pytest -k extract`
 - [ ] Manual check（利用者が手元で。架空のサンプルだけ）: TC-07-AI の手順の1件
 
 **Dependencies:** Task 7, Task 16, Task 17
 
 **Design references:** F-07, API-17, 05 §5・§5.3, R-07-*, N-03, N-09, TC-07-*, TC-U-15, TC-U-16, TC-07-AI
+
+**状況（2026-10-31）:** できた。API-17（`app/api/extractions.py`・`app/services/extraction.py`）、05 §5.3 の照合と期限の計算（`app/services/matching.py`）。BE の TC-07-01・03〜09・11〜22（07・08・09 は BE の部分）、TC-U-15・16、TC-06-06 と TC-08-02 の API-17 の部分が通る。FE の行（TC-07-02・06・07・08・09・10）は S-08 を置き換える task 20 で足す。AI の呼び出しは依存 `get_extractor`（キーが無ければ None）で、テストは SDK の偽物を渡した `extract_candidates` に差し替える（失敗の分類は本物を通る）。TC-07-07 の115秒は SDK のタイムアウトで守り、テストは SDK が時間切れを返す形で確かめる。手動の確認（TC-07-AI の1件）は利用者が行なう
 
 **Files likely touched:** `backend/app/api/extractions.py`, `backend/app/services/extraction.py`, `backend/app/services/matching.py`, `backend/tests/unit/test_matching.py`, `backend/tests/integration/test_extract.py`, `backend/openapi.json`
 
@@ -460,20 +462,22 @@
 
 ---
 
-### - [ ] Task 19: 開催回の読み取り（API-12・13・21・23）
+### - [x] Task 19: 開催回の読み取り（API-12・13・21・23）
 
 **Description:** 開催回の一覧、開催回の取得（Scope 1 では `rawText` と `candidates` を返さない）、外した候補の一覧、開催回の項目の一覧を作る。
 
 **Acceptance criteria:**
-- [ ] TC-11-* のうち読み取りの行と、TC-SC-08 の API-13 の部分が通る
-- [ ] 参加していない会議体の開催回は 403
+- [x] TC-11-* のうち読み取りの行と、TC-SC-08 の API-13 の部分が通る
+- [x] 参加していない会議体の開催回は 403
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k "session_read"`
+- [x] Tests pass: `cd backend && uv run pytest -k "session_read"`
 
 **Dependencies:** Task 17
 
 **Design references:** F-10, F-11, API-12, API-13, API-21, API-23, T-07, T-11, TC-11-*, TC-SC-08
+
+**状況（2026-10-31）:** できた。TC-04-01・02・05 の API-12・13・21・23 の部分、TC-06-09 の API-12、TC-10-04 の API-21、TC-11-02 の API-13、TC-11-08、TC-SC-08 の API-13 が通る。開催回の参加者の判定は依存 `participant_session`（ID が無い・形式違い・参加者でない、のどれも同じ 403）。05 §3 の Item は `app/api/items.py` に置き、task 22 の API-22・24・25 でも使う。Scope 2 の項目（API-12 の `createdBy`、API-13 の `rawText`・`candidates`、Item の `carryoverCount`）は返さない（05 §0.1）
 
 **Files likely touched:** `backend/app/api/sessions.py`, `backend/app/services/sessions.py`, `backend/tests/integration/test_session_read.py`, `backend/openapi.json`
 
@@ -481,22 +485,24 @@
 
 ---
 
-### - [ ] Task 20: S-07・S-08 の置き換え
+### - [x] Task 20: S-07・S-08 の置き換え
 
 **Description:** S-07（取り込み）と S-08（候補の確認・確定）を、実 API につなぐ。Scope 1 では下書きを保存しないため、S-07 の入力を画面の状態として S-08 に渡し、確定のときに API-20 で開催回を作る（03 S-07・S-08 の Scope による違い）。AI 抽出（API-17）・手入力・確定・離脱の確認を置き換える。
 
 **Acceptance criteria:**
-- [ ] TC-06-*・TC-07-*・TC-09-*・TC-10-*・TC-11-* の結合 FE の行と、TC-SC-04 が通る
-- [ ] AI 抽出が無効でも、手入力で確定まで進める
-- [ ] 確定の二重送信で、E-ALREADY-CREATED から S-09 に移る
+- [x] TC-06-*・TC-07-*・TC-09-*・TC-10-*・TC-11-* の結合 FE の行と、TC-SC-04 が通る
+- [x] AI 抽出が無効でも、手入力で確定まで進める
+- [x] 確定の二重送信で、E-ALREADY-CREATED から S-09 に移る
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
+- [x] Tests pass: `cd frontend && npm test`
 - [ ] Manual check: 手元で `docs/samples/` の原文を貼り、手入力で3件を確定する
 
 **Dependencies:** Task 15, Task 18, Task 19
 
 **Design references:** F-06, F-07, F-09, F-10, F-11, S-07, S-08, API-17, API-20, R-11-8, TC-SC-04, モック `mock-agreed` の S-07・S-08
+
+**状況（2026-10-31）:** できた。S-07 は API を呼ばず、開催日・参加者・原文と、画面で作った開催回の ID を持って S-08 へ移る（ルーターの state）。S-08 は API-07・15・17・20 を使い、確定まで何も保存しない。そのため、開いた時点から E-42「未保存の変更があります」を出し、離れるときは E-60 で確かめる（R-06-7、R-11-8）。取り込んだ入力を持たずに S-08 を開いた（再読込・直接の URL）ときは S-07 へ戻す。抽出は画面でも125秒で打ち切る。FE の行のうち TC-06-06（S-05.E-30）と TC-11-02（S-09）は、S-05・S-09 を置き換える task 21 で足す。**置き換えの途中は、確定後に移る S-09 がまだモックなので「権限なし」になる**（task 21 で直る）。手動の確認（`docs/samples/` の原文を貼り、手入力で3件を確定）は利用者が行なう
 
 **Files likely touched:** `frontend/src/pages/NewSessionPage.tsx`, `frontend/src/pages/ReviewSessionPage.tsx`, `frontend/tests/integration/new-session.test.tsx`, `frontend/tests/integration/review-session.test.tsx`
 
