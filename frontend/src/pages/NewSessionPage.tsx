@@ -10,6 +10,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useGetAiEnabled, useGetMeeting } from '../api/generated/endpoints';
 import type { Imported } from '../lib/candidates';
 import { codePointLength } from '../lib/text';
+import { uuidV4 } from '../lib/uuid';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
 
@@ -40,7 +41,7 @@ export function NewSessionPage() {
   const over = length > MAX;
   const importText = () => {
     const imported: Imported = { heldOn: date, participantIds: members.map((u) => u.id).filter((id) => !excluded.includes(id)), rawText: raw };
-    navigate(`/meetings/${meetingId}/sessions/${crypto.randomUUID()}/review`, { state: imported });
+    navigate(`/meetings/${meetingId}/sessions/${uuidV4()}/review`, { state: imported });
   };
 
   return (
