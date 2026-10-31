@@ -302,28 +302,30 @@
 
 **Files likely touched:** `frontend/src/pages/LoginPage.tsx`, `frontend/src/mock/session.tsx`（実 API の認証状態へ置き換え）, `frontend/src/components/AppLayout.tsx`, `frontend/src/api/errors.ts`, `frontend/tests/integration/login.test.tsx`
 
-**状況（2026-10-31）:** 実装とテストはできた。手元で、使い捨ての DB に FN-02 で1名を入れ、Vite の中継を通して API-01 → API-03 → API-02 → API-03 が 401 になることを確かめた。ブラウザでの手動の確認（下の2つ）は利用者が行なう。置き換えの途中は、まだモックの画面に、同じメールアドレスのモックの利用者を渡す（task 25 で外す）。確認用メニューの利用者の切替と S-01 の確認用の欄は、実 API のログインでは動かないため、この task で外した（2026-10-31 利用者が判断）。初回ログインの利用者は、task 13 まで S-02 がモックのままなので、再読み込みすると S-02 に戻る
+**状況（2026-10-31）:** 実装とテストはできた。手元で、使い捨ての DB に FN-02 で1名を入れ、Vite の中継を通して API-01 → API-03 → API-02 → API-03 が 401 になることを確かめた。ブラウザでの手動の確認（下の2つ）は利用者が行なう。置き換えの途中は、まだモックの画面に、同じメールアドレスのモックの利用者を渡す（task 25 で外す）。確認用メニューの利用者の切替と S-01 の確認用の欄は、実 API のログインでは動かないため、この task で外した（2026-10-31 利用者が判断）。初回ログインの利用者の S-02 は task 13 で実 API につないだ
 
 **Estimated scope:** M
 
 ---
 
-### - [ ] Task 13: F-03 パスワード変更と初回の強制
+### - [x] Task 13: F-03 パスワード変更と初回の強制
 
 **Description:** API-04（本人のほかのログイン状態の失効を含む）と、`must_change_password` の利用者に API-02・03・04 だけを許す判定（E-PASSWORD-CHANGE-REQUIRED）を作る。S-02 を置き換え、403 で S-02 に移す。
 
 **Acceptance criteria:**
-- [ ] TC-03-* が通る（12文字以上、現在のパスワードの不一致、仮パスワードと同じものの拒否）
-- [ ] 初回ログインの利用者は、S-02 以外の画面に行けない
+- [x] TC-03-* が通る（12文字以上、現在のパスワードの不一致、仮パスワードと同じものの拒否）
+- [x] 初回ログインの利用者は、S-02 以外の画面に行けない
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k password` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k password` と `cd frontend && npm test`
 
 **Dependencies:** Task 12
 
 **Design references:** F-03, S-02, API-04, R-03-*, AC-03-1〜AC-03-4, 05 §0.2, TC-03-*
 
 **Files likely touched:** `backend/app/api/me.py`, `backend/app/services/auth.py`, `backend/tests/integration/test_password.py`, `frontend/src/pages/PasswordPage.tsx`, `frontend/tests/integration/password.test.tsx`
+
+**状況（2026-10-31）:** できた。TC-03-03 は、API-24・06・07 がまだ無いため、テストの中だけで `current_user` を使う操作を足して確かめた（それらの操作は task 14・22 で `current_user` を使う）。TC-03-07（ほかの端末のログインの失効）も通った
 
 **Estimated scope:** M
 

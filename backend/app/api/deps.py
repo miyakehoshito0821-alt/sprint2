@@ -1,5 +1,7 @@
 """Dependencies shared by the routers."""
 
+import uuid
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, Request, Response
@@ -22,17 +24,31 @@ def require_csrf_header(
         raise ApiError(403, "E-CSRF", "missing X-Requested-With header")
 
 
-def current_user(
+@dataclass(frozen=True)
+class Login:
+    user: User
+    session_id: uuid.UUID
+
+
+def logged_in(
     request: Request,
     response: Response,
     session: Annotated[Session, Depends(get_session)],
     clock: Annotated[Clock, Depends(get_clock)],
     token: Annotated[str | None, Cookie(alias="session", include_in_schema=False)] = None,
-) -> User:
-    """05 §0.2: the logged-in user. Slides the login state and re-issues the cookie. Users who
-    still have to change their password pass here too (API-02, API-03, API-04 allow them)."""
+) -> Login:
+    """05 §0.2: the logged-in user. Slides the login state and re-issues the cookie. Lets through
+    users who still have to change their password: only API-03 and API-04 use it directly."""
     now = clock()
     user, claims = authenticate(session, token, now)
     request.state.user_id = str(user.id)
     set_session_cookie(response, issue_token(claims, now))
-    return user
+    return Login(user=user, session_id=claims.sid)
+
+
+def current_user(login: Annotated[Login, Depends(logged_in)]) -> User:
+    """Every protected operation except API-02/03/04: a user still on a temporary password gets
+    403 E-PASSWORD-CHANGE-REQUIRED (05 §0.2, R-03-3)."""
+    if login.user.must_change_password:
+        raise ApiError(403, "E-PASSWORD-CHANGE-REQUIRED", "the password must be changed first")
+    return login.user

@@ -5,13 +5,14 @@
 
 import datetime
 import logging
+import uuid
 
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
 from app.models import AuthSession, User
-from app.security.passwords import spend_verify_time, verify_password
+from app.security.passwords import hash_password, spend_verify_time, verify_password
 from app.security.tokens import InvalidToken, TokenClaims, read_token
 
 logger = logging.getLogger(__name__)
@@ -148,3 +149,38 @@ def logout(session: Session, token: str | None, now: datetime.datetime) -> None:
 
 def claims_for(auth_session: AuthSession) -> TokenClaims:
     return TokenClaims(sid=auth_session.id, sub=auth_session.user_id)
+
+
+def _invalid(field: str, rule: str) -> ApiError:
+    return ApiError(
+        400, "E-VALIDATION", "request validation failed", [{"field": field, "rule": rule}]
+    )
+
+
+def change_password(
+    session: Session,
+    user: User,
+    session_id: uuid.UUID,
+    current_password: str,
+    new_password: str,
+    now: datetime.datetime,
+) -> None:
+    """API-04 steps 3–6 (the lengths of step 2 are checked by the request model)."""
+    if not verify_password(current_password, user.password_hash):
+        raise _invalid("currentPassword", "mismatch")  # R-03-2
+    if user.must_change_password and verify_password(new_password, user.password_hash):
+        raise _invalid("newPassword", "same_as_temporary")  # R-03-4
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    user.updated_at = now
+    # Q6: every other login of the user ends; this one stays
+    session.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.user_id == user.id,
+            AuthSession.id != session_id,
+            AuthSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    session.commit()
