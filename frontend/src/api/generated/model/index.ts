@@ -5,8 +5,18 @@
  * OpenAPI spec version: 1
  */
 
+export * from './adminMeeting';
+export * from './adminMeetingsResponse';
 export * from './health';
 export * from './loginRequest';
 export * from './me';
+export * from './meeting';
+export * from './meetingCreate';
+export * from './meetingResponse';
+export * from './meetingsResponse';
+export * from './meetingSummary';
 export * from './meResponse';
+export * from './participantsUpdate';
 export * from './passwordChange';
+export * from './userRef';
+export * from './usersResponse';
