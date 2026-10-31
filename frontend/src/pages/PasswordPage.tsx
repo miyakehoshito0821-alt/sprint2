@@ -2,6 +2,7 @@
 import { Alert, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useChangePassword } from '../api/generated/endpoints';
 import { useMe, useSignedIn } from '../mock/session';
@@ -14,11 +15,10 @@ const messages: Record<string, string> = {
   'currentPassword:mismatch': '現在のパスワードが正しくありません。',
   'newPassword:same_as_temporary': '仮パスワードとは異なるパスワードにしてください。',
 };
-const fallbackMessage = '読み込めませんでした。通信状態を確かめて、もう一度お試しください。';
 
 function messageFor(err: unknown) {
   const detail = err instanceof ApiError && err.code === 'E-VALIDATION' ? err.details[0] : undefined;
-  return (detail && messages[`${detail.field}:${detail.rule}`]) || fallbackMessage;
+  return (detail && messages[`${detail.field}:${detail.rule}`]) || stateErrorMessage;
 }
 
 export function PasswordPage() {

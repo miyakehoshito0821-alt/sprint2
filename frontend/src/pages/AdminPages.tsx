@@ -4,13 +4,14 @@ import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import { useState } from 'react';
-import { addUser, adminListMeetings, ApiError, getAiEnabled, listUsers, reissuePassword, setAiEnabled, setUserActive, toggleRole, updateCallNames } from '../mock/adapter';
+import { addUser, ApiError, getAiEnabled, listUsers, reissuePassword, setAiEnabled, setUserActive, toggleRole, updateCallNames } from '../mock/adapter';
 import { isAdmin, useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { Meeting, User } from '../mock/types';
+import type { User } from '../mock/types';
+import { useAdminListMeetings } from '../api/generated/endpoints';
+import type { AdminMeeting } from '../api/generated/model';
 import { PageHeader } from '../components/AppLayout';
 import { ParticipantEditor } from '../components/ParticipantEditor';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
-import { userName } from '../components/labels';
 
 const forbidden = new ApiError(403, 'システム管理者だけが使えます');
 
@@ -177,18 +178,17 @@ export function AdminUsersPage() {
 
 export function AdminMeetingsPage() {
   const me = useMe();
-  const meetings = useMockQuery(['admin-meetings'], () => adminListMeetings(me.id));
-  const users = useMockQuery(['users'], listUsers).data;
-  const [editing, setEditing] = useState<Meeting | null>(null);
+  const meetings = useAdminListMeetings({ query: { enabled: isAdmin(me), retry: false } });
+  const [editing, setEditing] = useState<AdminMeeting | null>(null);
 
   return (
     <>
       <PageHeader screen="S-12" title="会議の設定（管理）" sub="ここで扱うのは会議の名前・参加者・状態だけです。議事録・ToDo・原文は、参加者でない会議については表示されません。" />
       <StateFrame
         screen="S-12"
-        loading={meetings.isLoading}
+        loading={isAdmin(me) && meetings.isLoading}
         error={isAdmin(me) ? meetings.error : forbidden}
-        isEmpty={meetings.data?.length === 0}
+        isEmpty={meetings.data?.meetings.length === 0}
         empty={<EmptyNote title="会議はまだありません" body="会議は「会議」メニューの「新しい会議」から作れます。" />}
         successMessage="参加者を保存しました。"
       >
@@ -204,11 +204,11 @@ export function AdminMeetingsPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {meetings.data?.map((m) => (
+              {meetings.data?.meetings.map((m) => (
                 <TableRow key={m.id} data-id="S-12.E-03">
                   <TableCell sx={{ fontWeight: 600 }}>{m.name}</TableCell>
-                  <TableCell>{m.participantIds.map((id) => userName(users, id)).join('、')}</TableCell>
-                  <TableCell>{m.status === 'ended' ? '終了' : '開催中'}</TableCell>
+                  <TableCell>{m.participants.map((p) => (p.isActive ? p.name : `${p.name}（無効）`)).join('、')}</TableCell>
+                  <TableCell>{m.endedAt ? '終了' : '開催中'}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>
                     {m.isParticipant ? '参加者' : <Chip data-id="S-12.E-04" data-f="F-04" size="small" icon={<LockOutlined />} label="非参加・中身は非表示" />}
                   </TableCell>

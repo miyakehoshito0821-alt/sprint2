@@ -355,16 +355,16 @@
 
 ---
 
-### - [ ] Task 15: F-04・F-05 会議体と参加者（FE）
+### - [x] Task 15: F-04・F-05 会議体と参加者（FE）
 
 **Description:** S-04（一覧と作成）・S-06（参加者の設定）・S-12（管理：会議体の設定）を置き換える。各画面の「権限なし」の状態を E-FORBIDDEN につなぐ。
 
 **Acceptance criteria:**
-- [ ] TC-04-*・TC-05-* の結合 FE の行が通る
-- [ ] S-06・S-12 で、参加者の更新のエラー文言が 03 のとおりに人ごとに出る
+- [x] TC-04-*・TC-05-* の結合 FE の行が通る
+- [x] S-06・S-12 で、参加者の更新のエラー文言が 03 のとおりに人ごとに出る
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
+- [x] Tests pass: `cd frontend && npm test`
 - [ ] Manual check: PM のアカウントで会議体を作り、参加者を変える
 
 **Dependencies:** Task 12, Task 14
@@ -372,6 +372,8 @@
 **Design references:** F-04, F-05, S-04, S-06, S-12, API-05〜09, API-11, TC-04-*, TC-05-*, モック `mock-agreed` の S-04・S-06・S-12
 
 **Files likely touched:** `frontend/src/pages/MeetingsPage.tsx`, `frontend/src/pages/MeetingSettingsPage.tsx`, `frontend/src/pages/AdminPages.tsx`（S-12 の部分）, `frontend/src/components/ParticipantEditor.tsx`, `frontend/tests/integration/meetings.test.tsx`
+
+**状況（2026-10-31）:** S-04・S-06・S-12 を実 API につないだ。TC-04-07、TC-05-01〜04・07 の FE の行が通る（TC-04-03 は S-05 なので task 21・23）。Scope 1 では S-04 の E-03・E-11 と S-06 の会議の終了（E-03〜E-07）を出さない（03）。**置き換えの途中は、S-04 → S-05 と S-05 → S-06 の移動が「権限なし」になる**（会議体の ID が実とモックで食い違うため。S-05〜S-09 を置き換える task 20〜23 で直る。2026-10-31 利用者が判断）。手動の確認（PM で会議体を作り、参加者を変える）は利用者が行なう
 
 **Estimated scope:** M
 

@@ -2,7 +2,9 @@
 import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import type { ReactNode } from 'react';
-import { ApiError } from '../mock/adapter';
+import { isForbidden, stateErrorMessage } from '../api/errors';
+import { ApiError } from '../api/fetcher';
+import { ApiError as MockError } from '../mock/adapter';
 import { useReview } from '../review/ReviewContext';
 
 interface Props {
@@ -17,7 +19,8 @@ interface Props {
 
 export function StateFrame({ screen, loading, error, isEmpty, empty, successMessage = '保存しました。', children }: Props) {
   const { screenState } = useReview();
-  const forbidden = screenState === 'forbidden' || (error instanceof ApiError && error.status === 403);
+  // E-FORBIDDEN from the API, or a 403 from the mock adapter (until task 25)
+  const forbidden = screenState === 'forbidden' || isForbidden(error) || (error instanceof MockError && error.status === 403);
 
   if (forbidden) {
     return (
@@ -43,7 +46,7 @@ export function StateFrame({ screen, loading, error, isEmpty, empty, successMess
   if (screenState === 'error' || error) {
     return (
       <Alert data-id={`${screen}.E-STATE-ERROR`} severity="error" action={<Button color="inherit" onClick={() => window.location.reload()}>再読み込み</Button>}>
-        {error instanceof Error && screenState !== 'error' ? error.message : '読み込めませんでした。通信状態を確かめて、もう一度お試しください。'}
+        {error instanceof Error && !(error instanceof ApiError) && screenState !== 'error' ? error.message : stateErrorMessage}
       </Alert>
     );
   }
