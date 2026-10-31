@@ -4,12 +4,14 @@ the journeys start from. Run by e2e/ before the backend starts and before each s
     DATABASE_NAME=minutes_todo_e2e E2E_PASSWORD=... uv run python -m tests.e2e_seed --fresh
     DATABASE_NAME=minutes_todo_e2e E2E_PASSWORD=... uv run python -m tests.e2e_seed
     DATABASE_NAME=minutes_todo_e2e E2E_PASSWORD=... uv run python -m tests.e2e_seed --volume
+    DATABASE_NAME=minutes_todo_e2e E2E_PASSWORD=... uv run python -m tests.e2e_seed --mock
 
 --fresh recreates the database and runs the migrations; without it, every table is emptied and the
 data inserted again. --volume adds V9's volume for TC-N-01 (8 users, 10 meetings, 300 sessions,
-3,000 items of which 1,500 ToDo). The password is the fictional one the e2e code holds (N-08);
-it is given through the environment and stored only as a hash. Only a database whose name ends in
-"_e2e" is ever touched.
+3,000 items of which 1,500 ToDo). --mock puts in the agreed mock's data instead of SEED-BASE, for
+the visual match (07 §4b, tests/mock_fixtures.py). The password is the fictional one the e2e code
+holds (N-08); it is given through the environment and stored only as a hash. Only a database whose
+name ends in "_e2e" is ever touched.
 """
 
 import argparse
@@ -24,15 +26,17 @@ from alembic.config import Config
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.orm import Session
 
-from app.clock import today_in_tokyo
+from app.clock import TOKYO, today_in_tokyo
 from app.config import get_settings
 from app.models import User
 from app.schemas.sessions import ConfirmSession
 from app.security.passwords import hash_password
 from app.services.confirm import confirm_session
+from tests import mock_fixtures
 from tests.seed import SeedBase, insert_seed_base
 
 ALEMBIC_INI = os.path.join(os.path.dirname(__file__), "..", "alembic.ini")
+SAMPLES = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "samples")
 TABLES = [
     "items",
     "excluded_candidates",
@@ -174,10 +178,115 @@ def _volume(session: Session, seed: SeedBase, now: datetime.datetime) -> None:
         )
 
 
+def _mock(connection: Connection, password_hash: str, now: datetime.datetime) -> None:
+    """The agreed mock's data (tests/mock_fixtures.py), every date moved so that the mock's 「今日」
+    falls on today in Asia/Tokyo. Inserted row by row so that carry-over counts, resolved flags and
+    who updated what stay exactly as in the mock."""
+    shift = today_in_tokyo(now) - datetime.date.fromisoformat(mock_fixtures.TODAY)
+
+    def day(value: str | None) -> datetime.date | None:
+        return None if value is None else datetime.date.fromisoformat(value) + shift
+
+    def at(value: str) -> datetime.datetime:
+        moment = datetime.datetime.fromisoformat(value).replace(tzinfo=TOKYO)
+        return moment + shift
+
+    def insert(table: str, **values: Any) -> Any:
+        columns = ", ".join(values)
+        placeholders = ", ".join(f":{name}" for name in values)
+        return connection.execute(
+            text(f"INSERT INTO {table} ({columns}) VALUES ({placeholders}) RETURNING *"), values
+        ).first()
+
+    ids: dict[str, uuid.UUID] = {}
+    confirmed: dict[str, datetime.datetime] = {}
+    for key, name, email, role, must_change, call_names in mock_fixtures.USERS:
+        ids[key] = insert(
+            "users",
+            name=name,
+            email=email,
+            password_hash=password_hash,
+            must_change_password=must_change,
+            is_pm=role == "pm",
+            is_admin=role == "admin",
+        ).id
+        for call_name in call_names:
+            insert("user_call_names", user_id=ids[key], call_name=call_name)
+    for key, name, group in mock_fixtures.MEETINGS:
+        ids[key] = insert("meetings", name=name).id
+        for user in mock_fixtures.PARTICIPANTS[group]:
+            insert("meeting_participants", meeting_id=ids[key], user_id=ids[user])
+    for key, meeting, held_on, _seq, group, raw, by, confirmed_at in mock_fixtures.SESSIONS:
+        with open(
+            os.path.join(SAMPLES, mock_fixtures.RAW_TEXT_FILES[raw]), encoding="utf-8"
+        ) as file:
+            raw_text = file.read()
+        moment = confirmed[key] = at(confirmed_at)
+        ids[key] = insert(
+            "sessions",
+            meeting_id=ids[meeting],
+            held_on=day(held_on),
+            status="confirmed",
+            raw_text=raw_text,
+            created_by=ids[by],
+            created_at=moment,
+            updated_by=ids[by],
+            updated_at=moment,
+            confirmed_by=ids[by],
+            confirmed_at=moment,
+        ).id
+        for user in mock_fixtures.PARTICIPANTS[group]:
+            insert("session_participants", session_id=ids[key], user_id=ids[user])
+    positions: dict[str, int] = {}
+    for row in mock_fixtures.ITEMS:
+        kind, _key, session_key, meeting, content = row[:5]
+        values: dict[str, Any] = {}
+        if kind == "d":
+            by, updated_at = row[5:]
+            values = {"kind": "decision"}
+        elif kind == "o":
+            resolved, by, updated_at = row[5:]
+            values = {"kind": "open", "resolved": resolved}
+        else:
+            assignee, due_on, progress, carryover, by, updated_at = row[5:]
+            values = {
+                "kind": "todo",
+                "assignee_id": ids[assignee],
+                "due_on": day(due_on),
+                "progress": progress,
+                "carryover_count": carryover,
+            }
+        position = positions.get(session_key, 0)
+        positions[session_key] = position + 1
+        insert(
+            "items",
+            meeting_id=ids[meeting],
+            session_id=ids[session_key],
+            content=content,
+            position=position,
+            created_at=confirmed[session_key],
+            updated_by=ids[by],
+            updated_at=at(updated_at),
+            **values,
+        )
+    for session_key, content, by, excluded_at in mock_fixtures.EXCLUSIONS:
+        insert(
+            "excluded_candidates",
+            session_id=ids[session_key],
+            kind="todo",
+            content=content,
+            excluded_by=ids[by],
+            excluded_at=at(excluded_at),
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fresh", action="store_true", help="recreate and migrate the database")
     parser.add_argument("--volume", action="store_true", help="add V9's volume (TC-N-01)")
+    parser.add_argument(
+        "--mock", action="store_true", help="the agreed mock's data instead (07 §4b, TC-V-*)"
+    )
     args = parser.parse_args(argv)
 
     name = get_settings().database_name
@@ -193,10 +302,16 @@ def main(argv: list[str] | None = None) -> int:
 
     engine = create_engine(get_settings().database_url)
     now = datetime.datetime.now(datetime.UTC)
+    password_hash = hash_password(password)
+    if args.mock:
+        with engine.begin() as connection:
+            _empty(connection)
+            _mock(connection, password_hash, now)
+        engine.dispose()
+        return 0
     with engine.begin() as connection:
         _empty(connection)
         seed = insert_seed_base(connection)
-        password_hash = hash_password(password)
         connection.execute(text("UPDATE users SET password_hash = :h"), {"h": password_hash})
     with Session(engine) as session:
         _journeys(session, seed, now)

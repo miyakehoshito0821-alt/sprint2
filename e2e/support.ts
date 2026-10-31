@@ -9,7 +9,7 @@ export const BACKEND_URL = 'http://localhost:8001';
 
 // A fictional password for the e2e users only. N-08: test passwords live in the test code, never in
 // the repository's configuration or documents; tests.e2e_seed stores only its hash.
-const PASSWORD = 'e2e-only-fictional-password';
+export const PASSWORD = 'e2e-only-fictional-password';
 
 /** The backend runs on its own database; tests.e2e_seed refuses any name not ending in _e2e. */
 export const backendEnv = () => ({ DATABASE_NAME: 'minutes_todo_e2e', E2E_PASSWORD: PASSWORD });
