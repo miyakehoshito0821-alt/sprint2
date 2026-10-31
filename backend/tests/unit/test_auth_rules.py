@@ -1,4 +1,5 @@
-"""Login lock and login-state rules (07 TC-U-03, TC-U-04), the session JWT, the masked address."""
+"""Login lock and login-state rules (07 TC-U-03, TC-U-04), the session JWT, the masked address,
+and the last active administrator (TC-U-02)."""
 
 import datetime
 import uuid
@@ -7,6 +8,7 @@ import pytest
 
 from app.models import AuthSession, User
 from app.security.tokens import InvalidToken, TokenClaims, issue_token, read_token
+from app.services.admin_users import leaves_no_admin
 from app.services.auth import (
     is_locked,
     is_session_valid,
@@ -83,3 +85,28 @@ def test_tampered_or_malformed_token_is_rejected() -> None:
 def test_masked_email() -> None:
     # 05 §0.9
     assert masked_email("tanaka@example.com") == "t***@example.com"
+
+
+def admin_user(user_id: uuid.UUID, **values: object) -> User:
+    defaults: dict[str, object] = {"id": user_id, "is_admin": True, "is_active": True}
+    return User(**(defaults | values))
+
+
+A1, A2 = uuid.uuid4(), uuid.uuid4()
+
+
+@pytest.mark.parametrize(
+    ("target", "active", "admins", "expected"),
+    [
+        (admin_user(A1), False, {A1}, True),  # the only active administrator
+        (admin_user(A1), False, {A1, A2}, False),  # another one stays
+        (admin_user(A1), True, {A1}, False),  # switching on never leaves none
+        (admin_user(A1, is_admin=False), False, {A2}, False),  # not an administrator
+        (admin_user(A1, is_active=False), False, {A2}, False),  # already inactive
+    ],
+)
+def test_last_active_administrator_cannot_be_switched_off(
+    target: User, active: bool, admins: set[uuid.UUID], expected: bool
+) -> None:
+    # TC-U-02 (R-17-4)
+    assert leaves_no_admin(target, active, admins) is expected

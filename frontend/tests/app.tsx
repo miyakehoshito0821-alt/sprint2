@@ -1,5 +1,5 @@
 // The app frame for screen integration tests: S-01, AppLayout (NAV) and the screens already on the
-// generated client (S-02, S-04, S-06, S-07, S-08, S-12, S-13), on a memory router with the app's query client (401 → S-01, 403 E-PASSWORD-CHANGE-REQUIRED → S-02).
+// generated client (S-02, S-04, S-06, S-07, S-08, S-11, S-12, S-13), on a memory router with the app's query client (401 → S-01, 403 E-PASSWORD-CHANGE-REQUIRED → S-02).
 // Test files that use it mock '../../src/mock/samples' (see login.test.tsx).
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -12,7 +12,7 @@ import type { Me } from '../src/api/generated/model';
 import { AppLayout } from '../src/components/AppLayout';
 import { useMe } from '../src/mock/session';
 import { LoginPage } from '../src/pages/LoginPage';
-import { AdminAiPage, AdminMeetingsPage } from '../src/pages/AdminPages';
+import { AdminAiPage, AdminMeetingsPage, AdminUsersPage } from '../src/pages/AdminPages';
 import { MeetingSettingsPage } from '../src/pages/MeetingSettingsPage';
 import { MeetingsPage } from '../src/pages/MeetingsPage';
 import { NewSessionPage } from '../src/pages/NewSessionPage';
@@ -77,6 +77,7 @@ export function renderApp(path: string, screens: { s03?: ReactElement; s05?: Rea
               { path: '/meetings/:meetingId/sessions/new', element: <NewSessionPage /> },
               { path: '/meetings/:meetingId/sessions/:sessionId/review', element: <ReviewSessionPage /> },
               { path: '/meetings/:meetingId/sessions/:sessionId', element: screens.s09 ?? <Session /> },
+              { path: '/admin/users', element: <AdminUsersPage /> },
               { path: '/admin/meetings', element: <AdminMeetingsPage /> },
               { path: '/admin/ai', element: <AdminAiPage /> },
             ],

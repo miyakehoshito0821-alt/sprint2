@@ -587,20 +587,22 @@
 
 ---
 
-### - [ ] Task 24: 利用者の有効・無効（API-28・API-32、S-11 の Scope 1）
+### - [x] Task 24: 利用者の有効・無効（API-28・API-32、S-11 の Scope 1）
 
 **Description:** API-28（最後の管理者の保護、無効化でログイン状態も無効）と、API-32（Scope 1 では callNames を返さない）を作り、S-11 の Scope 1 の見え方（無効化・有効に戻すだけ）を実 API につなぐ。
 
 **Acceptance criteria:**
-- [ ] TC-17-* のうち Scope 1 の行、TC-U-02、TC-SC-02、TC-SC-08 の API-32 の部分が通る
-- [ ] 無効にした利用者のブラウザは、次の操作で S-01 に戻される
+- [x] TC-17-* のうち Scope 1 の行、TC-U-02、TC-SC-02、TC-SC-08 の API-32 の部分が通る
+- [x] 無効にした利用者のブラウザは、次の操作で S-01 に戻される
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k user_active` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k user_active` と `cd frontend && npm test`
 
 **Dependencies:** Task 11, Task 15
 
 **Design references:** F-17（有効・無効）, S-11, API-28, API-32, R-17-4, R-00-4, AC-17-8, TC-U-02, TC-SC-02, TC-SC-08
+
+**状況（2026-10-31）:** できた。API-28・API-32（`app/api/admin_users.py`・`app/services/admin_users.py`）と、S-11 の Scope 1（一覧と「無効にする／有効に戻す」だけ）。TC-17-02・04・06・07・08・09・12、TC-U-02、TC-SC-02、TC-SC-08 の API-32 が通る。**03 の S-11 の状態「有効（初回ログイン前）」を出すため、API-32 に `mustChangePassword` を足した**（05 の API-32 に書き戻した。v1 の中の項目の追加。2026-10-31 利用者が判断）。無効にした利用者は、次の操作で 401 になり S-01 へ移る（05 §0.2 の判定と task 12 の扱いのまま）。S-11〜S-13 の「権限なし」を、モックのエラーから実 API と同じ `E-FORBIDDEN` にそろえた。S-08 の結合テストの入力を、1文字ずつの入力から貼り付けに変えた（CPU の負荷が高いと 5 秒の制限を超えたため）
 
 **Files likely touched:** `backend/app/api/admin_users.py`, `backend/tests/integration/test_admin_users.py`, `backend/openapi.json`, `frontend/src/pages/AdminPages.tsx`（S-11 の部分）, `frontend/tests/integration/admin-users.test.tsx`
 
