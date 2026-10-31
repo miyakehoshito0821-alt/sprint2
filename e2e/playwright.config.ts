@@ -16,6 +16,8 @@ const env = (extra: Record<string, string>) => ({
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
+  // The visual match has its own configuration and is run by hand (playwright.visual.config.ts).
+  testIgnore: 'visual/**',
   // The specs share one database and each starts by putting its data back, so they run one by one.
   fullyParallel: false,
   workers: 1,

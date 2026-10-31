@@ -93,10 +93,21 @@ export function AdminMeetingsPage() {
   const me = useMe();
   const meetings = useAdminListMeetings({ query: { enabled: isAdmin(me), retry: false } });
   const [editing, setEditing] = useState<AdminMeeting | null>(null);
+  const [saved, setSaved] = useState(false);
+  const edit = (meeting: AdminMeeting | null) => {
+    setSaved(false);
+    setEditing(meeting);
+  };
 
   return (
     <>
       <PageHeader screen="S-12" title="会議の設定（管理）" sub="ここで扱うのは会議の名前・参加者・状態だけです。議事録・ToDo・原文は、参加者でない会議については表示されません。" />
+      {/* 03 S-12 成功: API-09 の成功 → 「参加者を保存しました。」, on the page because the dialog closes */}
+      {saved && (
+        <Alert data-id="S-12.E-STATE-SUCCESS" severity="success" sx={{ mb: 2 }}>
+          参加者を保存しました。
+        </Alert>
+      )}
       <StateFrame
         screen="S-12"
         loading={isAdmin(me) && meetings.isLoading}
@@ -125,7 +136,7 @@ export function AdminMeetingsPage() {
                     {m.isParticipant ? '参加者' : <Chip data-id="S-12.E-04" data-f="F-04" size="small" icon={<LockOutlined />} label="非参加・中身は非表示" />}
                   </TableCell>
                   <TableCell>
-                    <Button data-id="S-12.E-05" data-f="F-05" size="small" variant="outlined" onClick={() => setEditing(m)}>
+                    <Button data-id="S-12.E-05" data-f="F-05" size="small" variant="outlined" onClick={() => edit(m)}>
                       参加者を設定
                     </Button>
                   </TableCell>
@@ -135,11 +146,22 @@ export function AdminMeetingsPage() {
           </Table>
         </Paper>
       </StateFrame>
-      <Dialog open={!!editing} onClose={() => setEditing(null)} fullWidth maxWidth="sm" data-id="S-12.E-10">
+      <Dialog open={!!editing} onClose={() => edit(null)} fullWidth maxWidth="sm" data-id="S-12.E-10">
         <DialogTitle>{editing?.name} の参加者</DialogTitle>
-        <DialogContent>{editing && <ParticipantEditor screen="S-12" meeting={editing} onSaved={() => setEditing(null)} />}</DialogContent>
+        <DialogContent>
+          {editing && (
+            <ParticipantEditor
+              screen="S-12"
+              meeting={editing}
+              onSaved={() => {
+                setEditing(null);
+                setSaved(true);
+              }}
+            />
+          )}
+        </DialogContent>
         <DialogActions>
-          <Button onClick={() => setEditing(null)}>閉じる</Button>
+          <Button onClick={() => edit(null)}>閉じる</Button>
         </DialogActions>
       </Dialog>
     </>

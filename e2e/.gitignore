@@ -2,3 +2,7 @@ node_modules
 # Playwright output (07 §0.2: the report is kept as a CI artifact, not committed)
 playwright-report
 test-results
+# The agreed mock, taken out of git by visual/serve-mock.sh
+.mock-agreed
+# The visual match screenshots and their page (07 §4b): judged, then recorded in 07 §5
+visual/out
