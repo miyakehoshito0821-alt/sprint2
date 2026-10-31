@@ -94,6 +94,140 @@
         "title": "AiExtractionUpdate",
         "type": "object"
       },
+      "CandidateIn": {
+        "properties": {
+          "aiAssigneeUnconfirmed": {
+            "title": "Aiassigneeunconfirmed",
+            "type": "boolean"
+          },
+          "aiDueUnconfirmed": {
+            "title": "Aidueunconfirmed",
+            "type": "boolean"
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigneeid"
+          },
+          "content": {
+            "maxLength": 2000,
+            "title": "Content",
+            "type": "string"
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueon"
+          },
+          "excludedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excludedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "todo",
+              "open"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "ai",
+              "manual"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "content",
+          "assigneeId",
+          "dueOn",
+          "aiAssigneeUnconfirmed",
+          "aiDueUnconfirmed",
+          "source",
+          "excludedAt"
+        ],
+        "title": "CandidateIn",
+        "type": "object"
+      },
+      "ConfirmSession": {
+        "description": "API-20. The order of `candidates` becomes the items' position.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateIn"
+            },
+            "maxItems": 300,
+            "title": "Candidates",
+            "type": "array"
+          },
+          "heldOn": {
+            "format": "date",
+            "title": "Heldon",
+            "type": "string"
+          },
+          "participantIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Participantids",
+            "type": "array"
+          },
+          "rawText": {
+            "maxLength": 50000,
+            "title": "Rawtext",
+            "type": "string"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "title": "Sessionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "heldOn",
+          "participantIds",
+          "rawText",
+          "candidates"
+        ],
+        "title": "ConfirmSession",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -362,6 +496,20 @@
           "newPassword"
         ],
         "title": "PasswordChange",
+        "type": "object"
+      },
+      "SessionCreated": {
+        "properties": {
+          "sessionId": {
+            "format": "uuid",
+            "title": "Sessionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "title": "SessionCreated",
         "type": "object"
       },
       "UserRef": {
@@ -709,6 +857,54 @@
           }
         },
         "summary": "Put Participants"
+      }
+    },
+    "/api/v1/meetings/{meetingId}/sessions/confirmed": {
+      "post": {
+        "operationId": "confirmSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-MEETING-ENDED, E-ALREADY-CREATED"
+          }
+        },
+        "summary": "Post Confirmed Session"
       }
     },
     "/api/v1/settings/ai-extraction": {

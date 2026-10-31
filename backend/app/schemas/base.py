@@ -42,6 +42,9 @@ def _not_blank(value: str) -> str:
 # the same as char_length in the database and `[...text].length` in the browser.
 TrimmedStr = Annotated[str, BeforeValidator(_strip), AfterValidator(_not_blank)]
 
+# An excluded candidate's content: trimmed like any content, but it may be left blank (04 T-11).
+StrippedStr = Annotated[str, BeforeValidator(_strip)]
+
 # Passwords and the login address: kept as sent, but empty counts as missing (rule "required").
 RequiredStr = Annotated[str, AfterValidator(_not_blank)]
 

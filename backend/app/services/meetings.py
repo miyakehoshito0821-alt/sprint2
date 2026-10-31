@@ -3,12 +3,14 @@
 import datetime
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
-from app.models import Meeting, MeetingParticipant, User
+from app.clock import today_in_tokyo
+from app.models import Item, Meeting, MeetingParticipant, User
 
 # 05 §1 Q25: names in Japanese collation order (PostgreSQL's ICU collation).
 JA = "ja-x-icu"
@@ -59,22 +61,52 @@ def participants(session: Session, meeting_id: uuid.UUID) -> Sequence[User]:
     ).all()
 
 
-def my_meetings(session: Session, user: User) -> Sequence[tuple[Meeting, int]]:
-    """API-06 steps 2–4: the meetings the user is in, with their participant count.
-    The ToDo / open-item counts need T-10, which arrives in task 17."""
+# 04 T-10 表示に使う計算値: 未完了 is a ToDo not done.
+OPEN_TODO = and_(Item.kind == "todo", Item.progress != "done")
+
+
+@dataclass(frozen=True)
+class MeetingCounts:
+    meeting: Meeting
+    participants: int
+    open_todos: int
+    overdue_todos: int
+    unresolved_open_items: int
+
+
+def my_meetings(session: Session, user: User, now: datetime.datetime) -> list[MeetingCounts]:
+    """API-06 steps 2–4: the meetings the user is in, with the counts for their cards, in one
+    query (Q20). Overdue is due before today in Asia/Tokyo (R-14-2)."""
     mine = select(MeetingParticipant.meeting_id).where(MeetingParticipant.user_id == user.id)
-    counts = (
+    people = (
         select(MeetingParticipant.meeting_id, func.count().label("n"))
         .group_by(MeetingParticipant.meeting_id)
         .subquery()
     )
+    items = (
+        select(
+            Item.meeting_id,
+            func.count().filter(OPEN_TODO).label("open_todos"),
+            func.count().filter(OPEN_TODO, Item.due_on < today_in_tokyo(now)).label("overdue"),
+            func.count().filter(Item.kind == "open", Item.resolved.is_(False)).label("unresolved"),
+        )
+        .group_by(Item.meeting_id)
+        .subquery()
+    )
     rows = session.execute(
-        select(Meeting, counts.c.n)
-        .join(counts, counts.c.meeting_id == Meeting.id)
+        select(
+            Meeting,
+            people.c.n,
+            func.coalesce(items.c.open_todos, 0),
+            func.coalesce(items.c.overdue, 0),
+            func.coalesce(items.c.unresolved, 0),
+        )
+        .join(people, people.c.meeting_id == Meeting.id)
+        .outerjoin(items, items.c.meeting_id == Meeting.id)
         .where(Meeting.id.in_(mine))
         .order_by(Meeting.name.collate(JA), Meeting.created_at)
-    ).all()
-    return [(meeting, n) for meeting, n in rows]
+    )
+    return [MeetingCounts(*row) for row in rows]
 
 
 def all_meetings(session: Session) -> Sequence[Meeting]:
@@ -91,6 +123,28 @@ def _check_users(session: Session, ids: Sequence[uuid.UUID], kept: set[uuid.UUID
         raise _invalid("unknown_user")
     if any(not found[i].is_active and i not in kept for i in ids):
         raise _invalid("inactive_user")
+
+
+def _check_no_open_todos(session: Session, meeting_id: uuid.UUID, removed: set[uuid.UUID]) -> None:
+    """API-09 step 4 (R-04-3, R-04-4): nobody who is assigned an open ToDo of the meeting may be
+    removed. The details give each person's count, never the ToDo items themselves."""
+    if not removed:
+        return
+    rows = session.execute(
+        select(User.id, User.name, func.count())
+        .join(Item, Item.assignee_id == User.id)
+        .where(Item.meeting_id == meeting_id, OPEN_TODO, User.id.in_(removed))
+        .group_by(User.id, User.name)
+        .order_by(User.name.collate(JA), User.id)
+    )
+    details = [{"userId": str(i), "name": name, "openTodoCount": n} for i, name, n in rows]
+    if details:
+        raise ApiError(
+            409,
+            "E-PARTICIPANT-HAS-OPEN-TODOS",
+            "a removed participant has open ToDo items",
+            details,
+        )
 
 
 def create_meeting(
@@ -128,9 +182,9 @@ def replace_participants(
         )
     )
     _check_users(session, participant_ids, kept=current)
-    # Step 4, E-PARTICIPANT-HAS-OPEN-TODOS, needs the items table (T-10): added in task 17.
-    # Step 6. The same set (step 5) deletes and adds nothing, so no row changes (Q27).
     wanted = set(participant_ids)
+    _check_no_open_todos(session, meeting_id, current - wanted)
+    # Step 6. The same set (step 5) deletes and adds nothing, so no row changes (Q27).
     session.execute(
         delete(MeetingParticipant).where(
             MeetingParticipant.meeting_id == meeting_id,

@@ -1,6 +1,7 @@
 """F-04 アクセス制御・F-05 会議体と参加者 against the database (07 §2.4 TC-04-*, §2.5 TC-05-*,
-TC-U-06). The cases on ToDo items (TC-04-01's sessions, TC-04-06, TC-04-08, TC-04-09) need T-07
-and T-10 and are added with them (tasks 17 and 22). Passwords are fictional test values (N-08).
+TC-U-06). The ToDo items are confirmed through API-20; the operations that read sessions and
+items (TC-04-01's and TC-04-02's sessions, API-25 in TC-04-08) are added with them (tasks 19 and
+22). Passwords are fictional test values (N-08).
 """
 
 import uuid
@@ -12,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from tests.api_client import FETCH, As
+from tests.api_client import FETCH, As, Clock, candidate, confirm, todo
 from tests.seed import SeedBase
 
 
@@ -244,12 +245,114 @@ def test_pm_cannot_manage_a_meeting_they_are_not_in(
     assert replace(as_("U2"), uuid.uuid4(), [seed.users["U2"]]).json() == FORBIDDEN
 
 
-def test_removed_participant_loses_the_meeting(as_: As, seed: SeedBase) -> None:
-    # TC-04-08, the API-09 → API-07 part (AC-04-6)
-    m3 = seed.meetings["M3"]
-    assert replace(as_("U1"), m3, [seed.users[k] for k in ["U1", "U3", "U8"]]).status_code == 200
+def test_participant_with_open_todos_cannot_be_removed(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # TC-04-06 (R-04-3, R-04-4): a PM in the meeting, and an administrator outside it
+    u, m3 = seed.users, seed.meetings["M3"]
+    confirm(as_("U1"), m3, [todo(u["U2"], "社外秘の作業A"), todo(u["U2"], "社外秘の作業B")])
+    without_u2 = [u[k] for k in ["U1", "U3", "U8"]]
 
+    answers = [replace(as_(who), m3, without_u2) for who in ["U1", "U6"]]
+
+    for answer in answers:
+        assert answer.status_code == 409
+        assert answer.json() == {
+            "error": {
+                "code": "E-PARTICIPANT-HAS-OPEN-TODOS",
+                "message": "a removed participant has open ToDo items",
+                "details": [{"userId": str(u["U2"]), "name": "佐藤 健太", "openTodoCount": 2}],
+            }
+        }
+        assert "社外秘" not in answer.text
+    assert members(db, m3) == {u[k] for k in ["U1", "U2", "U3", "U8"]}
+
+
+def test_every_removed_participant_with_open_todos_is_listed(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # One line per person (03 E-PARTICIPANTS-ERROR), in name order; done ToDo items not counted
+    u, m3 = seed.users, seed.meetings["M3"]
+    confirm(as_("U1"), m3, [todo(u["U2"]), todo(u["U3"]), todo(u["U3"]), todo(u["U8"])])
+    db.execute(text("UPDATE items SET progress = 'done' WHERE assignee_id = :u"), {"u": u["U8"]})
+
+    response = replace(as_("U1"), m3, [u["U1"]])
+
+    assert response.json()["error"]["details"] == [
+        {"userId": str(u["U3"]), "name": "佐藤 めぐみ", "openTodoCount": 2},
+        {"userId": str(u["U2"]), "name": "佐藤 健太", "openTodoCount": 1},
+    ]
+
+
+def test_removed_participant_loses_the_meeting(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-04-08 (AC-04-6). The reassignment is API-25 in task 22; here it is set directly.
+    u, m3 = seed.users, seed.meetings["M3"]
+    confirm(as_("U1"), m3, [todo(u["U2"], "A"), todo(u["U2"], "B")])
+    db.execute(
+        text("UPDATE items SET assignee_id = :to WHERE assignee_id = :from"),
+        {"to": u["U3"], "from": u["U2"]},
+    )
+
+    assert replace(as_("U1"), m3, [u[k] for k in ["U1", "U3", "U8"]]).status_code == 200
+
+    assert members(db, m3) == {u[k] for k in ["U1", "U3", "U8"]}
     assert as_("U2").get(f"/api/v1/meetings/{m3}").json() == FORBIDDEN
+
+
+def test_participant_with_only_done_todos_can_be_removed(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # TC-04-09 (AC-04-7): the done ToDo keeps its assignee
+    u, m3 = seed.users, seed.meetings["M3"]
+    confirm(as_("U1"), m3, [todo(u["U2"], "済んだ作業")])
+    db.execute(text("UPDATE items SET progress = 'done'"))
+
+    assert replace(as_("U1"), m3, [u[k] for k in ["U1", "U3", "U8"]]).status_code == 200
+
+    assignee = db.execute(text("SELECT assignee_id FROM items WHERE content = '済んだ作業'"))
+    assert assignee.scalar_one() == u["U2"]
+
+
+def test_my_meetings_count_open_overdue_and_unresolved(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # API-06 step 3 (S-04.E-02): today is 2026-10-19 in Asia/Tokyo (07 §0.3)
+    u, m3 = seed.users, seed.meetings["M3"]
+    client = as_("U1")
+    confirm(
+        client,
+        m3,
+        [
+            todo(u["U2"], "期限切れ", dueOn="2026-10-18"),
+            todo(u["U2"], "今日が期限", dueOn="2026-10-19"),
+            todo(u["U3"], "期限なし"),
+            todo(u["U3"], "完了", dueOn="2026-10-01"),
+            candidate("open", "未解決"),
+            candidate("open", "解決済み"),
+            candidate("decision", "決定"),
+        ],
+    )
+    db.execute(text("UPDATE items SET progress = 'done' WHERE content = '完了'"))
+    db.execute(text("UPDATE items SET resolved = true WHERE content = '解決済み'"))
+    # 2026-10-19T14:59Z is still the 19th in Tokyo; 15:00Z is the 20th
+    clock.now = clock.now.replace(hour=14, minute=59)
+
+    counts = {m["name"]: m for m in client.get("/api/v1/meetings").json()["meetings"]}
+
+    assert counts["通知告知打ち合わせ"] | {"id": None} == {
+        "id": None,
+        "name": "通知告知打ち合わせ",
+        "endedAt": None,
+        "participantCount": 4,
+        "openTodoCount": 3,
+        "overdueTodoCount": 1,
+        "unresolvedOpenCount": 1,
+    }
+    assert counts["プロダクト定例"]["openTodoCount"] == 0
+
+    clock.now = clock.now.replace(hour=15, minute=0)
+    meetings = client.get("/api/v1/meetings").json()["meetings"]
+    assert {m["name"]: m["overdueTodoCount"] for m in meetings}["通知告知打ち合わせ"] == 2
 
 
 def test_first_login_user_cannot_use_meetings(as_: As, db: Connection, seed: SeedBase) -> None:
