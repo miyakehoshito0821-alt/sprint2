@@ -10,14 +10,15 @@ import type { ConfirmSession, ExtractedCandidate, Meeting } from '../../src/api/
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
+/** A test that walks a whole screen flow; it can pass 5 seconds when every file runs in parallel. */
+const LONG_FLOW_MS = 15_000;
+
 /** Typing a whole text key by key is slow; the content is pasted into the focused field. */
 async function fill(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
   await user.click(field);
   await user.paste(text);
 }
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
 
 const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
 const takahashi = { id: id(8), name: '高橋 彩', isActive: true };
@@ -131,7 +132,7 @@ describe('S-08', () => {
       ['todo', '見積もりを作る', takahashi.id, 'manual', null],
       ['open', '通知の文面', null, 'manual', null],
     ]);
-  });
+  }, LONG_FLOW_MS);
 
   it('offers only the active participants as assignees (TC-09-03)', async () => {
     given();

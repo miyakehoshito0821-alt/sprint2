@@ -4,7 +4,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Item, ItemUpdate, Meeting, MeetingItemsResponse, MyTodo, UserRef } from '../../src/api/generated/model';
 import { MeetingPage } from '../../src/pages/MeetingPage';
 import { MyTodosPage } from '../../src/pages/MyTodosPage';
@@ -12,8 +12,6 @@ import { SessionDetailPage } from '../../src/pages/SessionDetailPage';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
 
 const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
 const kentaRef: UserRef = { id: kenta.id, name: kenta.name, isActive: true };

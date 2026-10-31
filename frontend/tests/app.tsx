@@ -1,16 +1,15 @@
 // The app frame for screen integration tests: S-01, AppLayout (NAV) and the screens already on the
 // generated client (S-02, S-04, S-06, S-07, S-08, S-11, S-12, S-13), on a memory router with the app's query client (401 → S-01, 403 E-PASSWORD-CHANGE-REQUIRED → S-02).
-// Test files that use it mock '../../src/mock/samples' (see login.test.tsx).
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { HttpResponse } from 'msw/http';
 import type { ReactElement } from 'react';
-import { createMemoryRouter, Outlet, RouterProvider, useParams } from 'react-router-dom';
+import { createMemoryRouter, Navigate, Outlet, RouterProvider, useParams } from 'react-router-dom';
 import { createQueryClient } from '../src/api/errors';
 import { customFetch } from '../src/api/fetcher';
 import type { Me } from '../src/api/generated/model';
 import { AppLayout } from '../src/components/AppLayout';
-import { useMe } from '../src/mock/session';
+import { useMe } from '../src/api/session';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AdminAiPage, AdminMeetingsPage, AdminUsersPage } from '../src/pages/AdminPages';
 import { MeetingSettingsPage } from '../src/pages/MeetingSettingsPage';
@@ -18,7 +17,6 @@ import { MeetingsPage } from '../src/pages/MeetingsPage';
 import { NewSessionPage } from '../src/pages/NewSessionPage';
 import { PasswordPage } from '../src/pages/PasswordPage';
 import { ReviewSessionPage } from '../src/pages/ReviewSessionPage';
-import { ReviewProvider } from '../src/review/ReviewContext';
 
 export const kenta: Me = {
   id: '0193a000-0000-7000-8000-000000000002',
@@ -57,12 +55,8 @@ export function renderApp(path: string, screens: { s03?: ReactElement; s05?: Rea
   const router = createMemoryRouter(
     [
       {
-        // as in App.tsx: the review context lives inside the router
-        element: (
-          <ReviewProvider>
-            <Outlet />
-          </ReviewProvider>
-        ),
+        // as in App.tsx
+        element: <Outlet />,
         children: [
           { path: '/login', element: <LoginPage /> },
           {
@@ -80,6 +74,8 @@ export function renderApp(path: string, screens: { s03?: ReactElement; s05?: Rea
               { path: '/admin/users', element: <AdminUsersPage /> },
               { path: '/admin/meetings', element: <AdminMeetingsPage /> },
               { path: '/admin/ai', element: <AdminAiPage /> },
+              // as in App.tsx: an unknown path, /search included in Scope 1 (TC-SC-01)
+              { path: '*', element: <Navigate to="/todos" replace /> },
             ],
           },
         ],

@@ -4,7 +4,7 @@ import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGetMeeting } from '../api/generated/endpoints';
 import { ApiError } from '../api/fetcher';
-import { isAdmin, isPm, useMe } from '../mock/session';
+import { isAdmin, isPm, useMe } from '../api/session';
 import { PageHeader } from '../components/AppLayout';
 import { ParticipantEditor } from '../components/ParticipantEditor';
 import { StateFrame } from '../components/StateFrame';
@@ -23,7 +23,7 @@ export function MeetingSettingsPage() {
       <Button data-id="S-06.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}`)} sx={{ mb: 1 }}>
         会議に戻る
       </Button>
-      <StateFrame screen="S-06" loading={allowed && meeting.isLoading} error={allowed ? meeting.error : notAllowed} empty={null} successMessage="設定を保存しました。">
+      <StateFrame screen="S-06" loading={allowed && meeting.isLoading} error={allowed ? meeting.error : notAllowed} empty={null}>
         {meeting.data && (
           <>
             <PageHeader screen="S-06" title={`${meeting.data.meeting.name} の設定`} />

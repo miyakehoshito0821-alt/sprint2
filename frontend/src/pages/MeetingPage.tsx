@@ -10,7 +10,7 @@ import { stateErrorMessage } from '../api/errors';
 import { useGetMeeting, useListMeetingItems, useListSessions, useUpdateItem } from '../api/generated/endpoints';
 import type { MeetingItemsResponse } from '../api/generated/model';
 import { formatDateTime } from '../lib/datetime';
-import { isAdmin, isPm, useMe } from '../mock/session';
+import { isAdmin, isPm, useMe } from '../api/session';
 import { PageHeader } from '../components/AppLayout';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 import { TodoTable } from '../components/TodoTable';

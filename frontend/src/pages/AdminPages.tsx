@@ -2,7 +2,7 @@
 import { Alert, Box, Button, Chip, DialogContentText, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import { useState } from 'react';
-import { isAdmin, useMe } from '../mock/session';
+import { isAdmin, useMe } from '../api/session';
 import { useQueryClient } from '@tanstack/react-query';
 import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
@@ -103,7 +103,6 @@ export function AdminMeetingsPage() {
         error={isAdmin(me) ? meetings.error : forbidden}
         isEmpty={meetings.data?.meetings.length === 0}
         empty={<EmptyNote title="会議はまだありません" body="会議は「会議」メニューの「新しい会議」から作れます。" />}
-        successMessage="参加者を保存しました。"
       >
         <Paper data-id="S-12.E-02" data-f="F-04" sx={{ overflowX: 'auto' }}>
           <Table size="small">
@@ -168,7 +167,7 @@ export function AdminAiPage() {
   return (
     <>
       <PageHeader screen="S-13" title="AI 抽出" />
-      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? setting.error : forbidden} empty={null} successMessage="設定を保存しました。">
+      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? setting.error : forbidden} empty={null}>
         {save.isSuccess && (
           <Alert data-id="S-13.E-STATE-SUCCESS" severity="success" sx={{ mb: 2, maxWidth: 640 }}>
             設定を保存しました。

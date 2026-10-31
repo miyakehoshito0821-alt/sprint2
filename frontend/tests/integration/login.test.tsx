@@ -3,13 +3,9 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
-
-// The mock fixtures (still used by the screens not yet on the API) import docs/samples/, which the
-// test server does not serve. The minutes are not needed here.
-vi.mock('../../src/mock/samples', () => ({ rawText: {} }));
 
 async function submit(email = 'sato.kenta@example.com', password = 'test-only-password') {
   const user = userEvent.setup();
@@ -28,7 +24,7 @@ describe('S-01', () => {
     expect(screen.queryByText(/再発行/)).not.toBeInTheDocument();
   });
 
-  it('logs in with API-01 and opens S-03 as the mock user with the same address', async () => {
+  it('logs in with API-01 and opens S-03 as that user', async () => {
     let body: unknown = null;
     server.use(
       http.post('*/api/v1/auth/login', async ({ request }) => {
@@ -41,7 +37,7 @@ describe('S-01', () => {
 
     await submit();
 
-    expect(await screen.findByText('S-03 佐藤 健太 u2')).toBeInTheDocument();
+    expect(await screen.findByText(`S-03 佐藤 健太 ${kenta.id}`)).toBeInTheDocument();
     expect(body).toEqual({ email: 'sato.kenta@example.com', password: 'test-only-password' });
   });
 

@@ -610,24 +610,26 @@
 
 ---
 
-### - [ ] Task 25: 確認用の部品とモックアダプタを外す
+### - [x] Task 25: 確認用の部品とモックアダプタを外す
 
 **Description:** 03 §3「実装への転記」のとおり、`src/review/`・各画面の `data-review-aid` の要素・`src/mock/fixtures.ts`・`src/mock/adapter.ts`・`src/mock/samples.ts` を取り除く。Scope 1 で Scope 2 の要素が出ないことを確かめる。
 
 **Acceptance criteria:**
-- [ ] `grep -r "data-review-aid\|mock/" frontend/src` が0件
-- [ ] TC-SC-01〜08 がすべて通る（TC-SC-07: Scope 1 の OpenAPI に Scope 2 の操作が無い）
-- [ ] `npm run build` が通り、モックにあった見た目（確認用を除く）は変わらない
+- [x] `grep -r "data-review-aid\|mock/" frontend/src` が0件
+- [x] TC-SC-01〜08 がすべて通る（TC-SC-07: Scope 1 の OpenAPI に Scope 2 の操作が無い）
+- [x] `npm run build` が通り、モックにあった見た目（確認用を除く）は変わらない
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test` と `cd backend && uv run pytest -k scope`
-- [ ] Build succeeds: `cd frontend && npm run build`
+- [x] Tests pass: `cd frontend && npm test` と `cd backend && uv run pytest -k scope`
+- [x] Build succeeds: `cd frontend && npm run build`
 
 **Dependencies:** Task 13, Task 16, Task 21, Task 23, Task 24
 
 **Design references:** 03 §3（実装への転記）, 03 §0（凍結の範囲）, TC-SC-01〜08
 
 - 補足（task 8 から）: モックを外したら、`frontend/Dockerfile` の `docs/samples` のコピーと `Dockerfile.dockerignore` の `!docs/samples/**` も外す
+
+**状況（2026-10-31）:** できた。`src/review/`・`src/mock/`（アダプタ・データ・サンプル・型・ログイン中の利用者の変換）と S-07.E-05（サンプルの原文）を外した。ログイン中の利用者は `src/api/session.ts` が API-03 の `Me` をそのまま渡す。S-10（検索。Scope 2）のルート・画面・NAV.E-03 も外した（TC-SC-01。`/search` は知らない URL として S-03 へ）。`StateFrame` の確認用の状態と、使われていなかった成功の表示（各画面は自分で成功を出している）を外した。TC-SC-01（FE）と TC-SC-07・08 の OpenAPI の確かめ（BE `tests/unit/test_scope.py`）を足した。`frontend/Dockerfile` の `docs/samples` のコピーと `.dockerignore` の例外を外した。ビルドの起点はリポジトリ直下のまま（起点を戻すとデプロイのワークフローが変わるため。変えるなら利用者に確認する）。lint の warning は 0 件。テストの非同期の待ち時間を 3 秒にし、画面の流れを通す2件のテストだけ制限を 15 秒にした（並列で流すと既定の 1 秒・5 秒を超えることがあった）
 
 **Files likely touched:** `frontend/src/App.tsx`, `frontend/src/review/`（削除）, `frontend/src/mock/`（削除）, 確認用の要素を持つ各画面（S-01・S-07・S-08）
 
