@@ -8,8 +8,6 @@ import type { Me, Meeting, UserRef } from '../../src/api/generated/model';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {} }));
 
 const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
 const tanaka: Me = { ...kenta, id: id(1), name: '田中 大輔', email: 'tanaka@example.com', isPm: true };

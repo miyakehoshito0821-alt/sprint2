@@ -4,7 +4,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Exclusion, Item, Meeting, SessionDetail, SessionSummary, UserRef } from '../../src/api/generated/model';
 import { MeetingPage } from '../../src/pages/MeetingPage';
 import { SessionDetailPage } from '../../src/pages/SessionDetailPage';
@@ -17,8 +17,6 @@ async function fill(user: ReturnType<typeof userEvent.setup>, field: HTMLElement
   await user.paste(text);
 }
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
 
 const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
 const takahashi: UserRef = { id: id(8), name: '高橋 彩', isActive: true };
@@ -218,4 +216,4 @@ it('goes from S-05 through S-07 and S-08 to S-09 (J-03-3〜J-03-5)', async () =>
   expect(await screen.findByText('リリース日は11月1日')).toBeInTheDocument();
   expect(router.state.location.pathname).toBe(`/meetings/${m1.id}/sessions/${created}`);
   await waitFor(() => expect(text('S-09.E-02')).toContain('確定: 高橋 彩'));
-});
+}, 15_000); // a whole screen flow (see LONG_FLOW_MS in review-session.test.tsx)

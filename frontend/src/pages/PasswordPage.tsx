@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useChangePassword } from '../api/generated/endpoints';
-import { useMe, useSignedIn } from '../mock/session';
+import { useMe, useSignedIn } from '../api/session';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
 
@@ -52,7 +52,7 @@ export function PasswordPage() {
   return (
     <>
       <PageHeader screen="S-02" title="パスワードの変更" />
-      <StateFrame screen="S-02" empty={null} successMessage="パスワードを変更しました。">
+      <StateFrame screen="S-02" empty={null}>
         <Paper data-id="S-02" component="form" onSubmit={submit} sx={{ p: 3, maxWidth: 480 }}>
           {first && (
             <Alert data-id="S-02.E-01" severity="info" sx={{ mb: 2 }}>

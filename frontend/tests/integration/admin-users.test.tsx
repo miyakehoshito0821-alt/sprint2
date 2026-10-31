@@ -3,13 +3,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { AdminUser, Me } from '../../src/api/generated/model';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
 
 const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
 const ito: Me = { ...kenta, id: id(6), name: '伊藤 翔', email: 'ito@example.com', isAdmin: true };

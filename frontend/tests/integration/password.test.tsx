@@ -3,12 +3,10 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {} }));
 
 const firstLogin = { ...kenta, mustChangePassword: true };
 

@@ -8,7 +8,7 @@ import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useCreateMeeting, useListMyMeetings, useListUsers } from '../api/generated/endpoints';
 import type { MeetingSummary } from '../api/generated/model';
-import { isAdmin, isPm, useApiMe, useMe } from '../mock/session';
+import { isAdmin, isPm, useMe } from '../api/session';
 import { PageHeader } from '../components/AppLayout';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 
@@ -44,7 +44,7 @@ function MeetingCard({ m }: { m: MeetingSummary }) {
 }
 
 function NewMeetingDialog({ onClose }: { onClose: () => void }) {
-  const me = useApiMe();
+  const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const users = useListUsers().data?.users ?? [];

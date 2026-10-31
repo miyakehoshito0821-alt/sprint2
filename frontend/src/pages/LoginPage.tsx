@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useLogin } from '../api/generated/endpoints';
-import { useSignedIn } from '../mock/session';
+import { useSignedIn } from '../api/session';
 
 // S-01 エラー表 (03); anything else is the E-STATE-ERROR wording.
 const messages: Record<string, string> = {

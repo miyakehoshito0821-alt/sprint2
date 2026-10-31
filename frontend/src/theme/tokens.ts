@@ -1,4 +1,4 @@
-// Design tokens for the mock. Every colour, radius and spacing in the UI comes from here.
+// Design tokens agreed on the mock (03 §3). Every colour, radius and spacing in the UI comes from here.
 // Two hues: `ink` (deep teal-blue, primary) and `amber` (attention: overdue / carried over).
 export const tokens = {
   color: {
