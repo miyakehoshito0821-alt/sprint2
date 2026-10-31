@@ -4,10 +4,12 @@ import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import { useState } from 'react';
-import { addUser, ApiError, getAiEnabled, listUsers, reissuePassword, setAiEnabled, setUserActive, toggleRole, updateCallNames } from '../mock/adapter';
+import { addUser, ApiError, listUsers, reissuePassword, setUserActive, toggleRole, updateCallNames } from '../mock/adapter';
 import { isAdmin, useMe, useMockMutation, useMockQuery } from '../mock/session';
 import type { User } from '../mock/types';
-import { useAdminListMeetings } from '../api/generated/endpoints';
+import { useQueryClient } from '@tanstack/react-query';
+import { stateErrorMessage } from '../api/errors';
+import { useAdminListMeetings, useGetAiEnabled, useSetAiEnabled } from '../api/generated/endpoints';
 import type { AdminMeeting } from '../api/generated/model';
 import { PageHeader } from '../components/AppLayout';
 import { ParticipantEditor } from '../components/ParticipantEditor';
@@ -236,20 +238,42 @@ export function AdminMeetingsPage() {
 
 export function AdminAiPage() {
   const me = useMe();
-  const enabled = useMockQuery(['ai'], getAiEnabled);
+  const queryClient = useQueryClient();
+  const setting = useGetAiEnabled({ query: { enabled: isAdmin(me), retry: false } });
+  const enabled = setting.data?.enabled;
   const [asking, setAsking] = useState(false);
-  const set = useMockMutation((on: boolean) => setAiEnabled(me.id, on));
+  const save = useSetAiEnabled();
+  const set = (on: boolean) =>
+    save.mutate(
+      { data: { enabled: on } },
+      {
+        onSuccess: (data) => {
+          queryClient.setQueryData(setting.queryKey, data);
+          setAsking(false);
+        },
+      },
+    );
 
   return (
     <>
       <PageHeader screen="S-13" title="AI 抽出" />
-      <StateFrame screen="S-13" loading={enabled.isLoading} error={isAdmin(me) ? enabled.error : forbidden} empty={null} successMessage="設定を保存しました。">
+      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? setting.error : forbidden} empty={null} successMessage="設定を保存しました。">
+        {save.isSuccess && (
+          <Alert data-id="S-13.E-STATE-SUCCESS" severity="success" sx={{ mb: 2, maxWidth: 640 }}>
+            設定を保存しました。
+          </Alert>
+        )}
+        {save.isError && (
+          <Alert data-id="S-13.E-STATE-ERROR" severity="error" sx={{ mb: 2, maxWidth: 640 }}>
+            {stateErrorMessage}
+          </Alert>
+        )}
         <Paper sx={{ p: 3, maxWidth: 640 }}>
           <FormControlLabel
             data-id="S-13.E-01"
             data-f="F-08"
-            control={<Switch checked={!!enabled.data} onChange={(e) => (e.target.checked ? setAsking(true) : set.mutate(false))} />}
-            label={<Typography sx={{ fontWeight: 700 }}>{enabled.data ? 'AI 抽出は有効です' : 'AI 抽出は無効です（初期状態）'}</Typography>}
+            control={<Switch checked={!!enabled} disabled={save.isPending} onChange={(e) => (e.target.checked ? setAsking(true) : set(false))} />}
+            label={<Typography sx={{ fontWeight: 700 }}>{enabled ? 'AI 抽出は有効です' : 'AI 抽出は無効です（初期状態）'}</Typography>}
           />
           <Typography data-id="S-13.E-02" variant="body2" sx={{ color: 'text.secondary', mt: 1.5 }}>
             有効にすると、取り込みのときに原文が抽出のために外部の AI サービスへ送信されます。無効の間は外部へ送信せず、候補は手で入力します。
@@ -266,7 +290,7 @@ export function AdminAiPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAsking(false)}>やめる</Button>
-          <Button data-id="S-13.E-05" data-f="F-08" variant="contained" color="secondary" onClick={() => set.mutate(true, { onSuccess: () => setAsking(false) })}>
+          <Button data-id="S-13.E-05" data-f="F-08" variant="contained" color="secondary" disabled={save.isPending} onClick={() => set(true)}>
             許可を確認済み・有効にする
           </Button>
         </DialogActions>

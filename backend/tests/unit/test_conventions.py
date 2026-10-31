@@ -4,6 +4,7 @@ camelCase, trimming and character counting (TC-U-17), logging, OpenAPI export.
 A small app is built here with the same handlers and dependencies the real routers use.
 """
 
+import datetime
 import json
 import logging
 import uuid
@@ -19,7 +20,7 @@ from app.api.deps import require_csrf_header
 from app.api.errors import ApiError, install_error_handlers
 from app.export_openapi import write_openapi
 from app.log import JsonFormatter
-from app.schemas.base import ApiModel, TrimmedStr
+from app.schemas.base import ApiModel, TrimmedStr, UtcDatetime
 
 CSRF = {"X-Requested-With": "fetch"}
 
@@ -182,3 +183,15 @@ def test_openapi_documents_400_e_validation_not_422(tmp_path: Path) -> None:
     assert "422" not in login
     assert login["400"] == {"description": "E-VALIDATION"}
     assert "HTTPValidationError" not in spec["components"]["schemas"]
+
+
+def test_datetimes_are_utc_without_fractions() -> None:
+    # 05 §0.1: ISO 8601 in UTC, no fractions of a second
+    class Stamp(ApiModel):
+        at: UtcDatetime
+        maybe: UtcDatetime | None = None
+
+    tokyo = datetime.timezone(datetime.timedelta(hours=9))
+    value = datetime.datetime(2026, 10, 29, 14, 0, 0, 123456, tzinfo=tokyo)
+
+    assert Stamp(at=value).model_dump(mode="json") == {"at": "2026-10-29T05:00:00Z", "maybe": None}

@@ -62,6 +62,38 @@
         "title": "AdminMeetingsResponse",
         "type": "object"
       },
+      "AiExtractionSetting": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "updatedAt"
+        ],
+        "title": "AiExtractionSetting",
+        "type": "object"
+      },
+      "AiExtractionUpdate": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "AiExtractionUpdate",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -677,6 +709,59 @@
           }
         },
         "summary": "Put Participants"
+      }
+    },
+    "/api/v1/settings/ai-extraction": {
+      "get": {
+        "operationId": "getAiEnabled",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiExtractionSetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          }
+        },
+        "summary": "Get Ai Extraction"
+      },
+      "put": {
+        "operationId": "setAiEnabled",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiExtractionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiExtractionSetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Put Ai Extraction"
       }
     },
     "/api/v1/users": {

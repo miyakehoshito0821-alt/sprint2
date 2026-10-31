@@ -12,30 +12,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from tests.api_client import FETCH, login, set_password
-from tests.seed import USERS, SeedBase
-
-EMAILS = {key: email for key, _, email, *_ in USERS}
-NAMES = {key: name for key, name, *_ in USERS}
-
-
-class As:
-    """Logs the client in as one of the SEED-BASE users."""
-
-    def __init__(self, client: TestClient, db: Connection, seed: SeedBase) -> None:
-        self.client, self.db, self.seed = client, db, seed
-
-    def __call__(self, key: str) -> TestClient:
-        password = f"test-only-password-{key}"
-        set_password(self.db, self.seed.users[key], password)
-        self.client.cookies.clear()
-        assert login(self.client, EMAILS[key], password).status_code == 200
-        return self.client
-
-
-@pytest.fixture
-def as_(client: TestClient, db: Connection, seed: SeedBase) -> As:
-    return As(client, db, seed)
+from tests.api_client import FETCH, As
+from tests.seed import SeedBase
 
 
 def create(client: TestClient, name: str, ids: list[Any]) -> httpx2.Response:
