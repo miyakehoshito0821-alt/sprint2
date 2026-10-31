@@ -485,22 +485,24 @@
 
 ---
 
-### - [ ] Task 20: S-07・S-08 の置き換え
+### - [x] Task 20: S-07・S-08 の置き換え
 
 **Description:** S-07（取り込み）と S-08（候補の確認・確定）を、実 API につなぐ。Scope 1 では下書きを保存しないため、S-07 の入力を画面の状態として S-08 に渡し、確定のときに API-20 で開催回を作る（03 S-07・S-08 の Scope による違い）。AI 抽出（API-17）・手入力・確定・離脱の確認を置き換える。
 
 **Acceptance criteria:**
-- [ ] TC-06-*・TC-07-*・TC-09-*・TC-10-*・TC-11-* の結合 FE の行と、TC-SC-04 が通る
-- [ ] AI 抽出が無効でも、手入力で確定まで進める
-- [ ] 確定の二重送信で、E-ALREADY-CREATED から S-09 に移る
+- [x] TC-06-*・TC-07-*・TC-09-*・TC-10-*・TC-11-* の結合 FE の行と、TC-SC-04 が通る
+- [x] AI 抽出が無効でも、手入力で確定まで進める
+- [x] 確定の二重送信で、E-ALREADY-CREATED から S-09 に移る
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
+- [x] Tests pass: `cd frontend && npm test`
 - [ ] Manual check: 手元で `docs/samples/` の原文を貼り、手入力で3件を確定する
 
 **Dependencies:** Task 15, Task 18, Task 19
 
 **Design references:** F-06, F-07, F-09, F-10, F-11, S-07, S-08, API-17, API-20, R-11-8, TC-SC-04, モック `mock-agreed` の S-07・S-08
+
+**状況（2026-10-31）:** できた。S-07 は API を呼ばず、開催日・参加者・原文と、画面で作った開催回の ID を持って S-08 へ移る（ルーターの state）。S-08 は API-07・15・17・20 を使い、確定まで何も保存しない。そのため、開いた時点から E-42「未保存の変更があります」を出し、離れるときは E-60 で確かめる（R-06-7、R-11-8）。取り込んだ入力を持たずに S-08 を開いた（再読込・直接の URL）ときは S-07 へ戻す。抽出は画面でも125秒で打ち切る。FE の行のうち TC-06-06（S-05.E-30）と TC-11-02（S-09）は、S-05・S-09 を置き換える task 21 で足す。**置き換えの途中は、確定後に移る S-09 がまだモックなので「権限なし」になる**（task 21 で直る）。手動の確認（`docs/samples/` の原文を貼り、手入力で3件を確定）は利用者が行なう
 
 **Files likely touched:** `frontend/src/pages/NewSessionPage.tsx`, `frontend/src/pages/ReviewSessionPage.tsx`, `frontend/tests/integration/new-session.test.tsx`, `frontend/tests/integration/review-session.test.tsx`
 
