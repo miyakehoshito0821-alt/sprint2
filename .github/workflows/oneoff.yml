@@ -1,0 +1,71 @@
+# Run FN-02 (initial accounts) or FN-03 (password reset / add a user) once in production (06 §1,
+# §11; 02 §6 #14). Only the operator (担当 B) may run it, from main:
+#   1. put the input JSON as the SecureString /salt-sprint2/prod/oneoff/initial-users or .../user-admin
+#   2. run this workflow
+#   3. delete the parameter right after
+# The input holds temporary passwords; it never passes through GitHub. The task reads it from SSM.
+#
+# Repository variables: AWS_DEPLOY_ROLE_ARN, OPERATOR_GITHUB_LOGIN (the operator's GitHub login).
+name: One-off task
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: FN-02 initial-users / FN-03 user-admin
+        required: true
+        type: choice
+        options:
+          - initial-users
+          - user-admin
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+  CLUSTER: salt-sprint2-prod
+  SERVICE: salt-sprint2-prod-app
+
+jobs:
+  oneoff:
+    name: one-off (${{ inputs.task }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check who runs it and from where
+        env:
+          ACTOR: ${{ github.actor }}
+          OPERATOR: ${{ vars.OPERATOR_GITHUB_LOGIN }}
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          REF: ${{ github.ref }}
+        run: |
+          [ -n "$OPERATOR" ] || { echo "::error::repository variable OPERATOR_GITHUB_LOGIN is not set"; exit 1; }
+          [ "$ACTOR" = "$OPERATOR" ] || { echo "::error::only the operator may run FN-02 / FN-03 (06 §1)"; exit 1; }
+          [ "$REF" = refs/heads/main ] || { echo "::error::run this workflow from main"; exit 1; }
+          [ -n "$ROLE" ] || { echo "::error::repository variable AWS_DEPLOY_ROLE_ARN is not set"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run ${{ inputs.task }}
+        env:
+          FAMILY: salt-sprint2-prod-${{ inputs.task }}
+        run: sh scripts/deploy/run-oneoff.sh "$CLUSTER" "$SERVICE" "$FAMILY" current
+
+      - name: Reminder
+        if: always()
+        env:
+          TASK: ${{ inputs.task }}
+        run: echo "::notice::Delete /salt-sprint2/prod/oneoff/$TASK from SSM now (06 §4)."

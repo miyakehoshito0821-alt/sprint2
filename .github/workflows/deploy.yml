@@ -73,7 +73,7 @@ jobs:
       - name: Migrate (FN-01)
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.BACKEND_REPOSITORY }}:${{ github.sha }}
-        run: sh scripts/deploy/migrate.sh "$CLUSTER" "$SERVICE" "$MIGRATE_FAMILY" "$IMAGE"
+        run: sh scripts/deploy/run-oneoff.sh "$CLUSTER" "$SERVICE" "$MIGRATE_FAMILY" "$IMAGE"
 
       # Steps 4–5
       - name: Update the service

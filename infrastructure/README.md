@@ -66,3 +66,19 @@ The roles trust the repository's immutable OIDC `sub`
 CD registers new task definition revisions outside Terraform, so set the
 image tags in `terraform.tfvars` to the running SHA before every `apply`
 (see "Before every apply").
+
+## One-off tasks FN-02 / FN-03
+
+Run them with the "One-off task" workflow (`.github/workflows/oneoff.yml`)
+from `main`. Only the GitHub login in the repository variable
+`OPERATOR_GITHUB_LOGIN` may start it. Steps (06 §11):
+
+1. Put the input JSON as a SecureString:
+   `aws ssm put-parameter --type SecureString --name /salt-sprint2/prod/oneoff/initial-users --value file://input.json`
+   (or `.../user-admin` for FN-03). Keep `input.json` out of the repository.
+2. Run the workflow and choose `initial-users` or `user-admin`.
+3. Delete the parameter right after:
+   `aws ssm delete-parameter --name /salt-sprint2/prod/oneoff/initial-users`
+
+The task runs the backend image the service runs now. Without the parameter
+the task cannot start, so nothing is written.
