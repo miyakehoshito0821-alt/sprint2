@@ -49,7 +49,8 @@ Another tag rolls the service to that image.
 - RDS keeps automated backups for 1 day: the Free Plan account refuses more
   (ADR-007).
 - The monthly budget (06 §9) is not managed here: the `sprint2` user is denied
-  `budgets:ModifyBudget`, so the course administrator creates it (ADR-007).
+  `budgets:ModifyBudget`; the course operators manage the budgets of the
+  accounts centrally (ADR-007).
 - RDS has deletion protection; `terraform destroy` is run by hand by the
   operator only (06 §9).
 
