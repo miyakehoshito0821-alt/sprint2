@@ -1,8 +1,8 @@
 import { CssBaseline, ThemeProvider } from '@mui/material';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
+import { createQueryClient } from './api/errors';
 import { AppLayout } from './components/AppLayout';
-import { AuthProvider } from './mock/session';
 import { AdminAiPage, AdminMeetingsPage, AdminUsersPage } from './pages/AdminPages';
 import { LoginPage } from './pages/LoginPage';
 import { MeetingPage } from './pages/MeetingPage';
@@ -17,8 +17,6 @@ import { SessionDetailPage } from './pages/SessionDetailPage';
 import { ReviewProvider } from './review/ReviewContext';
 import { ReviewMenu } from './review/ReviewMenu';
 import { theme } from './theme/theme';
-
-const queryClient = new QueryClient();
 
 function Root() {
   return (
@@ -58,14 +56,15 @@ const router = createBrowserRouter([
   },
 ]);
 
+// 401 from any API call → S-01 (R-01-5)
+const queryClient = createQueryClient(() => void router.navigate('/login', { replace: true }));
+
 export default function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <RouterProvider router={router} />
-        </AuthProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </ThemeProvider>
   );

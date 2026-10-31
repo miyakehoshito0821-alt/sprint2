@@ -9,7 +9,7 @@ import { StateFrame } from '../components/StateFrame';
 
 export function PasswordPage() {
   const me = useMe();
-  const { setUser } = useAuth();
+  const { passwordChanged } = useAuth();
   const navigate = useNavigate();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -22,7 +22,7 @@ export function PasswordPage() {
     setError(null);
     try {
       await changePassword(me.id, current, next);
-      setUser({ ...me, mustChangePassword: false });
+      passwordChanged();
       if (first) navigate('/todos');
       else setDone(true);
     } catch (err) {

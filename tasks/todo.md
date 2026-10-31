@@ -283,17 +283,17 @@
 
 ---
 
-### - [ ] Task 12: F-01 ログイン・ログアウト（FE）
+### - [x] Task 12: F-01 ログイン・ログアウト（FE）
 
 **Description:** S-01 のログインと NAV のログアウト、ログイン状態の確認（API-03）を生成クライアントに置き換える。401 を受けたら S-01 に移す仕組みを共通部に置く。
 
 **Acceptance criteria:**
-- [ ] TC-01-* の結合 FE の行が通る（エラー文言は 03 S-01 のとおり）
-- [ ] どの画面でも、401 を受けたら S-01 に移る
+- [x] TC-01-* の結合 FE の行が通る（エラー文言は 03 S-01 のとおり）
+- [x] どの画面でも、401 を受けたら S-01 に移る
 - [ ] 手元で、SEED のアカウントでログインとログアウトができる
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test`
+- [x] Tests pass: `cd frontend && npm test`
 - [ ] Manual check: `npm run dev` で S-01 → S-03 → ログアウト
 
 **Dependencies:** Task 5, Task 11
@@ -301,6 +301,8 @@
 **Design references:** F-01, S-01, NAV, API-01〜03, 05 §0.6（E-UNAUTHORIZED・E-LOGIN-FAILED・E-LOGIN-LOCKED）, TC-01-*, モック `mock-agreed` の S-01
 
 **Files likely touched:** `frontend/src/pages/LoginPage.tsx`, `frontend/src/mock/session.tsx`（実 API の認証状態へ置き換え）, `frontend/src/components/AppLayout.tsx`, `frontend/src/api/errors.ts`, `frontend/tests/integration/login.test.tsx`
+
+**状況（2026-10-31）:** 実装とテストはできた。手元で、使い捨ての DB に FN-02 で1名を入れ、Vite の中継を通して API-01 → API-03 → API-02 → API-03 が 401 になることを確かめた。ブラウザでの手動の確認（下の2つ）は利用者が行なう。置き換えの途中は、まだモックの画面に、同じメールアドレスのモックの利用者を渡す（task 25 で外す）。確認用メニューの利用者の切替と S-01 の確認用の欄は、実 API のログインでは動かないため、この task で外した（2026-10-31 利用者が判断）。初回ログインの利用者は、task 13 まで S-02 がモックのままなので、再読み込みすると S-02 に戻る
 
 **Estimated scope:** M
 

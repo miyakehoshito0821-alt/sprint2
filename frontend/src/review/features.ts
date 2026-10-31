@@ -27,10 +27,3 @@ export const features: { id: string; name: string; scope: 1 | 2; where: string }
   { id: 'F-25', name: '一覧の絞り込み', scope: 2, where: 'S-05「タスク状況」の担当者・進捗／S-10 の会議・期間' },
   { id: 'F-26', name: '持ち越し回数の表示', scope: 2, where: '一覧の「持ち越し n 回」バッジ' },
 ];
-
-export const reviewUsers = [
-  { userId: 'u3', label: 'メンバー', note: '佐藤 めぐみ（通知告知打ち合わせにも参加）' },
-  { userId: 'u8', label: '議事録の担当', note: '高橋 彩（メンバー。今回の取り込み係）' },
-  { userId: 'u1', label: 'PM', note: '田中 大輔' },
-  { userId: 'u6', label: 'システム管理者', note: '伊藤 翔（通知告知打ち合わせの参加者ではない）' },
-];

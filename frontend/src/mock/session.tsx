@@ -1,41 +1,47 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+// The login state comes from the API (API-03 getUser, 05 §0.2). Screens not yet moved to the
+// generated client still read the mock fixtures by the mock user ids, so until task 25 useMe() hands
+// them the mock user with the same e-mail address, carrying the real name, roles and
+// mustChangePassword.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isUnauthorized } from '../api/errors';
+import { getGetUserQueryKey, useGetUser } from '../api/generated/endpoints';
+import type { Me, MeResponse } from '../api/generated/model';
+import { users as mockUsers } from './fixtures';
 import type { User } from './types';
 
-interface AuthState {
-  user: User | null;
-  setUser: (u: User | null) => void;
+export function toScreenUser(me: Me): User {
+  const mock = mockUsers.find((u) => u.email === me.email);
+  const roles: User['roles'] = [...(me.isPm ? (['pm'] as const) : []), ...(me.isAdmin ? (['admin'] as const) : [])];
+  return {
+    ...(mock ?? { id: me.id, email: me.email, active: true, callNames: [] }),
+    name: me.name,
+    roles,
+    mustChangePassword: me.mustChangePassword,
+  };
 }
 
-const AuthContext = createContext<AuthState | null>(null);
-
-const KEY = 'mock-session-user';
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUserState] = useState<User | null>(() => {
-    try {
-      const raw = sessionStorage.getItem(KEY);
-      return raw ? (JSON.parse(raw) as User) : null;
-    } catch {
-      return null;
-    }
-  });
-  const setUser = (u: User | null) => {
-    setUserState(u);
-    try {
-      if (u) sessionStorage.setItem(KEY, JSON.stringify(u));
-      else sessionStorage.removeItem(KEY);
-    } catch {
-      // sessionStorage unavailable: the mock still works for this tab
-    }
-  };
-  return <AuthContext.Provider value={{ user, setUser }}>{children}</AuthContext.Provider>;
+/** Store API-01's answer as the current user, without asking API-03 (S-01 is not logged in). */
+export function useSignedIn() {
+  const queryClient = useQueryClient();
+  return (data: MeResponse) => queryClient.setQueryData(getGetUserQueryKey(), data);
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('AuthProvider missing');
-  return ctx;
+  const query = useGetUser({ query: { retry: false } });
+  const signedIn = useSignedIn();
+  const signedOut = isUnauthorized(query.error);
+  const user = query.data && !signedOut ? toScreenUser(query.data.user) : null;
+  return {
+    user,
+    /** Still asking API-03 whether the login state is valid. */
+    checking: query.isPending,
+    /** API-03 failed for a reason other than 401 (E-STATE-ERROR). */
+    failed: !!query.error && !signedOut,
+    /** S-02 on the mock adapter (until task 13): clear the flag the server will clear. */
+    passwordChanged: () => {
+      if (query.data) signedIn({ user: { ...query.data.user, mustChangePassword: false } });
+    },
+  };
 }
 
 export function useMe() {
