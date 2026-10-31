@@ -11,6 +11,12 @@ import { SessionDetailPage } from '../../src/pages/SessionDetailPage';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
+/** Typing a whole text key by key is slow; the content is pasted into the focused field. */
+async function fill(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
+  await user.click(field);
+  await user.paste(text);
+}
+
 // See login.test.tsx.
 vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
 
@@ -205,7 +211,7 @@ it('goes from S-05 through S-07 and S-08 to S-09 (J-03-3〜J-03-5)', async () =>
   await user.paste('田中: リリース日は11月1日にします。');
   await user.click(screen.getByRole('button', { name: '取り込んで候補の確認へ' }));
   await user.click(await screen.findByRole('button', { name: '決定事項の候補を追加' }));
-  await user.type(screen.getByLabelText(/内容/), 'リリース日は11月1日');
+  await fill(user, screen.getByLabelText(/内容/), 'リリース日は11月1日');
   await user.click(screen.getByRole('button', { name: '確定する' }));
 
   expect(await screen.findByRole('heading', { name: '10/20（火） の開催回' })).toBeInTheDocument();

@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "ActiveUpdate": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "ActiveUpdate",
+        "type": "object"
+      },
       "AdminMeeting": {
         "properties": {
           "endedAt": {
@@ -60,6 +73,79 @@
           "meetings"
         ],
         "title": "AdminMeetingsResponse",
+        "type": "object"
+      },
+      "AdminUser": {
+        "description": "mustChangePassword is S-11's 「有効（初回ログイン前）」 (03); added to 05 in task 24.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isActive": {
+            "title": "Isactive",
+            "type": "boolean"
+          },
+          "isAdmin": {
+            "title": "Isadmin",
+            "type": "boolean"
+          },
+          "isPm": {
+            "title": "Ispm",
+            "type": "boolean"
+          },
+          "mustChangePassword": {
+            "title": "Mustchangepassword",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "isPm",
+          "isAdmin",
+          "isActive",
+          "mustChangePassword"
+        ],
+        "title": "AdminUser",
+        "type": "object"
+      },
+      "AdminUserResponse": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AdminUser"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "title": "AdminUserResponse",
+        "type": "object"
+      },
+      "AdminUsersResponse": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUser"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "title": "AdminUsersResponse",
         "type": "object"
       },
       "AiExtractionSetting": {
@@ -1325,6 +1411,82 @@
           }
         },
         "summary": "Get Admin Meetings"
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "adminListUsers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Get Users"
+      }
+    },
+    "/api/v1/admin/users/{userId}/active": {
+      "put": {
+        "operationId": "setUserActive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "404": {
+            "description": "E-NOT-FOUND"
+          },
+          "409": {
+            "description": "E-LAST-ADMIN"
+          }
+        },
+        "summary": "Put Active"
       }
     },
     "/api/v1/auth/login": {

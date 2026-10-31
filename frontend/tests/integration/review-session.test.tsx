@@ -10,6 +10,12 @@ import type { ConfirmSession, ExtractedCandidate, Meeting } from '../../src/api/
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
+/** Typing a whole text key by key is slow; the content is pasted into the focused field. */
+async function fill(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
+  await user.click(field);
+  await user.paste(text);
+}
+
 // See login.test.tsx.
 vi.mock('../../src/mock/samples', () => ({ rawText: {}, pasteSamples: [] }));
 
@@ -100,13 +106,13 @@ describe('S-08', () => {
     const { router, user, sessionId } = await openReview();
 
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), 'リリースは11月1日');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), 'リリースは11月1日');
     await user.click(addButton('ToDo'));
     const todo = cards()[1];
-    await user.type(within(todo).getByLabelText(/内容/), '見積もりを作る');
+    await fill(user, within(todo).getByLabelText(/内容/), '見積もりを作る');
     await chooseAssignee(user, todo, '高橋 彩');
     await user.click(addButton('未決事項'));
-    await user.type(within(cards()[2]).getByLabelText(/内容/), '通知の文面');
+    await fill(user, within(cards()[2]).getByLabelText(/内容/), '通知の文面');
     await user.click(confirmButton());
 
     expect(await screen.findByText(`S-09 ${sessionId}`)).toBeInTheDocument();
@@ -231,7 +237,7 @@ describe('S-08', () => {
     expect(screen.getByRole('button', { name: 'AI で抽出する' })).toBeDisabled();
     expect(document.querySelector('[data-id="S-08.E-SEND"]')?.textContent).toContain('原文は外部へは送信しません');
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '決定');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
     await user.click(confirmButton());
 
     await screen.findByText(/^S-09/);
@@ -243,7 +249,7 @@ describe('S-08', () => {
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
     const card = cards()[0];
-    await user.type(within(card).getByLabelText(/内容/), '見積もりを作る');
+    await fill(user, within(card).getByLabelText(/内容/), '見積もりを作る');
 
     await user.click(within(card).getByRole('combobox', { name: '種類' }));
     await user.click(await screen.findByRole('option', { name: 'ToDo' }));
@@ -258,7 +264,7 @@ describe('S-08', () => {
     const { user } = await openReview();
     await user.click(addButton('ToDo'));
     const card = cards()[0];
-    await user.type(within(card).getByLabelText(/内容/), '見積もり');
+    await fill(user, within(card).getByLabelText(/内容/), '見積もり');
 
     const e28 = card.querySelector<HTMLElement>('[data-id="S-08.E-28"]')!;
     expect(within(e28).getByText('① 上の「担当者」で選ぶ')).toBeInTheDocument();
@@ -273,10 +279,10 @@ describe('S-08', () => {
     given({ confirm: () => apiError(400, 'E-VALIDATION', [{ field: 'candidates[1].assigneeId', rule: 'not_participant', index: 1 }]) });
     const { user } = await openReview();
     await user.click(addButton('ToDo'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '見積もり');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '見積もり');
     await chooseAssignee(user, cards()[0], '高橋 彩');
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '決定');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
 
     await user.click(confirmButton());
 
@@ -290,7 +296,7 @@ describe('S-08', () => {
     given({ confirm });
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '決定');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
 
     await user.click(confirmButton());
 
@@ -302,7 +308,7 @@ describe('S-08', () => {
     given({ confirm: () => apiError(409, 'E-ALREADY-CREATED', [{ field: 'sessionId', rule: 'exists' }]) });
     const { user, sessionId } = await openReview();
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '決定');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
 
     await user.click(confirmButton());
 
@@ -314,7 +320,7 @@ describe('S-08', () => {
     const sent = given();
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '外す決定');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '外す決定');
     await user.click(screen.getByRole('button', { name: '不要として外す' }));
 
     await user.click(confirmButton());
@@ -342,7 +348,7 @@ describe('S-08', () => {
     given();
     const { router, user } = await openReview();
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '直した候補');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '直した候補');
 
     await user.click(screen.getByRole('button', { name: '会議' }));
     expect(await screen.findByText('入力した内容が失われます')).toBeInTheDocument();
@@ -375,7 +381,7 @@ describe('S-08', () => {
     given({ confirm: () => apiError(403, 'E-FORBIDDEN') });
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
-    await user.type(within(cards()[0]).getByLabelText(/内容/), '決定');
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
 
     await user.click(confirmButton());
 

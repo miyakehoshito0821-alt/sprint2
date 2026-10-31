@@ -5,8 +5,12 @@
  * OpenAPI spec version: 1
  */
 
+export * from './activeUpdate';
 export * from './adminMeeting';
 export * from './adminMeetingsResponse';
+export * from './adminUser';
+export * from './adminUserResponse';
+export * from './adminUsersResponse';
 export * from './aiExtractionSetting';
 export * from './aiExtractionUpdate';
 export * from './candidateIn';
