@@ -89,10 +89,11 @@ describe('S-09', () => {
     renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
     await screen.findByText('リリース日は11月1日');
 
-    const rows = [...document.querySelectorAll('[data-id="S-09.E-TASK-ROW"]')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent));
+    const rows = [...document.querySelectorAll('[data-id="S-09.E-TASK-ROW"]')].map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent?.replace('\u200b', '')));
     expect(rows).toEqual([
+      // 内容 (with the 期限切れ badge) / 担当者 / 期限 / 進捗 (the select shows its value)
       ['リリースノートの下書き', '高橋 彩', '10/30（金）', '未着手'],
-      ['告知文の確認', '中村 美咲（無効）', '10/18（日）期限切れ', '進行中'],
+      ['告知文の確認期限切れ', '中村 美咲（無効）', '10/18（日）', '進行中'],
     ]);
     expect(screen.getByText('通知の文面は未定')).toBeInTheDocument();
     expect(within(screen.getByText('配信の時間帯').closest('li')!).getByText('解決済み')).toBeInTheDocument();

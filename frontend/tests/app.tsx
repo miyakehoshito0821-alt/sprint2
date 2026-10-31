@@ -32,8 +32,8 @@ export const kenta: Me = {
 export const apiError = (status: number, code: string, details: object[] = []) =>
   HttpResponse.json({ error: { code, message: code, details } }, { status });
 
-/** S-05 and S-09 are stand-ins unless a test passes the real screens. */
-export function renderApp(path: string, screens: { s05?: ReactElement; s09?: ReactElement } = {}) {
+/** S-03, S-05 and S-09 are stand-ins unless a test passes the real screens. */
+export function renderApp(path: string, screens: { s03?: ReactElement; s05?: ReactElement; s09?: ReactElement } = {}) {
   // Stand-ins for screens, defined here so this module exports no components.
   function Todos() {
     const me = useMe();
@@ -68,7 +68,7 @@ export function renderApp(path: string, screens: { s05?: ReactElement; s09?: Rea
           {
             element: <AppLayout />,
             children: [
-              { path: '/todos', element: <Todos /> },
+              { path: '/todos', element: screens.s03 ?? <Todos /> },
               { path: '/password', element: <PasswordPage /> },
               { path: '/protected', element: <Protected /> },
               { path: '/meetings', element: <MeetingsPage /> },

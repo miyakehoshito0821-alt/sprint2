@@ -1,20 +1,20 @@
 // S-05 会議体: tabs 次回会議前の確認 (F-15, F-16) / タスク状況 (F-14, F-25) / 開催回 (F-06, F-19)
-// The frame (API-07) and the 開催回 tab (API-12) are on the API. The other two tabs read the mock
-// until task 23, so for a real meeting they show 権限なし inside the tab (the user decided).
-import { Box, Button, Chip, List, ListItem, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+// API-07 for the frame, API-22 for 確認 and タスク状況 (API-25 for changes), API-12 for 開催回.
+import { Alert, Box, Button, Chip, List, ListItem, ListItemText, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useGetMeeting, useListSessions } from '../api/generated/endpoints';
+import { stateErrorMessage } from '../api/errors';
+import { useGetMeeting, useListMeetingItems, useListSessions, useUpdateItem } from '../api/generated/endpoints';
+import type { MeetingItemsResponse } from '../api/generated/model';
 import { formatDateTime } from '../lib/datetime';
-import { isUnfinished, listMeetingItems, listSessions, listUsers, updateItem } from '../mock/adapter';
-import { isAdmin, isPm, useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { Item, Progress } from '../mock/types';
+import { isAdmin, isPm, useMe } from '../mock/session';
 import { PageHeader } from '../components/AppLayout';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 import { TodoTable } from '../components/TodoTable';
-import { formatDate, isOverdue, progressLabel, userName } from '../components/labels';
+import { formatDate } from '../components/labels';
 
 type TabKey = 'review' | 'status' | 'sessions';
 
@@ -29,31 +29,47 @@ function Figure({ dataId, label, value, tone }: { dataId: string; label: string;
   );
 }
 
-/** The meeting as the two mock tabs use it, until task 23. */
-interface MeetingRef {
-  id: string;
-  participantIds: string[];
-}
-
-/** 確認 and タスク状況 still read the mock's items (task 23). */
-function MockItems({ meeting, children }: { meeting: MeetingRef; children: (items: Item[]) => ReactNode }) {
-  const me = useMe();
-  const items = useMockQuery(['meeting-items', meeting.id], () => listMeetingItems(meeting.id, me.id));
+/** The 確認 and タスク状況 tabs read API-22; a change (API-25) reloads it and says so (03 S-05 成功). */
+function ItemsTab({ meetingId, children }: { meetingId: string; children: (data: MeetingItemsResponse, onSaved: (ok: boolean) => void) => ReactNode }) {
+  const query = useListMeetingItems(meetingId, { query: { retry: false } });
+  const [saved, setSaved] = useState<boolean | null>(null);
   return (
-    <StateFrame screen="S-05" loading={items.isLoading} error={items.error} empty={null}>
-      {items.data && children(items.data)}
-    </StateFrame>
+    <>
+      {saved === true && (
+        <Alert data-id="S-05.E-STATE-SUCCESS" severity="success" sx={{ mb: 2 }}>
+          保存しました。
+        </Alert>
+      )}
+      {saved === false && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {stateErrorMessage}
+        </Alert>
+      )}
+      <StateFrame screen="S-05" loading={query.isLoading} error={query.error} empty={null}>
+        {query.data && children(query.data, setSaved)}
+      </StateFrame>
+    </>
   );
 }
 
-function ReviewTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
-  const me = useMe();
-  const sessions = useMockQuery(['sessions', meeting.id], () => listSessions(meeting.id, me.id)).data ?? [];
-  const resolve = useMockMutation((id: string) => updateItem(me.id, id, { resolved: true }));
-  const todos = items.filter(isUnfinished).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || b.carryover - a.carryover);
-  const opens = items.filter((i) => i.kind === 'open' && !i.resolved);
-  const last = sessions.find((s) => s.status === 'confirmed');
-  const sessionDate = (id: string) => sessions.find((s) => s.id === id)?.date;
+/** S-05.TAB-REVIEW (F-15, F-16). Scope 1 has no 持ち越し中 figure or badge (E-13, F-26). */
+function ReviewTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok: boolean) => void }) {
+  const queryClient = useQueryClient();
+  const resolve = useUpdateItem();
+  const todos = data.todos.filter((t) => t.progress !== 'done');
+  const opens = data.opens.filter((o) => !o.resolved);
+  const last = data.latestConfirmedSession;
+  const markResolved = (itemId: string) =>
+    resolve.mutate(
+      { itemId, data: { resolved: true } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries();
+          onSaved(true);
+        },
+        onError: () => onSaved(false),
+      },
+    );
 
   if (todos.length === 0 && opens.length === 0) {
     return <EmptyNote title="次の会議で確認することはありません" body="これまでの開催回で確定した ToDo はすべて完了し、未決事項もすべて解決済みです。" />;
@@ -62,11 +78,10 @@ function ReviewTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
     <Stack spacing={3} data-f="F-15">
       <Paper data-id="S-05.E-10" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, p: 1, bgcolor: 'primary.light', borderColor: 'primary.light' }}>
         <Figure dataId="S-05.E-11" label="未完了の ToDo" value={todos.length} />
-        <Figure dataId="S-05.E-12" label="うち期限切れ" value={todos.filter(isOverdue).length} tone="danger" />
-        <Figure dataId="S-05.E-13" label="うち持ち越し中" value={todos.filter((t) => t.carryover > 0).length} tone="amber" />
+        <Figure dataId="S-05.E-12" label="うち期限切れ" value={todos.filter((t) => t.isOverdue).length} tone="danger" />
         <Figure dataId="S-05.E-14" label="未解決の未決事項" value={opens.length} />
         <Typography data-id="S-05.E-19" variant="body2" sx={{ alignSelf: 'center', color: 'text.secondary', ml: 'auto', px: 1 }}>
-          前回: {last ? formatDate(last.date) : '—'} の開催回まで
+          前回: {last ? formatDate(last.heldOn) : '—'} の開催回まで
         </Typography>
       </Paper>
       <Box>
@@ -76,7 +91,7 @@ function ReviewTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
           これまでの開催回すべてから集めています。期限の近い順（期限なしは最後）。
         </Typography>
-        <TodoTable screen="S-05.TAB-REVIEW" items={todos} originDate={(t) => sessionDate(t.sessionId)} />
+        <TodoTable screen="S-05.TAB-REVIEW" items={todos} showOrigin onProgressSaved={onSaved} />
       </Box>
       <Box>
         <Typography data-id="S-05.E-16" variant="h2" sx={{ mb: 1 }}>
@@ -89,12 +104,12 @@ function ReviewTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
                 key={o.id}
                 divider
                 secondaryAction={
-                  <Button data-id="S-05.E-18" data-f="F-16" size="small" variant="outlined" onClick={() => resolve.mutate(o.id)}>
+                  <Button data-id="S-05.E-18" data-f="F-16" size="small" variant="outlined" disabled={resolve.isPending} onClick={() => markResolved(o.id)}>
                     解決済みにする
                   </Button>
                 }
               >
-                <ListItemText primary={o.content} secondary={`${formatDate(sessionDate(o.sessionId))} の開催回から`} sx={{ pr: 16 }} />
+                <ListItemText primary={o.content} secondary={`${formatDate(o.originHeldOn)} の開催回から`} sx={{ pr: 16 }} />
               </ListItem>
             ))}
           </List>
@@ -107,34 +122,11 @@ function ReviewTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
   );
 }
 
-function StatusTab({ meeting, items }: { meeting: MeetingRef; items: Item[] }) {
-  const users = useMockQuery(['users'], listUsers).data ?? [];
-  const [assignee, setAssignee] = useState('');
-  const [progress, setProgress] = useState<Progress | ''>('');
-  const todos = items.filter((i) => i.kind === 'todo' && (!assignee || i.assigneeId === assignee) && (!progress || i.progress === progress));
+/** S-05.TAB-STATUS (F-14): every ToDo, done included (R-14-2). Scope 1 has no filters (E-20〜E-22, F-25). */
+function StatusTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok: boolean) => void }) {
   return (
     <Stack spacing={2} data-f="F-14">
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} data-id="S-05.E-20" data-f="F-25">
-        <TextField data-id="S-05.E-21" select label="担当者" value={assignee} onChange={(e) => setAssignee(e.target.value)} sx={{ minWidth: 200 }}>
-          <MenuItem value="">すべて</MenuItem>
-          {users
-            .filter((u) => meeting.participantIds.includes(u.id))
-            .map((u) => (
-              <MenuItem key={u.id} value={u.id}>
-                {userName(users, u.id)}
-              </MenuItem>
-            ))}
-        </TextField>
-        <TextField data-id="S-05.E-22" select label="進捗" value={progress} onChange={(e) => setProgress(e.target.value as Progress | '')} sx={{ minWidth: 160 }}>
-          <MenuItem value="">すべて</MenuItem>
-          {(Object.keys(progressLabel) as Progress[]).map((p) => (
-            <MenuItem key={p} value={p}>
-              {progressLabel[p]}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Stack>
-      {todos.length === 0 ? <EmptyNote title="条件に合う ToDo はありません" body="絞り込みの条件を変えてください。" /> : <TodoTable screen="S-05.TAB-STATUS" items={todos} />}
+      {data.todos.length === 0 ? <EmptyNote title="条件に合う ToDo はありません" body="絞り込みの条件を変えてください。" /> : <TodoTable screen="S-05.TAB-STATUS" items={data.todos} onProgressSaved={onSaved} />}
     </Stack>
   );
 }
@@ -188,11 +180,10 @@ export function MeetingPage() {
   const query = useGetMeeting(meetingId, { query: { retry: false } });
   const meeting = query.data?.meeting;
   const canSet = isPm(me) || isAdmin(me);
-  const ref: MeetingRef | null = meeting ? { id: meeting.id, participantIds: meeting.participants.map((p) => p.id) } : null;
 
   return (
     <StateFrame screen="S-05" loading={query.isLoading} error={query.error} empty={null}>
-      {meeting && ref && (
+      {meeting && (
         <>
           <PageHeader
             screen="S-05"
@@ -216,8 +207,8 @@ export function MeetingPage() {
             <Tab data-id="S-05.E-04" data-f="F-14" value="status" label="タスク状況" />
             <Tab data-id="S-05.E-05" value="sessions" label="開催回" />
           </Tabs>
-          {tab === 'review' && <MockItems meeting={ref}>{(items) => <ReviewTab meeting={ref} items={items} />}</MockItems>}
-          {tab === 'status' && <MockItems meeting={ref}>{(items) => <StatusTab meeting={ref} items={items} />}</MockItems>}
+          {tab === 'review' && <ItemsTab meetingId={meeting.id}>{(data, onSaved) => <ReviewTab data={data} onSaved={onSaved} />}</ItemsTab>}
+          {tab === 'status' && <ItemsTab meetingId={meeting.id}>{(data, onSaved) => <StatusTab data={data} onSaved={onSaved} />}</ItemsTab>}
           {tab === 'sessions' && <SessionsTab meetingId={meeting.id} ended={meeting.endedAt !== null} />}
         </>
       )}

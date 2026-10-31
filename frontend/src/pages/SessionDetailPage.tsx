@@ -1,15 +1,18 @@
 // S-09 開催回の詳細（確定済み） (F-11, F-10, F-12). Scope 1 shows neither the content edit and last
 // update (E-12〜E-14, F-20) nor the raw text (E-40, E-41, F-22) (03 S-09 Scope による違い).
-// Until task 23 the ToDo list only reads: changing the progress and S-14 come with API-25.
-import { Box, Button, Chip, List, ListItem, ListItemText, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+// The ToDo list changes the progress in place and opens S-14 (API-25, F-12).
+import { Alert, Box, Button, List, ListItem, ListItemText, Paper, Stack, Typography } from '@mui/material';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { stateErrorMessage } from '../api/errors';
 import { useGetMeeting, useGetSession, useListExclusions, useListSessionItems } from '../api/generated/endpoints';
 import type { Item } from '../api/generated/model';
 import { formatDateTime } from '../lib/datetime';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
-import { formatDate, progressLabel } from '../components/labels';
+import { TodoTable } from '../components/TodoTable';
+import { formatDate } from '../components/labels';
 
 function ItemRow({ item }: { item: Item }) {
   return (
@@ -26,39 +29,6 @@ function ItemRow({ item }: { item: Item }) {
   );
 }
 
-/** E-TASK-LIST (列: 内容／担当者／期限／進捗), read only until task 23. */
-function TodoList({ todos }: { todos: Item[] }) {
-  return (
-    <Paper>
-      <Table data-id="S-09.E-TASK-LIST" size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>内容</TableCell>
-            <TableCell>担当者</TableCell>
-            <TableCell>期限</TableCell>
-            <TableCell>進捗</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {todos.map((t) => (
-            <TableRow key={t.id} data-id="S-09.E-TASK-ROW">
-              <TableCell sx={{ fontWeight: 600 }}>{t.content}</TableCell>
-              <TableCell sx={{ color: t.assignee && !t.assignee.isActive ? 'error.main' : undefined }}>{t.assignee ? (t.assignee.isActive ? t.assignee.name : `${t.assignee.name}（無効）`) : '—'}</TableCell>
-              <TableCell>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <span>{formatDate(t.dueOn)}</span>
-                  {t.isOverdue && <Chip data-id="S-09.E-TASK-OVERDUE" size="small" color="error" label="期限切れ" sx={{ fontWeight: 700 }} />}
-                </Stack>
-              </TableCell>
-              <TableCell>{t.progress ? progressLabel[t.progress] : '—'}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Paper>
-  );
-}
-
 export function SessionDetailPage() {
   const { meetingId = '', sessionId = '' } = useParams();
   const navigate = useNavigate();
@@ -72,6 +42,7 @@ export function SessionDetailPage() {
   const todos = all.filter((i) => i.kind === 'todo');
   const opens = all.filter((i) => i.kind === 'open');
   const s = session.data?.session;
+  const [failed, setFailed] = useState(false);
 
   return (
     <>
@@ -108,7 +79,12 @@ export function SessionDetailPage() {
                 <Typography data-id="S-09.E-20" variant="h2" sx={{ mb: 1 }}>
                   ToDo
                 </Typography>
-                {todos.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>この回の ToDo はありません。</Typography> : <TodoList todos={todos} />}
+                {failed && (
+                  <Alert severity="error" sx={{ mb: 1 }}>
+                    {stateErrorMessage}
+                  </Alert>
+                )}
+                {todos.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>この回の ToDo はありません。</Typography> : <TodoTable screen="S-09" items={todos} onProgressSaved={(ok) => setFailed(!ok)} />}
               </Box>
               <Box>
                 <Typography data-id="S-09.E-30" variant="h2" sx={{ mb: 1 }}>
