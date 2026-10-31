@@ -77,12 +77,6 @@ variable "github_oidc_subject_prefix" {
 }
 
 variable "notification_email" {
-  description = "E-mail address for alarms and budget notifications. Not committed: pass it as TF_VAR_notification_email"
+  description = "E-mail address for alarm notifications. Not committed: pass it as TF_VAR_notification_email"
   type        = string
-}
-
-variable "monthly_budget_usd" {
-  description = "Monthly cost budget in USD (06 §9)"
-  type        = number
-  default     = 60
 }

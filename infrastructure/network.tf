@@ -42,7 +42,7 @@ module "alb_sg" {
       cidr_ipv4   = "0.0.0.0/0"
     }
     https = {
-      description = "HTTPS from anywhere (no listener: the connection fails fast, 06 §8 check 3)"
+      description = "HTTPS from anywhere (no listener: the connection fails fast, 06 section 8 check 3)"
       from_port   = 443
       to_port     = 443
       cidr_ipv4   = "0.0.0.0/0"

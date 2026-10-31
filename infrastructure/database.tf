@@ -40,8 +40,9 @@ module "db" {
   create_db_parameter_group = false
   create_db_option_group    = false
 
-  # 03:00-04:00 JST; maintenance right after it (04:30-05:30 JST, Monday)
-  backup_retention_period = 7
+  # 03:00-04:00 JST; maintenance right after it (04:30-05:30 JST, Monday).
+  # 1 day: the Free Plan account refuses 7 (FreeTierRestrictionError, ADR-007)
+  backup_retention_period = 1
   backup_window           = "18:00-19:00"
   maintenance_window      = "Sun:19:30-Sun:20:30"
 
