@@ -2,14 +2,13 @@
 # forwards /api/ to the API in the same ECS task.
 # Build from the repository root (06 §5 step 1: x86_64):
 #   docker build --platform linux/amd64 -f frontend/Dockerfile -t frontend .
-# The root is the context because the mock adapter still imports docs/samples/ (03 §3); the samples
-# leave the image with the mock in task 25.
+# The root stays the context so the deploy workflow (06 §5) needs no change; only frontend/ is sent
+# (Dockerfile.dockerignore).
 
 FROM node:22.23.4-alpine AS build
 WORKDIR /repo/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY docs/samples /repo/docs/samples
 COPY frontend/ ./
 RUN npm run build
 

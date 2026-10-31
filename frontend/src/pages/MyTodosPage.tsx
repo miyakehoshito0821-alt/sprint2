@@ -51,7 +51,6 @@ export function MyTodosPage() {
         error={todos.error}
         isEmpty={rows?.length === 0}
         empty={<EmptyNote title="未完了の ToDo はありません" body="会議で担当が決まると、確定したときにここに並びます。" />}
-        successMessage="進捗を更新しました。"
       >
         <div data-f="F-13">
           <TodoTable screen="S-03" items={rows ?? []} showMeeting showAssignee={false} onProgressSaved={setSaved} />

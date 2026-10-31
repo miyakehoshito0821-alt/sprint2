@@ -1583,6 +1583,7 @@ POST /api/v1/meetings/0193…/sessions/confirmed
 | users[].isPm | boolean | PM（S-11.E-05） | T-01.is_pm |
 | users[].isAdmin | boolean | システム管理者（S-11.E-06） | T-01.is_admin |
 | users[].isActive | boolean | 状態（S-11.E-04, E-07） | T-01.is_active |
+| users[].mustChangePassword | boolean | 初回ログイン前か（S-11 の状態「有効（初回ログイン前）」。2026-10-31 実装 task 24 で追加） | T-01.must_change_password |
 | users[].callNames | string[] | 会議での呼ばれ方（S-11.E-09。Scope 2） | T-02.call_name |
 
 **Output（エラー）**

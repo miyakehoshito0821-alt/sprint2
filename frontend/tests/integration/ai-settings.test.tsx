@@ -2,13 +2,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Me } from '../../src/api/generated/model';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {} }));
 
 const ito: Me = { ...kenta, name: '伊藤 翔', email: 'ito@example.com', isAdmin: true };
 const URL = '*/api/v1/settings/ai-extraction';

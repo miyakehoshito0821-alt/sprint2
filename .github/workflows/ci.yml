@@ -131,3 +131,78 @@ jobs:
       - name: Test (pytest)
         if: hashFiles('backend/pyproject.toml') != ''
         run: uv run pytest
+
+  # 07 §0.2: the journeys J-01〜J-04 end to end on every PR into dev (TC-E2E-01〜04, with the axe
+  # check TC-N-10 and the N-01 measurement TC-N-01). The same shape as ENV-01: PostgreSQL 18,
+  # uvicorn and `vite preview`, started by Playwright's webServer (e2e/playwright.config.ts) on an
+  # empty database given SEED-BASE. OPENAI_API_KEY is not set: AI extraction stays off.
+  # https://playwright.dev/docs/ci-intro
+  e2e:
+    name: e2e (Playwright, axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: e2e
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_DB: minutes_todo
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: ci-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_HOST: localhost
+      DATABASE_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: e2e/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          working-directory: backend
+
+      - name: Install dependencies
+        run: |
+          (cd ../backend && uv sync --locked)
+          (cd ../frontend && npm ci)
+          npm ci
+
+      # 07 §0.2: browsers with their OS packages, headless. Chromium only (the projects in
+      # playwright.config.ts).
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+
+      # The session JWT key is made for this job only and never stored (05 §0.2, N-08).
+      - name: Signing key for this run
+        run: |
+          key="$(openssl rand -hex 32)"
+          echo "::add-mask::$key"
+          echo "JWT_SECRET_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      # 07 §0.2: the report (traces of failures) is kept as an artifact.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 30

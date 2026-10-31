@@ -1,59 +1,51 @@
-// S-11 管理：利用者 (F-17, F-23, F-02) / S-12 管理：会議体の設定 (F-05, F-04) / S-13 管理：AI 抽出 (F-08)
-import { Alert, Box, Button, Chip, Dialog, IconButton, Tooltip, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
-import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
+// S-11 管理：利用者 (F-17, F-02) / S-12 管理：会議体の設定 (F-05, F-04) / S-13 管理：AI 抽出 (F-08)
+import { Alert, Box, Button, Chip, DialogContentText, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import LockOutlined from '@mui/icons-material/LockOutlined';
-import EditOutlined from '@mui/icons-material/EditOutlined';
 import { useState } from 'react';
-import { addUser, ApiError, listUsers, reissuePassword, setUserActive, toggleRole, updateCallNames } from '../mock/adapter';
-import { isAdmin, useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { User } from '../mock/types';
+import { isAdmin, useMe } from '../api/session';
 import { useQueryClient } from '@tanstack/react-query';
 import { stateErrorMessage } from '../api/errors';
-import { useAdminListMeetings, useGetAiEnabled, useSetAiEnabled } from '../api/generated/endpoints';
-import type { AdminMeeting } from '../api/generated/model';
+import { ApiError } from '../api/fetcher';
+import { useAdminListMeetings, useAdminListUsers, useGetAiEnabled, useSetAiEnabled, useSetUserActive } from '../api/generated/endpoints';
+import type { AdminMeeting, AdminUser } from '../api/generated/model';
 import { PageHeader } from '../components/AppLayout';
 import { ParticipantEditor } from '../components/ParticipantEditor';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 
-const forbidden = new ApiError(403, 'システム管理者だけが使えます');
+const forbidden = new ApiError(403, 'E-FORBIDDEN', 'system administrator only');
 
-// 会議での呼ばれ方 (G-8): entered as one text, separated by 「、」
-const callHelp = '「、」で区切って複数入力できます。AI が担当者を推定するときに照合します。2人以上に当てはまる呼び方は担当者不明になります。';
-const splitCallNames = (v: string) => v.split(/[、,]/).map((x) => x.trim()).filter(Boolean);
+// S-11.E-02 for an API-28 failure (03 S-11 エラー表; 05 API-28)
+function activeError(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'E-LAST-ADMIN') return '有効なシステム管理者が0名になるため、無効にできません。';
+  return stateErrorMessage;
+}
 
+const status = (u: AdminUser) => {
+  if (!u.isActive) return <Box component="span" sx={{ color: 'error.main' }}>無効</Box>;
+  return u.mustChangePassword ? '有効（初回ログイン前）' : '有効';
+};
+
+/** S-11 in Scope 1: the list, and 無効にする／有効に戻す (F-17). Adding users, roles, call names and
+ *  reissuing passwords are Scope 2: E-01, E-08〜E-15, E-20〜E-32 are not shown (03 S-11, TC-SC-02). */
 export function AdminUsersPage() {
   const me = useMe();
-  const users = useMockQuery(['users'], listUsers);
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [callNames, setCallNames] = useState('');
-  const [editingCall, setEditingCall] = useState<User | null>(null);
-  const [editCall, setEditCall] = useState('');
-  const [reissued, setReissued] = useState<string | null>(null);
-  const add = useMockMutation(() => addUser(me.id, name, email, splitCallNames(callNames)));
-  const saveCall = useMockMutation((a: { id: string; names: string[] }) => updateCallNames(me.id, a.id, a.names));
-  const active = useMockMutation((a: { id: string; on: boolean }) => setUserActive(me.id, a.id, a.on));
-  const role = useMockMutation((a: { id: string; r: 'pm' | 'admin' }) => toggleRole(me.id, a.id, a.r));
-  const reissue = useMockMutation((id: string) => reissuePassword(me.id, id));
-  const err = (active.error ?? role.error) as ApiError | null;
+  const queryClient = useQueryClient();
+  const users = useAdminListUsers({ query: { enabled: isAdmin(me), retry: false } });
+  const active = useSetUserActive();
+  const toggle = (u: AdminUser) =>
+    active.mutate(
+      { userId: u.id, data: { active: !u.isActive } },
+      // E-NOT-FOUND: the list is out of date, so it is read again (05 API-28)
+      { onSettled: () => void queryClient.invalidateQueries() },
+    );
 
   return (
     <>
-      <PageHeader
-        screen="S-11"
-        title="利用者"
-        sub="利用者は削除せず、無効にします。仮パスワードは画面に表示されたものを本人へ個別に伝えてください（記録に残しません）。"
-        actions={
-          <Button data-id="S-11.E-01" data-f="F-17" variant="contained" startIcon={<PersonAddOutlined />} onClick={() => setAdding(true)}>
-            利用者を追加
-          </Button>
-        }
-      />
-      <StateFrame screen="S-11" loading={users.isLoading} error={isAdmin(me) ? users.error : forbidden} empty={null}>
-        {err && (
+      <PageHeader screen="S-11" title="利用者" sub="利用者は削除せず、無効にします。" />
+      <StateFrame screen="S-11" loading={isAdmin(me) && users.isLoading} error={isAdmin(me) ? users.error : forbidden} empty={null}>
+        {active.error && (
           <Alert data-id="S-11.E-02" severity="error" sx={{ mb: 2 }}>
-            {err.message}
+            {activeError(active.error)}
           </Alert>
         )}
         <Paper data-id="S-11.E-03" data-f="F-02" sx={{ overflowX: 'auto' }}>
@@ -62,54 +54,27 @@ export function AdminUsersPage() {
               <TableRow>
                 <TableCell>氏名</TableCell>
                 <TableCell>メールアドレス</TableCell>
-                <TableCell>会議での呼ばれ方</TableCell>
                 <TableCell>役割</TableCell>
                 <TableCell>状態</TableCell>
                 <TableCell>操作</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {users.data?.map((u) => (
-                <TableRow key={u.id} data-id="S-11.E-04" sx={{ opacity: u.active ? 1 : 0.6 }}>
+              {users.data?.users.map((u) => (
+                <TableRow key={u.id} data-id="S-11.E-04" sx={{ opacity: u.isActive ? 1 : 0.6 }}>
                   <TableCell sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{u.name}</TableCell>
                   <TableCell>{u.email}</TableCell>
-                  <TableCell data-id="S-11.E-09" data-f="F-17">
-                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-                      <span>{u.callNames.length ? u.callNames.join('、') : '—'}</span>
-                      <Tooltip title="呼ばれ方を変更">
-                        <IconButton
-                          data-id="S-11.E-15"
-                          data-f="F-17"
-                          size="small"
-                          aria-label="呼ばれ方を変更"
-                          onClick={() => {
-                            setEditingCall(u);
-                            setEditCall(u.callNames.join('、'));
-                          }}
-                        >
-                          <EditOutlined fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
-                  </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={0.5}>
-                      <Chip data-id="S-11.E-05" data-f="F-17" size="small" label="PM" color={u.roles.includes('pm') ? 'primary' : 'default'} variant={u.roles.includes('pm') ? 'filled' : 'outlined'} onClick={() => role.mutate({ id: u.id, r: 'pm' })} />
-                      <Chip data-id="S-11.E-06" data-f="F-17" size="small" label="システム管理者" color={u.roles.includes('admin') ? 'primary' : 'default'} variant={u.roles.includes('admin') ? 'filled' : 'outlined'} onClick={() => role.mutate({ id: u.id, r: 'admin' })} />
+                      <Chip data-id="S-11.E-05" data-f="F-17" size="small" label="PM" color={u.isPm ? 'primary' : 'default'} variant={u.isPm ? 'filled' : 'outlined'} />
+                      <Chip data-id="S-11.E-06" data-f="F-17" size="small" label="システム管理者" color={u.isAdmin ? 'primary' : 'default'} variant={u.isAdmin ? 'filled' : 'outlined'} />
                     </Stack>
                   </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                    {u.active ? (u.mustChangePassword ? '有効（初回ログイン前）' : '有効') : <Box component="span" sx={{ color: 'error.main' }}>無効</Box>}
-                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{status(u)}</TableCell>
                   <TableCell>
-                    <Stack direction="row" spacing={1}>
-                      <Button data-id="S-11.E-07" data-f="F-17" size="small" variant="outlined" color={u.active ? 'error' : 'primary'} onClick={() => active.mutate({ id: u.id, on: !u.active })}>
-                        {u.active ? '無効にする' : '有効に戻す'}
-                      </Button>
-                      <Button data-id="S-11.E-08" data-f="F-23" size="small" startIcon={<LockOutlined />} disabled={!u.active} onClick={() => reissue.mutate(u.id, { onSuccess: () => setReissued(u.name) })}>
-                        仮パスワードを再発行
-                      </Button>
-                    </Stack>
+                    <Button data-id="S-11.E-07" data-f="F-17" size="small" variant="outlined" color={u.isActive ? 'error' : 'primary'} disabled={active.isPending} onClick={() => toggle(u)}>
+                      {u.isActive ? '無効にする' : '有効に戻す'}
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -120,60 +85,6 @@ export function AdminUsersPage() {
           無効にしても、その人が担当する ToDo は残り、担当者に「無効」と表示されます。担当の付け替えは各会議の参加者が行ないます。有効なシステム管理者を0名にする操作はできません。
         </Typography>
       </StateFrame>
-
-      <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="xs" data-id="S-11.E-10">
-        <DialogTitle>利用者を追加</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField data-id="S-11.E-11" label="氏名" value={name} onChange={(e) => setName(e.target.value)} required />
-            <TextField data-id="S-11.E-12" label="メールアドレス" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <TextField data-id="S-11.E-14" data-f="F-17" label="会議での呼ばれ方（任意）" value={callNames} onChange={(e) => setCallNames(e.target.value)} helperText={callHelp} />
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              追加すると仮パスワードを一度だけ表示します。本人は初回ログインでパスワードを変更します。
-            </Typography>
-            {add.error && <Alert severity="error">{(add.error as ApiError).message}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAdding(false)}>やめる</Button>
-          <Button data-id="S-11.E-13" data-f="F-17" variant="contained" onClick={() => add.mutate(undefined, { onSuccess: () => { setAdding(false); setReissued(name); setName(''); setEmail(''); setCallNames(''); } })}>
-            追加する
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={!!editingCall} onClose={() => setEditingCall(null)} fullWidth maxWidth="xs" data-id="S-11.E-30">
-        <DialogTitle>{editingCall?.name} さんの会議での呼ばれ方</DialogTitle>
-        <DialogContent>
-          <TextField data-id="S-11.E-31" label="会議での呼ばれ方" value={editCall} onChange={(e) => setEditCall(e.target.value)} helperText={callHelp} fullWidth sx={{ mt: 1 }} />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setEditingCall(null)}>やめる</Button>
-          <Button
-            data-id="S-11.E-32"
-            data-f="F-17"
-            variant="contained"
-            onClick={() => editingCall && saveCall.mutate({ id: editingCall.id, names: splitCallNames(editCall) }, { onSuccess: () => setEditingCall(null) })}
-          >
-            保存する
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={!!reissued} onClose={() => setReissued(null)} data-id="S-11.E-20">
-        <DialogTitle>仮パスワードを発行しました</DialogTitle>
-        <DialogContent>
-          <DialogContentText>{reissued} さんの仮パスワードです。この画面を閉じると二度と表示されません。本人へ個別に伝えてください。</DialogContentText>
-          <Box data-id="S-11.E-21" sx={{ mt: 2, p: 1.5, fontFamily: 'monospace', fontSize: '1.2rem', bgcolor: 'background.default', borderRadius: 1, textAlign: 'center' }}>
-            mock-Temp-7Q4k2Z
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="contained" onClick={() => setReissued(null)}>
-            伝えたので閉じる
-          </Button>
-        </DialogActions>
-      </Dialog>
     </>
   );
 }
@@ -182,17 +93,27 @@ export function AdminMeetingsPage() {
   const me = useMe();
   const meetings = useAdminListMeetings({ query: { enabled: isAdmin(me), retry: false } });
   const [editing, setEditing] = useState<AdminMeeting | null>(null);
+  const [saved, setSaved] = useState(false);
+  const edit = (meeting: AdminMeeting | null) => {
+    setSaved(false);
+    setEditing(meeting);
+  };
 
   return (
     <>
       <PageHeader screen="S-12" title="会議の設定（管理）" sub="ここで扱うのは会議の名前・参加者・状態だけです。議事録・ToDo・原文は、参加者でない会議については表示されません。" />
+      {/* 03 S-12 成功: API-09 の成功 → 「参加者を保存しました。」, on the page because the dialog closes */}
+      {saved && (
+        <Alert data-id="S-12.E-STATE-SUCCESS" severity="success" sx={{ mb: 2 }}>
+          参加者を保存しました。
+        </Alert>
+      )}
       <StateFrame
         screen="S-12"
         loading={isAdmin(me) && meetings.isLoading}
         error={isAdmin(me) ? meetings.error : forbidden}
         isEmpty={meetings.data?.meetings.length === 0}
         empty={<EmptyNote title="会議はまだありません" body="会議は「会議」メニューの「新しい会議」から作れます。" />}
-        successMessage="参加者を保存しました。"
       >
         <Paper data-id="S-12.E-02" data-f="F-04" sx={{ overflowX: 'auto' }}>
           <Table size="small">
@@ -215,7 +136,7 @@ export function AdminMeetingsPage() {
                     {m.isParticipant ? '参加者' : <Chip data-id="S-12.E-04" data-f="F-04" size="small" icon={<LockOutlined />} label="非参加・中身は非表示" />}
                   </TableCell>
                   <TableCell>
-                    <Button data-id="S-12.E-05" data-f="F-05" size="small" variant="outlined" onClick={() => setEditing(m)}>
+                    <Button data-id="S-12.E-05" data-f="F-05" size="small" variant="outlined" onClick={() => edit(m)}>
                       参加者を設定
                     </Button>
                   </TableCell>
@@ -225,11 +146,22 @@ export function AdminMeetingsPage() {
           </Table>
         </Paper>
       </StateFrame>
-      <Dialog open={!!editing} onClose={() => setEditing(null)} fullWidth maxWidth="sm" data-id="S-12.E-10">
+      <Dialog open={!!editing} onClose={() => edit(null)} fullWidth maxWidth="sm" data-id="S-12.E-10">
         <DialogTitle>{editing?.name} の参加者</DialogTitle>
-        <DialogContent>{editing && <ParticipantEditor screen="S-12" meeting={editing} onSaved={() => setEditing(null)} />}</DialogContent>
+        <DialogContent>
+          {editing && (
+            <ParticipantEditor
+              screen="S-12"
+              meeting={editing}
+              onSaved={() => {
+                setEditing(null);
+                setSaved(true);
+              }}
+            />
+          )}
+        </DialogContent>
         <DialogActions>
-          <Button onClick={() => setEditing(null)}>閉じる</Button>
+          <Button onClick={() => edit(null)}>閉じる</Button>
         </DialogActions>
       </Dialog>
     </>
@@ -257,7 +189,7 @@ export function AdminAiPage() {
   return (
     <>
       <PageHeader screen="S-13" title="AI 抽出" />
-      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? setting.error : forbidden} empty={null} successMessage="設定を保存しました。">
+      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? setting.error : forbidden} empty={null}>
         {save.isSuccess && (
           <Alert data-id="S-13.E-STATE-SUCCESS" severity="success" sx={{ mb: 2, maxWidth: 640 }}>
             設定を保存しました。

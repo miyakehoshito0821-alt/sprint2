@@ -1,6 +1,6 @@
 // F-04・F-05 会議体と参加者 on the generated client: S-04, S-06, S-12 (07 TC-04-07, TC-05-01〜04,
 // TC-05-07 FE). The API is MSW; people and meetings are the fictional SEED-BASE.
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,8 +8,6 @@ import type { Me, Meeting, UserRef } from '../../src/api/generated/model';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
-// See login.test.tsx.
-vi.mock('../../src/mock/samples', () => ({ rawText: {} }));
 
 const id = (n: number) => `0193a000-0000-7000-8000-00000000000${n}`;
 const tanaka: Me = { ...kenta, id: id(1), name: '田中 大輔', email: 'tanaka@example.com', isPm: true };
@@ -230,6 +228,9 @@ describe('S-12', () => {
     await user.click(within(dialog).getByRole('button', { name: '参加者を保存する' }));
 
     await vi.waitFor(() => expect(sent).toEqual({ participantIds: [megumi.id, kenta.id, tanaka.id] }));
+    // 03 S-12 成功: the dialog closes and the page says so above the table (TC-V-12).
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('参加者を保存しました。')).toBeInTheDocument();
   });
 
   it('is 権限なし for a PM', async () => {

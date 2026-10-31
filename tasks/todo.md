@@ -587,20 +587,22 @@
 
 ---
 
-### - [ ] Task 24: 利用者の有効・無効（API-28・API-32、S-11 の Scope 1）
+### - [x] Task 24: 利用者の有効・無効（API-28・API-32、S-11 の Scope 1）
 
 **Description:** API-28（最後の管理者の保護、無効化でログイン状態も無効）と、API-32（Scope 1 では callNames を返さない）を作り、S-11 の Scope 1 の見え方（無効化・有効に戻すだけ）を実 API につなぐ。
 
 **Acceptance criteria:**
-- [ ] TC-17-* のうち Scope 1 の行、TC-U-02、TC-SC-02、TC-SC-08 の API-32 の部分が通る
-- [ ] 無効にした利用者のブラウザは、次の操作で S-01 に戻される
+- [x] TC-17-* のうち Scope 1 の行、TC-U-02、TC-SC-02、TC-SC-08 の API-32 の部分が通る
+- [x] 無効にした利用者のブラウザは、次の操作で S-01 に戻される
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k user_active` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k user_active` と `cd frontend && npm test`
 
 **Dependencies:** Task 11, Task 15
 
 **Design references:** F-17（有効・無効）, S-11, API-28, API-32, R-17-4, R-00-4, AC-17-8, TC-U-02, TC-SC-02, TC-SC-08
+
+**状況（2026-10-31）:** できた。API-28・API-32（`app/api/admin_users.py`・`app/services/admin_users.py`）と、S-11 の Scope 1（一覧と「無効にする／有効に戻す」だけ）。TC-17-02・04・06・07・08・09・12、TC-U-02、TC-SC-02、TC-SC-08 の API-32 が通る。**03 の S-11 の状態「有効（初回ログイン前）」を出すため、API-32 に `mustChangePassword` を足した**（05 の API-32 に書き戻した。v1 の中の項目の追加。2026-10-31 利用者が判断）。無効にした利用者は、次の操作で 401 になり S-01 へ移る（05 §0.2 の判定と task 12 の扱いのまま）。S-11〜S-13 の「権限なし」を、モックのエラーから実 API と同じ `E-FORBIDDEN` にそろえた。S-08 の結合テストの入力を、1文字ずつの入力から貼り付けに変えた（CPU の負荷が高いと 5 秒の制限を超えたため）
 
 **Files likely touched:** `backend/app/api/admin_users.py`, `backend/tests/integration/test_admin_users.py`, `backend/openapi.json`, `frontend/src/pages/AdminPages.tsx`（S-11 の部分）, `frontend/tests/integration/admin-users.test.tsx`
 
@@ -608,18 +610,18 @@
 
 ---
 
-### - [ ] Task 25: 確認用の部品とモックアダプタを外す
+### - [x] Task 25: 確認用の部品とモックアダプタを外す
 
 **Description:** 03 §3「実装への転記」のとおり、`src/review/`・各画面の `data-review-aid` の要素・`src/mock/fixtures.ts`・`src/mock/adapter.ts`・`src/mock/samples.ts` を取り除く。Scope 1 で Scope 2 の要素が出ないことを確かめる。
 
 **Acceptance criteria:**
-- [ ] `grep -r "data-review-aid\|mock/" frontend/src` が0件
-- [ ] TC-SC-01〜08 がすべて通る（TC-SC-07: Scope 1 の OpenAPI に Scope 2 の操作が無い）
-- [ ] `npm run build` が通り、モックにあった見た目（確認用を除く）は変わらない
+- [x] `grep -r "data-review-aid\|mock/" frontend/src` が0件
+- [x] TC-SC-01〜08 がすべて通る（TC-SC-07: Scope 1 の OpenAPI に Scope 2 の操作が無い）
+- [x] `npm run build` が通り、モックにあった見た目（確認用を除く）は変わらない
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test` と `cd backend && uv run pytest -k scope`
-- [ ] Build succeeds: `cd frontend && npm run build`
+- [x] Tests pass: `cd frontend && npm test` と `cd backend && uv run pytest -k scope`
+- [x] Build succeeds: `cd frontend && npm run build`
 
 **Dependencies:** Task 13, Task 16, Task 21, Task 23, Task 24
 
@@ -627,32 +629,38 @@
 
 - 補足（task 8 から）: モックを外したら、`frontend/Dockerfile` の `docs/samples` のコピーと `Dockerfile.dockerignore` の `!docs/samples/**` も外す
 
+**状況（2026-10-31）:** できた。`src/review/`・`src/mock/`（アダプタ・データ・サンプル・型・ログイン中の利用者の変換）と S-07.E-05（サンプルの原文）を外した。ログイン中の利用者は `src/api/session.ts` が API-03 の `Me` をそのまま渡す。S-10（検索。Scope 2）のルート・画面・NAV.E-03 も外した（TC-SC-01。`/search` は知らない URL として S-03 へ）。`StateFrame` の確認用の状態と、使われていなかった成功の表示（各画面は自分で成功を出している）を外した。TC-SC-01（FE）と TC-SC-07・08 の OpenAPI の確かめ（BE `tests/unit/test_scope.py`）を足した。`frontend/Dockerfile` の `docs/samples` のコピーと `.dockerignore` の例外を外した。ビルドの起点はリポジトリ直下のまま（起点を戻すとデプロイのワークフローが変わるため。変えるなら利用者に確認する）。lint の warning は 0 件。テストの非同期の待ち時間を 3 秒にし、画面の流れを通す2件のテストだけ制限を 15 秒にした（並列で流すと既定の 1 秒・5 秒を超えることがあった）
+
 **Files likely touched:** `frontend/src/App.tsx`, `frontend/src/review/`（削除）, `frontend/src/mock/`（削除）, 確認用の要素を持つ各画面（S-01・S-07・S-08）
 
 **Estimated scope:** M（削除が中心）
 
 ### Checkpoint E: Scope 1 の機能がそろう
-- [ ] Scope 1 の BE・FE の TC- がすべて緑
-- [ ] 手元で J-01〜J-04 の Scope 1 のステップが通る
-- [ ] 利用者に確認してから次へ進む
+- [x] Scope 1 の BE・FE の TC- がすべて緑
+- [x] 手元で J-01〜J-04 の Scope 1 のステップが通る
+- [x] 利用者に確認してから次へ進む
+
+**状況（2026-10-31）:** BE・FE の TC- は task 25 の時点ですべて緑（BE 318 件・FE 131 件）。利用者が ENV-01（Docker Compose、FN-02 で架空の3名を登録、AI 抽出は無効）で J-01〜J-04 の Scope 1 の手順を通し、すべて期待どおりだった。利用者の了承を得て task 26 へ進んだ
 
 ---
 
-### - [ ] Task 26: E2E（Playwright・axe）と CI のジョブ
+### - [x] Task 26: E2E（Playwright・axe）と CI のジョブ
 
 **Description:** `e2e/` に Playwright を入れ、TC-E2E-01〜04 を書く。主要画面を開くたびに axe の検査を行う。CI に E2E のジョブ（PostgreSQL 18・uvicorn・`vite preview`、`retries: 1`、失敗時はトレースを残す）を足す。
 
 **Acceptance criteria:**
-- [ ] TC-E2E-01〜04 の Scope 1 の部分が、手元と CI で緑
-- [ ] axe の検査で違反なし（TC-N-10）。N-01 の計測（TC-N-01）を記録する
-- [ ] `OPENAI_API_KEY` を設定せずに流れる
+- [x] TC-E2E-01〜04 の Scope 1 の部分が、手元と CI で緑（CI は PR で確かめる）
+- [x] axe の検査で違反なし（TC-N-10）。N-01 の計測（TC-N-01）を記録する
+- [x] `OPENAI_API_KEY` を設定せずに流れる
 
 **Verification:**
-- [ ] Tests pass: `cd e2e && npx playwright test`
+- [x] Tests pass: `cd e2e && npx playwright test`
 
 **Dependencies:** Task 25
 
 **Design references:** 07 §0.2, 07 §4.1, TC-E2E-01〜04, TC-N-01, TC-N-10, N-01, N-10
+
+**状況（2026-10-31）:** できた。`e2e/`（@playwright/test 1.64.1・@axe-core/playwright 4.14.0、Chromium）に TC-E2E-01〜04 と TC-N-01 の計測を置き、各 spec の主要画面で axe の `color-contrast`・`label` を確かめる（TC-N-10）。backend（uvicorn :8001）と `vite preview`（:4173、`/api` は `API_PROXY_TARGET` で :8001 へ）は Playwright の webServer で起動し、DB は `minutes_todo_e2e`（名前が `_e2e` で終わる DB だけを触る `backend/tests/e2e_seed.py` が、作り直し・マイグレーション・SEED-BASE と J-01・J-02・J-04 の起点の項目を入れる。spec ごとに入れ直す）。CI に e2e のジョブを足した（PostgreSQL 18、JWT の鍵はジョブの中で作る、レポートは artifact）。**TC-N-10 で S-08.E-42 の色のコントラスト不足（4.32:1）が見つかり、利用者が判断して amber を `#9A590A` に変えた**（03 §3・07 §5・索引 §5）。TC-N-01 は各画面とも中央値 0.6 秒未満（07 §5）。手元では、Chromium の OS ライブラリを `sudo npx playwright install-deps chromium` で入れる必要がある
 
 **Files likely touched:** `e2e/package.json`, `e2e/playwright.config.ts`, `e2e/j01.spec.ts`〜`e2e/j04.spec.ts`, `.github/workflows/ci.yml`
 
@@ -660,16 +668,16 @@
 
 ---
 
-### - [ ] Task 27: 見た目の一致（Scope 1）
+### - [x] Task 27: 見た目の一致（Scope 1）
 
 **Description:** 07 §4b の手順で、タグ `mock-agreed` のモックと実装の Scope 1 の画面を、画面 × 状態 × 幅で並べてスクリーンショットを撮る。2名で判定し、結果を 07 §5 に記録する。
 
 **Acceptance criteria:**
-- [ ] TC-V-* の Scope 1 の行を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
-- [ ] 判定の結果を 07 §5 に記録する
+- [x] TC-V-* の Scope 1 の行を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
+- [x] 判定の結果を 07 §5 に記録する
 
 **Verification:**
-- [ ] Manual check: `cd e2e && npx playwright test visual/` のあとで2名で判定
+- [x] Manual check: `cd e2e && npx playwright test -c playwright.visual.config.ts` のあとで、`visual/out/index.html` を2名で判定
 
 **Dependencies:** Task 26
 
@@ -678,6 +686,8 @@
 **Files likely touched:** `e2e/visual/*.spec.ts`, `docs/design/07-verification-design.md`（§5 の記録）
 
 **Estimated scope:** S
+
+**状況（2026-10-31）:** 64組（Scope 1、1280）を担当 A・担当 D の2名で判定し、全体一致。差分のうち実装の誤りは S-12 の成功表示の1件で、直した。ほかは 03・05・07 の定めかモックの作りによる差として 07 §5 に記録した
 
 ### Checkpoint F: Scope 1 のリリース
 - [ ] `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
