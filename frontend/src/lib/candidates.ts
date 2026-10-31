@@ -2,6 +2,7 @@
 // saved until the session is confirmed, so the candidates live only in the screen.
 import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
+import { uuidV4 } from './uuid';
 import type { CandidateIn, ExtractedCandidate } from '../api/generated/model';
 
 export type Kind = CandidateIn['kind'];
@@ -18,7 +19,7 @@ export interface Imported {
 }
 
 export const blankCandidate = (kind: Kind): Candidate => ({
-  id: crypto.randomUUID(),
+  id: uuidV4(),
   kind,
   content: '',
   assigneeId: null,
@@ -29,7 +30,7 @@ export const blankCandidate = (kind: Kind): Candidate => ({
   excludedAt: null,
 });
 
-export const fromExtracted = (c: ExtractedCandidate): Candidate => ({ ...c, id: crypto.randomUUID(), excludedAt: null });
+export const fromExtracted = (c: ExtractedCandidate): Candidate => ({ ...c, id: uuidV4(), excludedAt: null });
 
 /** A ToDo without an assignee is 担当者不明 (S-08.E-28). */
 export const needsAssignee = (c: Candidate) => c.kind === 'todo' && !c.assigneeId;
