@@ -1,6 +1,6 @@
 """API-20 開催回を作って確定 against the database (07 TC-06-*, TC-09-*, TC-10-*, TC-11-*, TC-26-*
-rows on API-20; TC-U-13). The rows that read the result back through API-12, 13, 21, 22 and 24
-are added with those operations (task 19, task 22); here the database is read directly.
+rows on API-20; TC-U-13). The database is read directly here; the reads through API-12, 13, 21
+and 23 are in test_session_read.py, those through API-22 and 24 come with task 22.
 """
 
 import datetime
