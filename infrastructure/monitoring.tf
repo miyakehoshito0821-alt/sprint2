@@ -1,5 +1,6 @@
 ################################################################################
-# Alarms (06 §7) and budget (06 §9), both sent to the operator by e-mail.
+# Alarms (06 §7), sent to the operator by e-mail. The budget (06 §9) is not
+# here: the sprint2 user is denied budgets:ModifyBudget (ADR-007).
 # The SNS e-mail subscription has to be confirmed from the mail once.
 ################################################################################
 
@@ -98,36 +99,4 @@ resource "aws_cloudwatch_metric_alarm" "rds_free_storage" {
 
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
-}
-
-resource "aws_budgets_budget" "monthly" {
-  name         = "${local.name}-monthly"
-  budget_type  = "COST"
-  limit_amount = tostring(var.monthly_budget_usd)
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 50
-    threshold_type             = "PERCENTAGE"
-    notification_type          = "ACTUAL"
-    subscriber_email_addresses = [var.notification_email]
-  }
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 80
-    threshold_type             = "PERCENTAGE"
-    notification_type          = "ACTUAL"
-    subscriber_email_addresses = [var.notification_email]
-  }
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 100
-    threshold_type             = "PERCENTAGE"
-    notification_type          = "FORECASTED"
-    subscriber_email_addresses = [var.notification_email]
-  }
 }

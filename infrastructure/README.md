@@ -46,6 +46,10 @@ Another tag rolls the service to that image.
   generated here. `openai-api-key` (after 02 §6 #5 is approved, then set
   `openai_api_key_registered = true`) and `oneoff/*` (FN-02 / FN-03) are put by
   hand as SecureString.
+- RDS keeps automated backups for 1 day: the Free Plan account refuses more
+  (ADR-007).
+- The monthly budget (06 §9) is not managed here: the `sprint2` user is denied
+  `budgets:ModifyBudget`, so the course administrator creates it (ADR-007).
 - RDS has deletion protection; `terraform destroy` is run by hand by the
   operator only (06 §9).
 
