@@ -33,3 +33,6 @@ def _not_blank(value: str) -> str:
 # and blank counts as missing (rule "required"). Lengths are counted in code points (len()),
 # the same as char_length in the database and `[...text].length` in the browser.
 TrimmedStr = Annotated[str, BeforeValidator(_strip), AfterValidator(_not_blank)]
+
+# Passwords and the login address: kept as sent, but empty counts as missing (rule "required").
+RequiredStr = Annotated[str, AfterValidator(_not_blank)]

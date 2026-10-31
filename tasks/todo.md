@@ -243,7 +243,7 @@
 
 **Files likely touched:** `backend/app/oneoff/`（inputs・initial_users・user_admin）, `backend/app/security/passwords.py`, `backend/tests/`（unit/test_oneoff_input.py・integration/test_oneoff.py）, `.github/workflows/oneoff.yml`, `scripts/deploy/run-oneoff.sh`, `infrastructure/`（ecs.tf のコマンド・github_oidc.tf の RunTask）
 
-**状況（2026-10-30）:** 処理とワークフローはできた（テスト・本番用イメージでの実行・actionlint・shellcheck・terraform validate が通る）。TC-02-01 のうち「仮パスワードで API-01 が 200」は API-01 ができる task 11 で確かめる。本番で流すには、task 9 の担当 B の作業に加えて、この PR の `infrastructure/` の変更の apply と、Variables `OPERATOR_GITHUB_LOGIN` の登録が要る。下の手動の確認が済んだら完了にする
+**状況（2026-10-30）:** 処理とワークフローはできた（テスト・本番用イメージでの実行・actionlint・shellcheck・terraform validate が通る）。TC-02-01 のうち「仮パスワードで API-01 が 200」は task 11 で確かめた（2026-10-31）。本番で流すには、task 9 の担当 B の作業に加えて、この PR の `infrastructure/` の変更の apply と、Variables `OPERATOR_GITHUB_LOGIN` の登録が要る。下の手動の確認が済んだら完了にする
 
 **Estimated scope:** M（CI 変更あり）
 
@@ -258,24 +258,26 @@
 > 各 BE の task は、`backend/openapi.json` を更新してコミットする。05 §0.3 の認可を、すべての操作で行う。
 > 各 FE の task は、対応する画面のアダプタの呼び出しを生成クライアントに置き換える。見た目のコードは触らない（03 §3）。
 
-### - [ ] Task 11: F-01 ログイン・ログアウト（BE）
+### - [x] Task 11: F-01 ログイン・ログアウト（BE）
 
 **Description:** API-01（ロックを含む）・API-02・API-03・JOB-01 と、05 §0.2 の Cookie・有効の判定・スライドを作る。パスワードのハッシュは pwdlib[argon2]、JWT は PyJWT（書く前に公式ドキュメントで確かめる）。
 
 **Acceptance criteria:**
-- [ ] TC-01-* と TC-U-03・TC-U-04 が通る（TC-02-01 の「FN-02 で登録した仮パスワードで API-01 が 200、`mustChangePassword: true`」も、task 10 から引き継いでここで確かめる）（ロックは5回目で15分、7日の操作なしで無効）
-- [ ] ログインの失敗が 05 §0.9 の形でログに残り、メールアドレスはマスクされている
-- [ ] 401 で Cookie が消える
-- [ ] `scripts/deploy/smoke.sh` に確認 4（TC-SMOKE-4: 未登録の架空のアドレスで API-01 → 401 `E-LOGIN-FAILED`）を足す（task 9 から。06 §8）
+- [x] TC-01-* と TC-U-03・TC-U-04 が通る（TC-02-01 の「FN-02 で登録した仮パスワードで API-01 が 200、`mustChangePassword: true`」も、task 10 から引き継いでここで確かめる）（ロックは5回目で15分、7日の操作なしで無効）
+- [x] ログインの失敗が 05 §0.9 の形でログに残り、メールアドレスはマスクされている
+- [x] 401 で Cookie が消える
+- [x] `scripts/deploy/smoke.sh` に確認 4（TC-SMOKE-4: 未登録の架空のアドレスで API-01 → 401 `E-LOGIN-FAILED`）を足す（task 9 から。06 §8）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k "auth or login"`
+- [x] Tests pass: `cd backend && uv run pytest -k "auth or login"`
 
 **Dependencies:** Task 3, Task 6
 
 **Design references:** F-01, API-01〜03, JOB-01, T-01, T-03, 05 §0.2, R-01-*, N-06, N-09, TC-01-*, TC-U-03, TC-U-04
 
 **Files likely touched:** `backend/app/api/auth.py`, `backend/app/services/auth.py`, `backend/app/repositories/users.py`, `backend/app/repositories/auth_sessions.py`, `backend/tests/integration/test_auth.py`, `backend/openapi.json`
+
+**状況（2026-10-31）:** できた。TC-01-06・TC-01-09 は API-24 がまだ無いため API-03 で確かめた（05 の表でも API-03 は TC-01-06 で確かめる）。TC-02-01 の API-01 の部分も通った。本番での確認 4 は、task 9 のデプロイのときに疎通確認として流れる
 
 **Estimated scope:** M
 
