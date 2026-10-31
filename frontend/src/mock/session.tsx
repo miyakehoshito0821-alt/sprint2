@@ -39,6 +39,13 @@ export function useAuth() {
   };
 }
 
+/** The logged-in user as the API knows it (real ids), for screens on the generated client. */
+export function useApiMe(): Me {
+  const query = useGetUser({ query: { retry: false } });
+  if (!query.data) throw new Error('not logged in');
+  return query.data.user;
+}
+
 export function useMe() {
   const { user } = useAuth();
   if (!user) throw new Error('not logged in');

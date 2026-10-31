@@ -1,17 +1,48 @@
 // Participant settings shared by S-06 (meeting settings) and S-12 (admin). Shows no item contents (R-00-2, R-04-4).
 import { Alert, Box, Button, Checkbox, FormControlLabel, FormGroup, Stack, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ApiError, listUsers, updateParticipants } from '../mock/adapter';
-import { useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { Meeting } from '../mock/types';
+import { stateErrorMessage } from '../api/errors';
+import { ApiError } from '../api/fetcher';
+import { useListUsers, useUpdateParticipants } from '../api/generated/endpoints';
+import type { UserRef } from '../api/generated/model';
 
-export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string; meeting: Meeting; onSaved?: () => void }) {
-  const me = useMe();
-  const users = useMockQuery(['users'], listUsers).data ?? [];
-  const [selected, setSelected] = useState<string[]>(meeting.participantIds);
-  const save = useMockMutation(() => updateParticipants(me.id, meeting.id, selected));
+interface OpenTodos {
+  name: string;
+  openTodoCount: number;
+}
+
+// E-PARTICIPANTS-ERROR (03 S-06 エラー表): one line per person for E-PARTICIPANT-HAS-OPEN-TODOS.
+function participantErrors(error: unknown): string[] {
+  if (error instanceof ApiError && error.code === 'E-PARTICIPANT-HAS-OPEN-TODOS') {
+    return (error.details as unknown as OpenTodos[]).map(
+      (d) => `${d.name}さんが担当する未完了の ToDo が ${d.openTodoCount} 件あります。先に会議の参加者が担当を変更してください。`,
+    );
+  }
+  if (error instanceof ApiError && error.details.some((d) => d.rule === 'inactive_user')) {
+    return ['無効の利用者は参加者に追加できません。'];
+  }
+  return [stateErrorMessage];
+}
+
+export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string; meeting: { id: string; participants: UserRef[] }; onSaved?: () => void }) {
+  const queryClient = useQueryClient();
+  const users = useListUsers().data?.users ?? [];
+  const current = meeting.participants.map((p) => p.id);
+  const [selected, setSelected] = useState<string[]>(current);
+  const save = useUpdateParticipants();
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const changed = selected.length !== meeting.participantIds.length || selected.some((id) => !meeting.participantIds.includes(id));
+  const changed = selected.length !== current.length || selected.some((id) => !current.includes(id));
+  const submit = () =>
+    save.mutate(
+      { meetingId: meeting.id, data: { participantIds: selected } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries();
+          onSaved?.();
+        },
+      },
+    );
 
   return (
     <Stack spacing={1.5}>
@@ -20,8 +51,8 @@ export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string
       </Typography>
       <FormGroup data-id={`${screen}.E-PARTICIPANTS`} data-f="F-05">
         {users.map((u) => {
-          const inMeeting = meeting.participantIds.includes(u.id);
-          const disabled = !u.active && !inMeeting;
+          const inMeeting = current.includes(u.id);
+          const disabled = !u.isActive && !inMeeting;
           return (
             <FormControlLabel
               key={u.id}
@@ -29,7 +60,7 @@ export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string
               label={
                 <Box component="span">
                   {u.name}
-                  {!u.active && <Box component="span" sx={{ color: 'error.main', ml: 1 }}>（無効{disabled ? '・追加できません' : ''}）</Box>}
+                  {!u.isActive && <Box component="span" sx={{ color: 'error.main', ml: 1 }}>（無効{disabled ? '・追加できません' : ''}）</Box>}
                 </Box>
               }
             />
@@ -43,7 +74,9 @@ export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string
       )}
       {save.error && (
         <Alert data-id={`${screen}.E-PARTICIPANTS-ERROR`} severity="error">
-          {(save.error as ApiError).message}
+          {participantErrors(save.error).map((line) => (
+            <div key={line}>{line}</div>
+          ))}
         </Alert>
       )}
       {save.isSuccess && !changed && (
@@ -52,7 +85,7 @@ export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string
         </Alert>
       )}
       <Box>
-        <Button data-id={`${screen}.E-PARTICIPANTS-SAVE`} data-f="F-05" variant="contained" disabled={!changed || selected.length === 0 || save.isPending} onClick={() => save.mutate(undefined, { onSuccess: onSaved })}>
+        <Button data-id={`${screen}.E-PARTICIPANTS-SAVE`} data-f="F-05" variant="contained" disabled={!changed || selected.length === 0 || save.isPending} onClick={submit}>
           参加者を保存する
         </Button>
       </Box>

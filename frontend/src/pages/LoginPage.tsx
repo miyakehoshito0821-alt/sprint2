@@ -2,6 +2,7 @@
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useLogin } from '../api/generated/endpoints';
 import { useSignedIn } from '../mock/session';
@@ -11,7 +12,6 @@ const messages: Record<string, string> = {
   'E-LOGIN-FAILED': 'メールアドレスまたはパスワードが正しくありません。',
   'E-LOGIN-LOCKED': 'ログインに続けて失敗したため、15分間ログインできません。',
 };
-const fallbackMessage = '読み込めませんでした。通信状態を確かめて、もう一度お試しください。';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -32,7 +32,7 @@ export function LoginPage() {
           navigate(data.user.mustChangePassword ? '/password' : '/todos');
         },
         onError: (err) => {
-          setError((err instanceof ApiError && messages[err.code]) || fallbackMessage);
+          setError((err instanceof ApiError && messages[err.code]) || stateErrorMessage);
         },
       },
     );

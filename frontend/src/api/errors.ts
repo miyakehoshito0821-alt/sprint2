@@ -6,6 +6,11 @@
 import { MutationCache, QueryCache, QueryClient, type Query } from '@tanstack/react-query';
 import { ApiError } from './fetcher';
 
+/** E-STATE-ERROR (03): the wording for any failure a screen has no specific message for. */
+export const stateErrorMessage = '読み込めませんでした。通信状態を確かめて、もう一度お試しください。';
+
+export const isForbidden = (error: unknown) => error instanceof ApiError && error.code === 'E-FORBIDDEN';
+
 export const isUnauthorized = (error: unknown) =>
   error instanceof ApiError && error.code === 'E-UNAUTHORIZED';
 
