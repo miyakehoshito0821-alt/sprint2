@@ -7,14 +7,20 @@ from fastapi import APIRouter, Cookie, Depends, Response
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import current_user, require_csrf_header
+from app.api.deps import Login, logged_in, require_csrf_header
 from app.clock import Clock, get_clock
 from app.db import get_session
 from app.models import User
 from app.schemas.base import ApiModel, RequiredStr, TrimmedStr
 from app.security.cookies import clear_session_cookie, set_session_cookie
 from app.security.tokens import issue_token
-from app.services.auth import claims_for, delete_ended_sessions, login, logout
+from app.services.auth import (
+    change_password,
+    claims_for,
+    delete_ended_sessions,
+    login,
+    logout,
+)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -91,5 +97,29 @@ def post_logout(
 
 
 @router.get("/me", operation_id="getUser", responses={401: {"description": "E-UNAUTHORIZED"}})
-def get_me(user: Annotated[User, Depends(current_user)]) -> MeResponse:
-    return MeResponse(user=Me.of(user))
+def get_me(login: Annotated[Login, Depends(logged_in)]) -> MeResponse:
+    return MeResponse(user=Me.of(login.user))
+
+
+class PasswordChange(ApiModel):
+    current_password: Annotated[RequiredStr, Field(max_length=256)]
+    # R-03-1: 12 characters or more, any kind of characters (N-06)
+    new_password: Annotated[RequiredStr, Field(min_length=12, max_length=256)]
+
+
+@router.put(
+    "/me/password",
+    operation_id="changePassword",
+    dependencies=[Depends(require_csrf_header)],
+    responses={401: {"description": "E-UNAUTHORIZED"}, 403: {"description": "E-CSRF"}},
+)
+def put_password(
+    body: PasswordChange,
+    login: Annotated[Login, Depends(logged_in)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> MeResponse:
+    change_password(
+        session, login.user, login.session_id, body.current_password, body.new_password, clock()
+    )
+    return MeResponse(user=Me.of(login.user))

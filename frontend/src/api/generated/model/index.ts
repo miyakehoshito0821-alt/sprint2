@@ -9,3 +9,4 @@ export * from './health';
 export * from './loginRequest';
 export * from './me';
 export * from './meResponse';
+export * from './passwordChange';

@@ -5,7 +5,6 @@ The passwords are fictional test values kept only in this file (N-08).
 import datetime
 import logging
 import uuid
-from collections.abc import Iterator
 from typing import Any
 
 import httpx2
@@ -14,54 +13,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Row, text
 from sqlalchemy.orm import Session
 
-from app.clock import get_clock
-from app.db import get_session
-from app.main import app
 from app.oneoff.initial_users import register_initial_users
 from app.oneoff.inputs import InitialUsersInput
-from app.security.passwords import hash_password
+from tests.api_client import FETCH, NOW, Clock, set_password
+from tests.api_client import login as login_as
 from tests.seed import SeedBase
 
-NOW = datetime.datetime(2026, 10, 19, 1, 0, tzinfo=datetime.UTC)
 PASSWORD = "test-only-password-U2"
-FETCH = {"X-Requested-With": "fetch"}
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = NOW
-
-    def __call__(self) -> datetime.datetime:
-        return self.now
-
-    def advance(self, **delta: float) -> None:
-        self.now += datetime.timedelta(**delta)
-
-
-@pytest.fixture
-def clock() -> Clock:
-    return Clock()
-
-
-@pytest.fixture
-def client(db: Connection, clock: Clock) -> Iterator[TestClient]:
-    def session() -> Iterator[Session]:
-        # Commits in the services become savepoints inside the test's transaction.
-        with Session(bind=db, join_transaction_mode="create_savepoint") as s:
-            yield s
-
-    app.dependency_overrides[get_session] = session
-    app.dependency_overrides[get_clock] = lambda: clock
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
-
-
-def set_password(db: Connection, user_id: uuid.UUID, password: str) -> None:
-    db.execute(
-        text("UPDATE users SET password_hash = :h WHERE id = :id"),
-        {"h": hash_password(password), "id": user_id},
-    )
 
 
 @pytest.fixture
@@ -73,8 +31,7 @@ def u2(db: Connection, seed: SeedBase) -> uuid.UUID:
 def login(
     client: TestClient, email: str = "Sato.Kenta@Example.com", password: str = PASSWORD
 ) -> httpx2.Response:
-    body = {"email": email, "password": password}
-    return client.post("/api/v1/auth/login", json=body, headers=FETCH)
+    return login_as(client, email, password)
 
 
 def user_row(db: Connection, user_id: uuid.UUID) -> Row[Any]:

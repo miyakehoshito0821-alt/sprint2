@@ -2,32 +2,51 @@
 import { Alert, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError, changePassword } from '../mock/adapter';
-import { useAuth, useMe } from '../mock/session';
+import { ApiError } from '../api/fetcher';
+import { useChangePassword } from '../api/generated/endpoints';
+import { useMe, useSignedIn } from '../mock/session';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
 
+// S-02 エラー表 (03), chosen by field and rule (05 API-04); anything else is E-STATE-ERROR.
+const messages: Record<string, string> = {
+  'newPassword:min_length': 'パスワードは12文字以上にしてください。',
+  'currentPassword:mismatch': '現在のパスワードが正しくありません。',
+  'newPassword:same_as_temporary': '仮パスワードとは異なるパスワードにしてください。',
+};
+const fallbackMessage = '読み込めませんでした。通信状態を確かめて、もう一度お試しください。';
+
+function messageFor(err: unknown) {
+  const detail = err instanceof ApiError && err.code === 'E-VALIDATION' ? err.details[0] : undefined;
+  return (detail && messages[`${detail.field}:${detail.rule}`]) || fallbackMessage;
+}
+
 export function PasswordPage() {
   const me = useMe();
-  const { passwordChanged } = useAuth();
+  const signedIn = useSignedIn();
   const navigate = useNavigate();
+  const change = useChangePassword();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const first = me.mustChangePassword;
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    try {
-      await changePassword(me.id, current, next);
-      passwordChanged();
-      if (first) navigate('/todos');
-      else setDone(true);
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
+    setDone(false);
+    change.mutate(
+      { data: { currentPassword: current, newPassword: next } },
+      {
+        onSuccess: (data) => {
+          signedIn(data);
+          if (first) navigate('/todos');
+          else setDone(true);
+        },
+        onError: (err) => setError(messageFor(err)),
+      },
+    );
   };
 
   return (
@@ -64,7 +83,7 @@ export function PasswordPage() {
                 パスワードを変更しました。
               </Alert>
             )}
-            <Button data-id="S-02.E-06" data-f="F-03" type="submit" variant="contained">
+            <Button data-id="S-02.E-06" data-f="F-03" type="submit" variant="contained" disabled={change.isPending}>
               変更する
             </Button>
             {first && (

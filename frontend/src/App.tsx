@@ -56,8 +56,11 @@ const router = createBrowserRouter([
   },
 ]);
 
-// 401 from any API call → S-01 (R-01-5)
-const queryClient = createQueryClient(() => void router.navigate('/login', { replace: true }));
+// 401 from any API call → S-01 (R-01-5); 403 E-PASSWORD-CHANGE-REQUIRED → S-02 (R-03-3)
+const queryClient = createQueryClient(
+  () => void router.navigate('/login', { replace: true }),
+  () => void router.navigate('/password', { replace: true }),
+);
 
 export default function App() {
   return (

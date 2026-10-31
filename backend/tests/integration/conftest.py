@@ -9,10 +9,15 @@ from collections.abc import Iterator
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.orm import Session
 
+from app.clock import get_clock
 from app.config import get_settings
-from app.db import get_engine
+from app.db import get_engine, get_session
+from app.main import app
+from tests.api_client import Clock
 from tests.conftest import BASE_SETTINGS
 from tests.seed import SeedBase, insert_seed_base
 
@@ -52,3 +57,23 @@ def db() -> Iterator[Connection]:
 def seed(db: Connection) -> SeedBase:
     """SEED-BASE (07 §0.4) inside the test's transaction."""
     return insert_seed_base(db)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def client(db: Connection, clock: Clock) -> Iterator[TestClient]:
+    """The app on the test's connection: commits in the services become savepoints."""
+
+    def session() -> Iterator[Session]:
+        with Session(bind=db, join_transaction_mode="create_savepoint") as s:
+            yield s
+
+    app.dependency_overrides[get_session] = session
+    app.dependency_overrides[get_clock] = lambda: clock
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()

@@ -20,7 +20,7 @@ export function toScreenUser(me: Me): User {
   };
 }
 
-/** Store API-01's answer as the current user, without asking API-03 (S-01 is not logged in). */
+/** Store API-01's / API-04's answer as the current user, without asking API-03 again. */
 export function useSignedIn() {
   const queryClient = useQueryClient();
   return (data: MeResponse) => queryClient.setQueryData(getGetUserQueryKey(), data);
@@ -28,7 +28,6 @@ export function useSignedIn() {
 
 export function useAuth() {
   const query = useGetUser({ query: { retry: false } });
-  const signedIn = useSignedIn();
   const signedOut = isUnauthorized(query.error);
   const user = query.data && !signedOut ? toScreenUser(query.data.user) : null;
   return {
@@ -37,10 +36,6 @@ export function useAuth() {
     checking: query.isPending,
     /** API-03 failed for a reason other than 401 (E-STATE-ERROR). */
     failed: !!query.error && !signedOut,
-    /** S-02 on the mock adapter (until task 13): clear the flag the server will clear. */
-    passwordChanged: () => {
-      if (query.data) signedIn({ user: { ...query.data.user, mustChangePassword: false } });
-    },
   };
 }
 

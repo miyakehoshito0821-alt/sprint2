@@ -1,78 +1,20 @@
 // F-01 ログイン・ログアウト on the generated client (07 TC-01-03, TC-01-04, TC-01-06, TC-01-09 FE,
 // TC-SC-06). The API is MSW; addresses and passwords are fictional.
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../src/api/errors';
-import { customFetch } from '../../src/api/fetcher';
-import type { Me } from '../../src/api/generated/model';
-import { AppLayout } from '../../src/components/AppLayout';
-import { useMe } from '../../src/mock/session';
-import { LoginPage } from '../../src/pages/LoginPage';
+import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
 // The mock fixtures (still used by the screens not yet on the API) import docs/samples/, which the
 // test server does not serve. The minutes are not needed here.
 vi.mock('../../src/mock/samples', () => ({ rawText: {} }));
 
-const kenta: Me = {
-  id: '0193a000-0000-7000-8000-000000000002',
-  name: '佐藤 健太',
-  email: 'sato.kenta@example.com',
-  isPm: false,
-  isAdmin: false,
-  mustChangePassword: false,
-};
-
-const apiError = (status: number, code: string) =>
-  HttpResponse.json({ error: { code, message: code, details: [] } }, { status });
-
-function Todos() {
-  const me = useMe();
-  return <p>S-03 {me.name} {me.id}</p>;
-}
-
-// A screen already on the generated client whose call answers 401 (TC-01-06 / TC-01-09 use API-24).
-function Protected() {
-  const query = useQuery({
-    queryKey: ['protected'],
-    queryFn: () => customFetch('/api/v1/protected'),
-    retry: false,
-  });
-  return <p>{query.isError ? 'failed' : 'S-protected'}</p>;
-}
-
-function renderApp(path: string) {
-  const router = createMemoryRouter(
-    [
-      { path: '/login', element: <LoginPage /> },
-      {
-        element: <AppLayout />,
-        children: [
-          { path: '/todos', element: <Todos /> },
-          { path: '/password', element: <p>S-02</p> },
-          { path: '/protected', element: <Protected /> },
-        ],
-      },
-    ],
-    { initialEntries: [path] },
-  );
-  const queryClient = createQueryClient(() => void router.navigate('/login', { replace: true }));
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-  return router;
-}
-
 async function submit(email = 'sato.kenta@example.com', password = 'test-only-password') {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText(/メールアドレス/), email);
-  await user.type(screen.getByLabelText(/パスワード/), password);
+  await user.type(screen.getByLabelText('パスワード', { exact: false }), password);
   await user.click(screen.getByRole('button', { name: 'ログイン' }));
 }
 
@@ -113,7 +55,7 @@ describe('S-01', () => {
 
     await submit();
 
-    expect(await screen.findByText('S-02')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'パスワードの変更' })).toBeInTheDocument();
   });
 
   it('shows E-05 for E-LOGIN-FAILED (TC-01-03)', async () => {
