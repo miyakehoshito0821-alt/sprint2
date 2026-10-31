@@ -435,24 +435,26 @@
 
 ---
 
-### - [ ] Task 18: F-07 AI 抽出（API-17）
+### - [x] Task 18: F-07 AI 抽出（API-17）
 
 **Description:** task 7 のクライアントを使って API-17 を作る。担当者の照合と期限の計算（05 §5.3）を関数として作り、候補の形に直して返す。AI 抽出が無効、またはキーが無いときは E-AI-DISABLED を返す。
 
 - 補足（task 16 から）: TC-08-02 の API-17 の部分（API-16 で有効 → API-17 が 200、無効 → 409 `E-AI-DISABLED`）をここで足す
 
 **Acceptance criteria:**
-- [ ] TC-07-* と TC-U-15・TC-U-16 が通る（SDK はモック）
-- [ ] 失敗・時間切れが 05 §0.9 の形でログに残り、原文はログに出ない
-- [ ] 終了した会議体では E-MEETING-ENDED
+- [x] TC-07-* と TC-U-15・TC-U-16 が通る（SDK はモック）
+- [x] 失敗・時間切れが 05 §0.9 の形でログに残り、原文はログに出ない
+- [x] 終了した会議体では E-MEETING-ENDED
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k extract`
+- [x] Tests pass: `cd backend && uv run pytest -k extract`
 - [ ] Manual check（利用者が手元で。架空のサンプルだけ）: TC-07-AI の手順の1件
 
 **Dependencies:** Task 7, Task 16, Task 17
 
 **Design references:** F-07, API-17, 05 §5・§5.3, R-07-*, N-03, N-09, TC-07-*, TC-U-15, TC-U-16, TC-07-AI
+
+**状況（2026-10-31）:** できた。API-17（`app/api/extractions.py`・`app/services/extraction.py`）、05 §5.3 の照合と期限の計算（`app/services/matching.py`）。BE の TC-07-01・03〜09・11〜22（07・08・09 は BE の部分）、TC-U-15・16、TC-06-06 と TC-08-02 の API-17 の部分が通る。FE の行（TC-07-02・06・07・08・09・10）は S-08 を置き換える task 20 で足す。AI の呼び出しは依存 `get_extractor`（キーが無ければ None）で、テストは SDK の偽物を渡した `extract_candidates` に差し替える（失敗の分類は本物を通る）。TC-07-07 の115秒は SDK のタイムアウトで守り、テストは SDK が時間切れを返す形で確かめる。手動の確認（TC-07-AI の1件）は利用者が行なう
 
 **Files likely touched:** `backend/app/api/extractions.py`, `backend/app/services/extraction.py`, `backend/app/services/matching.py`, `backend/tests/unit/test_matching.py`, `backend/tests/integration/test_extract.py`, `backend/openapi.json`
 
