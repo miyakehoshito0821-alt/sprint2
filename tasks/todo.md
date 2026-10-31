@@ -462,20 +462,22 @@
 
 ---
 
-### - [ ] Task 19: 開催回の読み取り（API-12・13・21・23）
+### - [x] Task 19: 開催回の読み取り（API-12・13・21・23）
 
 **Description:** 開催回の一覧、開催回の取得（Scope 1 では `rawText` と `candidates` を返さない）、外した候補の一覧、開催回の項目の一覧を作る。
 
 **Acceptance criteria:**
-- [ ] TC-11-* のうち読み取りの行と、TC-SC-08 の API-13 の部分が通る
-- [ ] 参加していない会議体の開催回は 403
+- [x] TC-11-* のうち読み取りの行と、TC-SC-08 の API-13 の部分が通る
+- [x] 参加していない会議体の開催回は 403
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k "session_read"`
+- [x] Tests pass: `cd backend && uv run pytest -k "session_read"`
 
 **Dependencies:** Task 17
 
 **Design references:** F-10, F-11, API-12, API-13, API-21, API-23, T-07, T-11, TC-11-*, TC-SC-08
+
+**状況（2026-10-31）:** できた。TC-04-01・02・05 の API-12・13・21・23 の部分、TC-06-09 の API-12、TC-10-04 の API-21、TC-11-02 の API-13、TC-11-08、TC-SC-08 の API-13 が通る。開催回の参加者の判定は依存 `participant_session`（ID が無い・形式違い・参加者でない、のどれも同じ 403）。05 §3 の Item は `app/api/items.py` に置き、task 22 の API-22・24・25 でも使う。Scope 2 の項目（API-12 の `createdBy`、API-13 の `rawText`・`candidates`、Item の `carryoverCount`）は返さない（05 §0.1）
 
 **Files likely touched:** `backend/app/api/sessions.py`, `backend/app/services/sessions.py`, `backend/tests/integration/test_session_read.py`, `backend/openapi.json`
 
