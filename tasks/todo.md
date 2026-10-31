@@ -668,16 +668,16 @@
 
 ---
 
-### - [ ] Task 27: 見た目の一致（Scope 1）
+### - [x] Task 27: 見た目の一致（Scope 1）
 
 **Description:** 07 §4b の手順で、タグ `mock-agreed` のモックと実装の Scope 1 の画面を、画面 × 状態 × 幅で並べてスクリーンショットを撮る。2名で判定し、結果を 07 §5 に記録する。
 
 **Acceptance criteria:**
-- [ ] TC-V-* の Scope 1 の行を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
-- [ ] 判定の結果を 07 §5 に記録する
+- [x] TC-V-* の Scope 1 の行を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
+- [x] 判定の結果を 07 §5 に記録する
 
 **Verification:**
-- [ ] Manual check: `cd e2e && npx playwright test visual/` のあとで2名で判定
+- [x] Manual check: `cd e2e && npx playwright test -c playwright.visual.config.ts` のあとで、`visual/out/index.html` を2名で判定
 
 **Dependencies:** Task 26
 
@@ -686,6 +686,8 @@
 **Files likely touched:** `e2e/visual/*.spec.ts`, `docs/design/07-verification-design.md`（§5 の記録）
 
 **Estimated scope:** S
+
+**状況（2026-10-31）:** 64組（Scope 1、1280）を担当 A・担当 D の2名で判定し、全体一致。差分のうち実装の誤りは S-12 の成功表示の1件で、直した。ほかは 03・05・07 の定めかモックの作りによる差として 07 §5 に記録した
 
 ### Checkpoint F: Scope 1 のリリース
 - [ ] `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
