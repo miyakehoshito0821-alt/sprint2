@@ -4,6 +4,7 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { HttpResponse } from 'msw/http';
+import type { ReactElement } from 'react';
 import { createMemoryRouter, Outlet, RouterProvider, useParams } from 'react-router-dom';
 import { createQueryClient } from '../src/api/errors';
 import { customFetch } from '../src/api/fetcher';
@@ -31,7 +32,8 @@ export const kenta: Me = {
 export const apiError = (status: number, code: string, details: object[] = []) =>
   HttpResponse.json({ error: { code, message: code, details } }, { status });
 
-export function renderApp(path: string) {
+/** S-05 and S-09 are stand-ins unless a test passes the real screens. */
+export function renderApp(path: string, screens: { s05?: ReactElement; s09?: ReactElement } = {}) {
   // Stand-ins for screens, defined here so this module exports no components.
   function Todos() {
     const me = useMe();
@@ -70,11 +72,11 @@ export function renderApp(path: string) {
               { path: '/password', element: <PasswordPage /> },
               { path: '/protected', element: <Protected /> },
               { path: '/meetings', element: <MeetingsPage /> },
-              { path: '/meetings/:meetingId', element: <p>S-05</p> },
+              { path: '/meetings/:meetingId', element: screens.s05 ?? <p>S-05</p> },
               { path: '/meetings/:meetingId/settings', element: <MeetingSettingsPage /> },
               { path: '/meetings/:meetingId/sessions/new', element: <NewSessionPage /> },
               { path: '/meetings/:meetingId/sessions/:sessionId/review', element: <ReviewSessionPage /> },
-              { path: '/meetings/:meetingId/sessions/:sessionId', element: <Session /> },
+              { path: '/meetings/:meetingId/sessions/:sessionId', element: screens.s09 ?? <Session /> },
               { path: '/admin/meetings', element: <AdminMeetingsPage /> },
               { path: '/admin/ai', element: <AdminAiPage /> },
             ],

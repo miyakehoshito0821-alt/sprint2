@@ -1,54 +1,19 @@
-// S-09 開催回の詳細（確定済み） (F-20, F-22)
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, IconButton, List, ListItem, ListItemText, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
+// S-09 開催回の詳細（確定済み） (F-11, F-10, F-12). Scope 1 shows neither the content edit and last
+// update (E-12〜E-14, F-20) nor the raw text (E-40, E-41, F-22) (03 S-09 Scope による違い).
+// Until task 23 the ToDo list only reads: changing the progress and S-14 come with API-25.
+import { Box, Button, Chip, List, ListItem, ListItemText, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
-import EditOutlined from '@mui/icons-material/EditOutlined';
-import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined';
-import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ApiError, getMeeting, getSession, listExclusions, listSessionItems, listUsers, updateItem } from '../mock/adapter';
-import { useMe, useMockMutation, useMockQuery } from '../mock/session';
-import type { Item } from '../mock/types';
+import { useGetMeeting, useGetSession, useListExclusions, useListSessionItems } from '../api/generated/endpoints';
+import type { Item } from '../api/generated/model';
+import { formatDateTime } from '../lib/datetime';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
-import { TodoTable } from '../components/TodoTable';
-import { formatDate, userName } from '../components/labels';
+import { formatDate, progressLabel } from '../components/labels';
 
-function EditableItem({ item }: { item: Item }) {
-  const me = useMe();
-  const users = useMockQuery(['users'], listUsers).data;
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(item.content);
-  const save = useMockMutation(() => updateItem(me.id, item.id, { content: text }));
-  if (editing) {
-    return (
-      <ListItem divider data-id="S-09.E-12">
-        <Stack spacing={1} sx={{ width: '100%', py: 1 }}>
-          <TextField data-f="F-20" value={text} onChange={(e) => setText(e.target.value)} multiline autoFocus error={!text.trim()} helperText={!text.trim() ? '内容は空にできません。' : ' '} slotProps={{ htmlInput: { 'aria-label': '内容' } }} />
-          {save.error && <Alert severity="error">{(save.error as ApiError).message}</Alert>}
-          <Stack direction="row" spacing={1}>
-            <Button size="small" variant="contained" disabled={!text.trim()} onClick={() => save.mutate(undefined, { onSuccess: () => setEditing(false) })}>
-              保存する
-            </Button>
-            <Button size="small" onClick={() => setEditing(false)}>
-              やめる
-            </Button>
-          </Stack>
-        </Stack>
-      </ListItem>
-    );
-  }
+function ItemRow({ item }: { item: Item }) {
   return (
-    <ListItem
-      divider
-      data-id="S-09.E-11"
-      secondaryAction={
-        <Tooltip title="内容を修正">
-          <IconButton data-id="S-09.E-13" data-f="F-20" aria-label="内容を修正" onClick={() => setEditing(true)}>
-            <EditOutlined />
-          </IconButton>
-        </Tooltip>
-      }
-    >
+    <ListItem divider data-id="S-09.E-11">
       <ListItemText
         primary={
           <>
@@ -56,41 +21,72 @@ function EditableItem({ item }: { item: Item }) {
             {item.kind === 'open' && item.resolved && <Box component="span" sx={{ ml: 1, color: 'success.main', fontWeight: 700 }}>解決済み</Box>}
           </>
         }
-        secondary={<span data-id="S-09.E-14" data-f="F-20">最終更新: {userName(users, item.updatedBy)}・{item.updatedAt}</span>}
-        sx={{ pr: 6 }}
       />
     </ListItem>
   );
 }
 
+/** E-TASK-LIST (列: 内容／担当者／期限／進捗), read only until task 23. */
+function TodoList({ todos }: { todos: Item[] }) {
+  return (
+    <Paper>
+      <Table data-id="S-09.E-TASK-LIST" size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>内容</TableCell>
+            <TableCell>担当者</TableCell>
+            <TableCell>期限</TableCell>
+            <TableCell>進捗</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {todos.map((t) => (
+            <TableRow key={t.id} data-id="S-09.E-TASK-ROW">
+              <TableCell sx={{ fontWeight: 600 }}>{t.content}</TableCell>
+              <TableCell sx={{ color: t.assignee && !t.assignee.isActive ? 'error.main' : undefined }}>{t.assignee ? (t.assignee.isActive ? t.assignee.name : `${t.assignee.name}（無効）`) : '—'}</TableCell>
+              <TableCell>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  <span>{formatDate(t.dueOn)}</span>
+                  {t.isOverdue && <Chip data-id="S-09.E-TASK-OVERDUE" size="small" color="error" label="期限切れ" sx={{ fontWeight: 700 }} />}
+                </Stack>
+              </TableCell>
+              <TableCell>{t.progress ? progressLabel[t.progress] : '—'}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Paper>
+  );
+}
+
 export function SessionDetailPage() {
   const { meetingId = '', sessionId = '' } = useParams();
-  const me = useMe();
   const navigate = useNavigate();
-  const session = useMockQuery(['session', sessionId], () => getSession(sessionId, me.id));
-  const meeting = useMockQuery(['meeting', meetingId], () => getMeeting(meetingId, me.id)).data;
-  const items = useMockQuery(['session-items', sessionId], () => listSessionItems(sessionId, me.id)).data ?? [];
-  const exclusions = useMockQuery(['exclusions', sessionId], () => listExclusions(sessionId)).data ?? [];
-  const users = useMockQuery(['users'], listUsers).data;
+  const session = useGetSession(sessionId, { query: { retry: false } });
+  const meeting = useGetMeeting(meetingId, { query: { retry: false } }).data?.meeting;
+  const items = useListSessionItems(sessionId, { query: { retry: false } });
+  const exclusions = useListExclusions(sessionId, { query: { retry: false } }).data?.excluded ?? [];
 
-  const decisions = items.filter((i) => i.kind === 'decision');
-  const todos = items.filter((i) => i.kind === 'todo');
-  const opens = items.filter((i) => i.kind === 'open');
+  const all = items.data?.items ?? [];
+  const decisions = all.filter((i) => i.kind === 'decision');
+  const todos = all.filter((i) => i.kind === 'todo');
+  const opens = all.filter((i) => i.kind === 'open');
+  const s = session.data?.session;
 
   return (
     <>
       <Button data-id="S-09.E-01" startIcon={<ArrowBackOutlined />} onClick={() => navigate(`/meetings/${meetingId}?tab=sessions`)} sx={{ mb: 1 }}>
         会議に戻る
       </Button>
-      <StateFrame screen="S-09" loading={session.isLoading} error={session.error} empty={null} successMessage="内容を修正しました。">
-        {session.data && (
+      <StateFrame screen="S-09" loading={session.isLoading || items.isLoading} error={session.error ?? items.error} empty={null}>
+        {s && items.data && (
           <>
             <PageHeader
               screen="S-09"
-              title={`${formatDate(session.data.date)} の開催回`}
+              title={`${formatDate(s.heldOn)} の開催回`}
               sub={
                 <span data-id="S-09.E-02">
-                  {meeting?.name} ・ 確定: {userName(users, session.data.confirmedBy)}（{session.data.confirmedAt}）
+                  {meeting?.name} ・ 確定: {s.confirmedBy?.name}（{s.confirmedAt ? formatDateTime(s.confirmedAt) : ''}）
                 </span>
               }
             />
@@ -103,7 +99,7 @@ export function SessionDetailPage() {
                   <List disablePadding>
                     {decisions.length === 0 && <ListItem>この回の決定事項はありません。</ListItem>}
                     {decisions.map((d) => (
-                      <EditableItem key={d.id} item={d} />
+                      <ItemRow key={d.id} item={d} />
                     ))}
                   </List>
                 </Paper>
@@ -112,7 +108,7 @@ export function SessionDetailPage() {
                 <Typography data-id="S-09.E-20" variant="h2" sx={{ mb: 1 }}>
                   ToDo
                 </Typography>
-                {todos.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>この回の ToDo はありません。</Typography> : <TodoTable screen="S-09" items={todos} />}
+                {todos.length === 0 ? <Typography sx={{ color: 'text.secondary' }}>この回の ToDo はありません。</Typography> : <TodoList todos={todos} />}
               </Box>
               <Box>
                 <Typography data-id="S-09.E-30" variant="h2" sx={{ mb: 1 }}>
@@ -122,7 +118,7 @@ export function SessionDetailPage() {
                   <List disablePadding>
                     {opens.length === 0 && <ListItem>この回の未決事項はありません。</ListItem>}
                     {opens.map((o) => (
-                      <EditableItem key={o.id} item={o} />
+                      <ItemRow key={o.id} item={o} />
                     ))}
                   </List>
                 </Paper>
@@ -133,25 +129,12 @@ export function SessionDetailPage() {
                     確定時に不要として外した候補
                   </Typography>
                   {exclusions.map((e) => (
-                    <Typography key={e.at + e.content} variant="body2" sx={{ color: 'text.secondary' }}>
-                      ・{e.content}（{userName(users, e.by)}・{e.at}）
+                    <Typography key={e.id} variant="body2" sx={{ color: 'text.secondary' }}>
+                      ・{e.content}（{e.excludedBy.name}・{formatDateTime(e.excludedAt)}）
                     </Typography>
                   ))}
                 </Box>
               )}
-              <Accordion data-id="S-09.E-40" data-f="F-22" disableGutters>
-                <AccordionSummary expandIcon={<ExpandMoreOutlined />}>
-                  <Typography variant="h3">原文</Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary', ml: 2, alignSelf: 'center' }}>
-                    この会議の参加者だけが読めます
-                  </Typography>
-                </AccordionSummary>
-                <AccordionDetails>
-                  <Box data-id="S-09.E-41" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.8, bgcolor: 'background.default', p: 2, borderRadius: 1 }}>
-                    {session.data.rawText}
-                  </Box>
-                </AccordionDetails>
-              </Accordion>
             </Stack>
           </>
         )}
