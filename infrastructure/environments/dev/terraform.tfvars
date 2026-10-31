@@ -14,11 +14,11 @@ public_subnet_cidrs  = ["10.0.0.0/24", "10.0.1.0/24"]
 private_subnet_cidrs = ["10.0.10.0/24", "10.0.11.0/24"]
 
 # 0 stops the app (no Fargate charge); 1 runs it (06 §1)
-desired_count = 0
+desired_count = 1
 
 # Commit SHA of the images currently deployed; update before every apply
-frontend_image_tag = "initial"
-backend_image_tag  = "initial"
+frontend_image_tag = "bb8069f8a0ac6eb91fe417c49ead6212ed6d8809"
+backend_image_tag  = "bb8069f8a0ac6eb91fe417c49ead6212ed6d8809"
 
 # Keep false until 02 §6 #5 is approved and /salt-sprint2/prod/openai-api-key exists
 openai_api_key_registered = false
