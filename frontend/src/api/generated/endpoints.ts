@@ -28,6 +28,8 @@ import type {
   AiExtractionSetting,
   AiExtractionUpdate,
   ConfirmSession,
+  ExtractRequest,
+  ExtractionResponse,
   Health,
   LoginRequest,
   MeResponse,
@@ -903,6 +905,95 @@ export function useGetMeeting<TData = Awaited<ReturnType<typeof getMeeting>>, TE
 
 
 
+
+export const getExtractUrl = (meetingId: string,) => {
+
+
+
+
+  return `/api/v1/meetings/${meetingId}/extractions`
+}
+
+/**
+ * @summary Post Extraction
+ */
+export const extract = async (meetingId: string,
+    extractRequest: ExtractRequest, options?: Parameters<typeof customFetch>[1]): Promise<ExtractionResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ExtractionResponse>(getExtractUrl(meetingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(extractRequest)
+  }
+);}
+
+
+
+
+
+export const getExtractMutationKey = () => ['extract'] as const;
+
+export const getExtractMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extract>>, TError,ExtractMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof extract>>, TError,ExtractMutationVariables, TContext> => {
+
+const mutationKey = getExtractMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof extract>>, ExtractMutationVariables> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  extract(meetingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExtractMutationResult = NonNullable<Awaited<ReturnType<typeof extract>>>
+    export type ExtractMutationBody = ExtractRequest
+    export type ExtractMutationError = ErrorType<void>
+    export type ExtractMutationVariables = {meetingId: string;data: ExtractRequest}
+
+    /**
+ * @summary Post Extraction
+ */
+export const useExtract = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extract>>, TError,ExtractMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof extract>>,
+        TError,
+        ExtractMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExtractMutationOptions(options), queryClient);
+    }
 
 export const getUpdateParticipantsUrl = (meetingId: string,) => {
 

@@ -228,6 +228,108 @@
         "title": "ConfirmSession",
         "type": "object"
       },
+      "ExtractRequest": {
+        "description": "API-17",
+        "properties": {
+          "heldOn": {
+            "format": "date",
+            "title": "Heldon",
+            "type": "string"
+          },
+          "rawText": {
+            "maxLength": 50000,
+            "title": "Rawtext",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heldOn",
+          "rawText"
+        ],
+        "title": "ExtractRequest",
+        "type": "object"
+      },
+      "ExtractedCandidate": {
+        "properties": {
+          "aiAssigneeUnconfirmed": {
+            "title": "Aiassigneeunconfirmed",
+            "type": "boolean"
+          },
+          "aiDueUnconfirmed": {
+            "title": "Aidueunconfirmed",
+            "type": "boolean"
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigneeid"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueon"
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "todo",
+              "open"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "const": "ai",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "content",
+          "assigneeId",
+          "dueOn",
+          "aiAssigneeUnconfirmed",
+          "aiDueUnconfirmed",
+          "source"
+        ],
+        "title": "ExtractedCandidate",
+        "type": "object"
+      },
+      "ExtractionResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ExtractedCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "title": "ExtractionResponse",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -809,6 +911,60 @@
           }
         },
         "summary": "Get Meeting"
+      }
+    },
+    "/api/v1/meetings/{meetingId}/extractions": {
+      "post": {
+        "operationId": "extract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-MEETING-ENDED, E-AI-DISABLED"
+          },
+          "502": {
+            "description": "E-AI-FAILED"
+          },
+          "504": {
+            "description": "E-AI-TIMEOUT"
+          }
+        },
+        "summary": "Post Extraction"
       }
     },
     "/api/v1/meetings/{meetingId}/participants": {
