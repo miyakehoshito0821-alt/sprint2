@@ -914,17 +914,23 @@
 **Description:** API-26（検索。最大200件と `truncated`）を作る。task 25 で外した S-10 の画面・ルート `/search`・NAV.E-03「検索」を `mock-agreed` から戻し、API-26 につなぐ。S-05 のタスク状況タブに E-20〜E-22（担当者・進捗の絞り込み。画面の中で絞る。API は呼ばない — R-25-1）を出す。
 
 **Acceptance criteria:**
-- [ ] TC-21-01〜06、TC-25-01〜03 が通る
-- [ ] キーワードの `%`・`_`・`\` がエスケープされ、文字として探される（05 API-26 の Process 3）
-- [ ] 結果から、その開催回の S-09 に移れる（AC-21-3）
-- [ ] TC-SC-01 と、TC-SC-03 の絞り込みの部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-26 の部分も同じ
+- [x] TC-21-01〜06、TC-25-01〜03 が通る
+- [x] キーワードの `%`・`_`・`\` がエスケープされ、文字として探される（05 API-26 の Process 3）
+- [x] 結果から、その開催回の S-09 に移れる（AC-21-3）
+- [x] TC-SC-01 と、TC-SC-03 の絞り込みの部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-26 の部分も同じ
 - [ ] TC-V-10 と、TC-V-05（タスク状況タブ）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k search` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k search` と `cd frontend && npm test`
 - [ ] Manual check: 担当 C が手元で J-01-4・J-02-5・J-02-6 を通す
 
 **Dependencies:** Checkpoint F
+
+**状況（2026-11-01）:** 実装とテストはできた（ブランチ `feature/search`）。
+  - BE: API-26（`app/api/search.py`・`app/services/search.py`）。参加する会議体の確定した項目（T-10）の内容だけを、前後の空白を除いたキーワードで部分一致（ILIKE。`%`・`_`・`\` はエスケープ、大文字・小文字は区別しない）。会議体・開催日の期間で絞り、開催日の新しい順（同じなら元の開催回の (created_at, id) の新しい順、次に position）に最大200件、201件目があれば `truncated`。参加していない会議体を指定すると0件。`heldTo` が `heldFrom` より前なら `range`。TC-21-01〜06、TC-25-03 と、エスケープ・入力の検証・未ログインのケース（BE 389 件）
+  - FE: S-10 を `mock-agreed` から戻して API-26・API-06 につないだ（キーワードの初期値は 03 のとおり空。E-08 の上限の案内はモックに無かったので 03 のとおりに足した）。ルート `/search` と NAV.E-03「検索」を戻した。S-05 のタスク状況タブに E-20〜E-22（担当者・進捗の絞り込み。画面の中で絞る。R-25-1）。TC-21-03・04、TC-25-01・02 の FE と、S-10 の空・エラー・条件の送り方（FE 174 件、E2E 5件が緑）
+  - TC-SC-01（検索のメニューと `/search` が無いこと）、TC-SC-03 の絞り込みの部分、TC-SC-07 の API-26 の部分を外した（07 §0.5）。TC-SC-01 だけだった `scope1.test.tsx` は `search.test.tsx` に置き換えた
+  - 残りは、見た目の一致（TC-V-10、TC-V-05 のタスク状況タブ）の2名の判定と、担当 C の手動の確認（J-01-4・J-02-5・J-02-6）
 
 **Design references:** F-21, R-21-1, R-21-2, AC-21-1〜AC-21-3, F-25, R-25-1, R-25-2, AC-25-1〜AC-25-3, API-26, S-05（E-20〜E-22）, S-10（E-01〜E-08）, NAV.E-03, TC-21-01〜06, TC-25-01〜03, TC-SC-01, TC-SC-03, TC-SC-07, TC-V-05, TC-V-10, モック `mock-agreed` の `SearchPage.tsx`
 
