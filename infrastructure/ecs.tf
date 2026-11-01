@@ -45,7 +45,7 @@ locals {
       { name = "DATABASE_PASSWORD", valueFrom = aws_ssm_parameter.database_password.arn },
       { name = "JWT_SECRET_KEY", valueFrom = aws_ssm_parameter.jwt_secret_key.arn },
     ],
-    var.openai_api_key_registered ? [{ name = "OPENAI_API_KEY", valueFrom = local.openai_api_key_parameter_arn }] : [],
+    var.anthropic_api_key_registered ? [{ name = "ANTHROPIC_API_KEY", valueFrom = local.anthropic_api_key_parameter_arn }] : [],
   )
 
   log_configuration = {
