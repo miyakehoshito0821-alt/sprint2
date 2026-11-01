@@ -1,6 +1,7 @@
-"""API-27 利用者の追加, API-29 役割の付け外し, API-31 会議での呼ばれ方の変更 against the database
-(07 TC-17-01・03・05・06・10・11・12, TC-U-14; Scope 2, F-17). API-28 and API-32 are in
-test_user_active.py. U6 is the only system administrator in SEED-BASE (07 §0.4)."""
+"""API-27 利用者の追加, API-29 役割の付け外し, API-30 仮パスワードの再発行,
+API-31 会議での呼ばれ方の変更 against the database (07 TC-17-01・03・05・06・10・11・12,
+TC-23-01〜03, TC-U-14; Scope 2, F-17, F-23). API-28 and API-32 are in test_user_active.py.
+U6 is the only system administrator in SEED-BASE (07 §0.4)."""
 
 import datetime
 import logging
@@ -305,3 +306,90 @@ def ai_on(client: TestClient, db: Connection) -> Iterator[Ai]:
     """AI extraction enabled with the fake SDK of test_extract.py (TC-17-11 only)."""
     db.execute(text("UPDATE system_settings SET ai_extraction_enabled = true"))
     yield Ai()
+
+
+# --- API-30 仮パスワードの再発行 (task 34, F-23) ---
+
+
+def reissue(client: TestClient, user_id: Any) -> httpx2.Response:
+    return client.post(f"/api/v1/admin/users/{user_id}/temporary-password", headers=FETCH)
+
+
+def test_reissue_replaces_the_password_and_ends_every_login(
+    as_: As, db: Connection, client: TestClient, seed: SeedBase, caplog: pytest.LogCaptureFixture
+) -> None:
+    # TC-23-01 (AC-23-1, R-23-1, Q6): U2 is logged in; after the reissue the old password and
+    # the old cookie are refused, the temporary one logs in and must be changed. A locked-out
+    # count is reset. N-08 / R-23-2: the password is in no log
+    caplog.set_level(logging.DEBUG)
+    u2 = seed.users["U2"]
+    as_("U2")
+    old_cookie = client.cookies.get("session")
+    db.execute(text("UPDATE users SET failed_login_count = 4 WHERE id = :u"), {"u": u2})
+
+    response = reissue(as_("U6"), u2)
+
+    assert response.status_code == 200
+    password = response.json()["temporaryPassword"]
+    assert response.json() == {"temporaryPassword": password}
+    assert len(password) == 16
+    assert password not in caplog.text
+    row = db.execute(
+        text(
+            "SELECT must_change_password, failed_login_count, locked_until FROM users WHERE id = :u"
+        ),
+        {"u": u2},
+    ).one()
+    assert tuple(row) == (True, 0, None)
+    revoked = db.execute(
+        text("SELECT count(*) FROM auth_sessions WHERE user_id = :u AND revoked_at IS NULL"),
+        {"u": u2},
+    )
+    assert revoked.scalar_one() == 0
+
+    client.cookies.clear()
+    assert login(client, "sato.kenta@example.com", "test-only-password-U2").status_code == 401
+    logged_in = login(client, "sato.kenta@example.com", password)
+    assert logged_in.status_code == 200
+    assert logged_in.json()["user"]["mustChangePassword"] is True
+    client.cookies.clear()
+    client.cookies.set("session", old_cookie or "", path="/api")
+    assert client.get("/api/v1/me/todos").status_code == 401
+
+
+def test_only_administrators_reissue(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-23-02 (AC-23-2): U1 is PM, U3 has no role; U2's password stays
+    query = text("SELECT password_hash FROM users WHERE id = :u")
+    before = db.execute(query, {"u": seed.users["U2"]}).scalar_one()
+
+    for who in ("U1", "U3"):
+        assert reissue(as_(who), seed.users["U2"]).json() == FORBIDDEN
+
+    assert db.execute(query, {"u": seed.users["U2"]}).scalar_one() == before
+
+
+def test_an_inactive_user_gets_no_reissue(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-23-03 (AC-23-3, R-23-3): U7 is inactive; the password stays
+    u7 = seed.users["U7"]
+    db.execute(text("UPDATE users SET is_active = false WHERE id = :u"), {"u": u7})
+    query = text("SELECT password_hash, must_change_password FROM users WHERE id = :u")
+    before = db.execute(query, {"u": u7}).one()
+
+    response = reissue(as_("U6"), u7)
+
+    assert response.status_code == 409
+    assert response.json()["error"] == {
+        "code": "E-USER-INACTIVE",
+        "message": "the user is inactive",
+        "details": [],
+    }
+    assert db.execute(query, {"u": u7}).one() == before
+
+
+def test_reissue_for_an_unknown_user_or_without_the_header(as_: As, seed: SeedBase) -> None:
+    # TC-17-12 on API-30, and CSRF
+    client = as_("U6")
+
+    assert reissue(client, uuid.uuid4()).json() == NOT_FOUND
+    no_header = client.post(f"/api/v1/admin/users/{seed.users['U2']}/temporary-password")
+    assert no_header.json()["error"]["code"] == "E-CSRF"

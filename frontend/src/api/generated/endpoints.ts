@@ -52,6 +52,7 @@ import type {
   MyTodosResponse,
   ParticipantsUpdate,
   PasswordChange,
+  PasswordReissued,
   RolesUpdate,
   SaveCandidates,
   SearchParams,
@@ -743,6 +744,81 @@ export const useToggleRole = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getToggleRoleMutationOptions(options), queryClient);
+    }
+
+export const getReissuePasswordUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/temporary-password`
+}
+
+/**
+ * API-30 (Scope 2): the temporary password is in this answer only (S-11.E-21).
+ * @summary Post Temporary Password
+ */
+export const reissuePassword = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<PasswordReissued> => {
+
+  return customFetch<PasswordReissued>(getReissuePasswordUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReissuePasswordMutationKey = () => ['reissuePassword'] as const;
+
+export const getReissuePasswordMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reissuePassword>>, TError,ReissuePasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reissuePassword>>, TError,ReissuePasswordMutationVariables, TContext> => {
+
+const mutationKey = getReissuePasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reissuePassword>>, ReissuePasswordMutationVariables> = (props) => {
+          const {userId} = props ?? {};
+
+          return  reissuePassword(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReissuePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof reissuePassword>>>
+
+    export type ReissuePasswordMutationError = ErrorType<void>
+    export type ReissuePasswordMutationVariables = {userId: string}
+
+    /**
+ * @summary Post Temporary Password
+ */
+export const useReissuePassword = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reissuePassword>>, TError,ReissuePasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reissuePassword>>,
+        TError,
+        ReissuePasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReissuePasswordMutationOptions(options), queryClient);
     }
 
 export const getLoginUrl = () => {

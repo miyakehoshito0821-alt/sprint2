@@ -1,6 +1,6 @@
-// S-11 管理：利用者 on the generated client (07 FE rows of TC-17-03・04・05・06・10, F-17's adding,
-// roles and call names, and TC-SC-02's reissue part, task 34). The API is MSW; people are SEED-BASE
-// (U6 is the system administrator).
+// S-11 管理：利用者 on the generated client (07 FE rows of TC-17-03・04・05・06・10, TC-23-03, F-17's
+// adding, roles and call names, F-23's reissue). The API is MSW; people are SEED-BASE (U6 is the
+// system administrator).
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
@@ -61,8 +61,46 @@ describe('S-11', () => {
     expect(within(row('佐藤 健太')).getByRole('button', { name: '無効にする' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '利用者を追加' })).toBeInTheDocument();
     expect(within(row('田中 大輔')).getByText('PM').closest('[role="button"]')).not.toBeNull();
-    // TC-SC-02's reissue part stays until task 34 (F-23)
-    expect(screen.queryByRole('button', { name: '仮パスワードを再発行' })).not.toBeInTheDocument();
+    // TC-23-03 FE (R-23-3): no reissue for an inactive user
+    expect(within(row('佐藤 健太')).getByRole('button', { name: '仮パスワードを再発行' })).toBeEnabled();
+    expect(within(row('中村 美咲')).getByRole('button', { name: '仮パスワードを再発行' })).toBeDisabled();
+  });
+
+  it('reissues a temporary password with API-30 and shows it once (TC-23-01 FE, S-11.E-08, E-20)', async () => {
+    given(ito);
+    let called = '';
+    server.use(
+      http.post('*/api/v1/admin/users/:userId/temporary-password', ({ params }) => {
+        called = String(params.userId);
+        return HttpResponse.json({ temporaryPassword: 'Pq3rS4tU5vW6xY7z' });
+      }),
+    );
+    renderApp('/admin/users');
+    const u = userEvent.setup();
+    await screen.findByText('佐藤 健太');
+
+    await u.click(within(row('佐藤 健太')).getByRole('button', { name: '仮パスワードを再発行' }));
+
+    const shown = await screen.findByRole('dialog', { name: '仮パスワードを発行しました' });
+    expect(called).toBe(kenta.id);
+    expect(within(shown).getByText('佐藤 健太 さんの仮パスワードです。この画面を閉じると二度と表示されません。本人へ個別に伝えてください。')).toBeInTheDocument();
+    expect(shown.querySelector('[data-id="S-11.E-21"]')?.textContent).toBe('Pq3rS4tU5vW6xY7z');
+  });
+
+  it.each([
+    [409, 'E-USER-INACTIVE'],
+    [404, 'E-NOT-FOUND'],
+  ])('shows E-02 and reads the list again when API-30 says %i %s', async (status, code) => {
+    given(ito);
+    server.use(http.post('*/api/v1/admin/users/:userId/temporary-password', () => apiError(status, code)));
+    renderApp('/admin/users');
+    const u = userEvent.setup();
+    await screen.findByText('佐藤 健太');
+
+    await u.click(within(row('佐藤 健太')).getByRole('button', { name: '仮パスワードを再発行' }));
+
+    expect(await screen.findByText('読み込めませんでした。通信状態を確かめて、もう一度お試しください。')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '仮パスワードを発行しました' })).not.toBeInTheDocument();
   });
 
   it('adds a user with API-27 and shows the temporary password once (TC-17-01 FE, S-11.E-20)', async () => {
