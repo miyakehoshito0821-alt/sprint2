@@ -519,6 +519,7 @@ def test_non_participant_gets_403(as_: As, db: Connection, seed: SeedBase, who: 
 def test_update_needs_the_csrf_header(
     as_: As, db: Connection, seed: SeedBase, body: dict[str, Any]
 ) -> None:
+    # TC-C-03 (05 §0.4), the API-25 part (API-08 and API-09 are in test_meetings.py)
     confirm(as_("U1"), seed.meetings["M1"], [todo(seed.users["U2"], "X")])
     response = as_("U1").patch(f"/api/v1/items/{item_id(db, 'X')}", json=body)
     assert response.json()["error"]["code"] == "E-CSRF"

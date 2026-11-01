@@ -63,12 +63,13 @@ def end_meeting(db: Connection, seed: SeedBase, key: str) -> None:
 # --- API-14 開催回の作成（下書き） ---
 
 
-def test_create_draft(as_: As, db: Connection, seed: SeedBase, clock: Clock) -> None:
-    # F-19 正常フロー 1, R-06-5 (U8 has no role)
+@pytest.mark.parametrize("by", ["U8", "U1"])
+def test_create_draft(as_: As, db: Connection, seed: SeedBase, clock: Clock, by: str) -> None:
+    # F-19 正常フロー 1, R-06-5: U8 has no role; U1 (PM) is TC-06-11 (AC-06-1, API-14)
     u = seed.users
     raw_text = "田中: 今日の議題は3点です。\n\n  佐藤: 了解です。  \n"
     response = create_draft(
-        as_("U8"),
+        as_(by),
         seed.meetings["M1"],
         participantIds=[str(u["U1"]), str(u["U8"])],
         rawText=raw_text,
@@ -89,8 +90,8 @@ def test_create_draft(as_: As, db: Connection, seed: SeedBase, clock: Clock) -> 
         datetime.date(2026, 10, 20),
         "draft",
         raw_text,
-        u["U8"],
-        u["U8"],
+        u[by],
+        u[by],
         clock.now,
         None,
     )

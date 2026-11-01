@@ -478,6 +478,28 @@ def test_ending_an_ended_meeting_changes_nothing(
     assert ended(db, m3) == first
 
 
+CSRF = {"error": {"code": "E-CSRF", "message": "missing X-Requested-With header", "details": []}}
+
+
+def test_create_and_replace_need_the_csrf_header(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-C-03 (05 §0.4), the API-08 and API-09 part (API-25 is in test_items.py): U1 is a PM in
+    # M3, so only the missing header stops these
+    client, m3, u = as_("U1"), seed.meetings["M3"], seed.users
+    before = members(db, m3)
+
+    created = client.post(
+        "/api/v1/meetings", json={"name": "定例", "participantIds": [str(u["U1"])]}
+    )
+    replaced = client.put(
+        f"/api/v1/meetings/{m3}/participants", json={"participantIds": [str(u["U1"])]}
+    )
+
+    assert (created.status_code, created.json()) == (403, CSRF)
+    assert (replaced.status_code, replaced.json()) == (403, CSRF)
+    assert db.execute(text("SELECT count(*) FROM meetings")).scalar() == 3
+    assert members(db, m3) == before
+
+
 def test_end_needs_the_csrf_header(as_: As, db: Connection, seed: SeedBase) -> None:
     m3 = seed.meetings["M3"]
 
