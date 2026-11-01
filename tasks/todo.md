@@ -1083,7 +1083,7 @@ Checkpoint F ─┬─ task 28（BE）─ task 28b（FE）─ task 29
 ### Checkpoint G: Scope 2 のリリース
 - [x] Scope 2 の TC-（E2E と見た目の一致の Scope 2 の行を含む）がすべて緑 → 2026-11-01: E2E 5件（TC-E2E-01〜04、TC-N-01。ENV-01、`dev` bba86ea）が通り、PR #53・#54 の CI（backend・frontend・e2e）がすべて pass。見た目の一致は task 39 で一致（07 §5）
 - [x] 担当 C が、手元で J-01〜J-04 の Scope 2 の手順を通す → 2026-11-01: ENV-01（SEED-BASE、AI 抽出は無効）で task 28b〜35 の Manual check をまとめた36項目を通し、すべて OK。AI 抽出が有効のときの再抽出（TC-07-AI）は Checkpoint H
-- [ ] 担当 B の承認で `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
+- [x] 担当 B の承認で `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る → 2026-11-01: PR #56（be92e31）、Deploy 41289969837 が成功し、TC-SMOKE-1〜4 がすべて ok。索引 §5
 - [x] ~~チームに確認してから Scope 3 に進む~~ → Scope 3 は見送り（2026-11-01、利用者が判断。ADR-009）。このプロジェクトの終点はこの Checkpoint G
 
 ---
