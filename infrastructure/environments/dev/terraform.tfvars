@@ -20,8 +20,8 @@ desired_count = 1
 frontend_image_tag = "bb8069f8a0ac6eb91fe417c49ead6212ed6d8809"
 backend_image_tag  = "bb8069f8a0ac6eb91fe417c49ead6212ed6d8809"
 
-# Keep false until 02 §6 #5 is approved and /salt-sprint2/prod/openai-api-key exists
-openai_api_key_registered = false
+# Set true only after /salt-sprint2/prod/anthropic-api-key has been put by hand (06 §11, ADR-008)
+anthropic_api_key_registered = false
 
 # sub_claim_prefix of `gh api repos/mitsushin71-sudo/SALT_Sprint2/actions/oidc/customization/sub`
 # (immutable form: the repository was created after 2026-07-15)

@@ -114,7 +114,7 @@ test('TC-V-07 S-07 と TC-V-08 S-08（AI 有効）', async ({ mock, impl }) => {
   await newSessionTo08(mock, impl);
 
   // 抽出中, then 時間切れ: the implementation's API-17 is held until both are on screen.
-  // OPENAI_API_KEY is not set, so the real API would fail at once: every answer here is made up.
+  // ANTHROPIC_API_KEY is not set, so the real API would fail at once: every answer here is made up.
   let release: (status: number, code: string) => void = () => undefined;
   await impl.route(extractions, (route) => {
     release = (status, code) => void route.fulfill({ status, json: { error: { code, message: code, details: [] } } });

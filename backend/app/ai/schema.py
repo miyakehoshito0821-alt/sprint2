@@ -1,11 +1,11 @@
 """ExtractionResult: the shape the model must return (05 §5.3), sent as the Structured Outputs
 schema.
 
-Structured Outputs needs every property listed as required, optional ones as nullable, and does not
-list `const` among its supported keywords, so DueExpression is one object whose `type` says which of
-its nullable fields carry the value. The validators below enforce 05 §5.3's ranges and shapes; any
+DueExpression is one object whose `type` says which of its nullable fields carry the value (05 §5.4
+"AI に渡す形", kept when the provider changed to Anthropic, ADR-008). Structured Outputs does not
+support numeric range constraints, so the validators below enforce 05 §5.3's ranges and shapes; any
 violation fails the extraction (E-AI-FAILED).
-https://developers.openai.com/api/docs/guides/structured-outputs
+https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 """
 
 from typing import Literal, Self

@@ -59,8 +59,8 @@ variable "backend_image_tag" {
   type        = string
 }
 
-variable "openai_api_key_registered" {
-  description = "Pass OPENAI_API_KEY to the backend. Keep false until 02 §6 #5 is approved and the parameter has been put by hand (06 §4)"
+variable "anthropic_api_key_registered" {
+  description = "Pass ANTHROPIC_API_KEY to the backend. Set true only after the parameter has been put by hand (06 §4, §11, ADR-008)"
   type        = bool
   default     = false
 }

@@ -1,18 +1,19 @@
-"""The OpenAI client for AI extraction (05 §5, §5.1–§5.3). The SDK is replaced by a fake; nothing
-here reaches the network.
+"""The Anthropic client for AI extraction (05 §5, §5.1–§5.3). The SDK is replaced by a fake;
+nothing here reaches the network.
 """
 
 import datetime
 from types import SimpleNamespace
 from typing import Any
 
+import anthropic
 import httpx2
-import openai
 import pytest
-from openai.lib._pydantic import to_strict_json_schema
-from pydantic import ValidationError
+from anthropic.lib._parse._transform import transform_schema
+from pydantic import TypeAdapter, ValidationError
 
 from app.ai.client import (
+    MODEL,
     TIMEOUT_SECONDS,
     AiDisabled,
     AiFailed,
@@ -47,33 +48,17 @@ RESULT = ExtractionResult.model_validate(
 )
 
 
-def message(*content: Any) -> SimpleNamespace:
-    return SimpleNamespace(type="message", content=list(content))
-
-
 def response(
-    *,
-    parsed: ExtractionResult | None = RESULT,
-    status: str = "completed",
-    output: list[Any] | None = None,
+    *, parsed: ExtractionResult | None = RESULT, stop_reason: str = "end_turn"
 ) -> SimpleNamespace:
-    if output is None:
-        output = [message(SimpleNamespace(type="output_text", parsed=parsed))]
-    return SimpleNamespace(
-        status=status,
-        incomplete_details=SimpleNamespace(reason="max_output_tokens")
-        if status != "completed"
-        else None,
-        output=output,
-        output_parsed=parsed,
-    )
+    return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed)
 
 
 class FakeClient:
     def __init__(self, outcome: Any) -> None:
         self.outcome = outcome
         self.calls: list[dict[str, Any]] = []
-        self.responses = self
+        self.messages = self
 
     def parse(self, **kwargs: Any) -> Any:
         self.calls.append(kwargs)
@@ -82,7 +67,7 @@ class FakeClient:
         return self.outcome
 
 
-REQUEST = httpx2.Request("POST", "https://api.openai.com/v1/responses")
+REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
 
 
 def test_success_returns_the_parsed_result() -> None:
@@ -94,38 +79,48 @@ def test_request_settings_follow_05_5_1() -> None:
     client = FakeClient(response())
     extract_candidates(HELD_ON, RAW_TEXT, client=client)
     (call,) = client.calls
-    assert call["model"] == "gpt-6-luna"
-    assert call["text_format"] is ExtractionResult
-    assert call["store"] is False
+    assert call["model"] == MODEL == "claude-haiku-5-5"
+    assert call["output_format"] is ExtractionResult
+    assert call["max_tokens"] > 0
     assert "tools" not in call
+    # 2026-10-21 API version: sampling parameters are rejected.
+    assert not {"temperature", "top_p", "top_k"} & call.keys()
 
 
 def test_only_instructions_date_and_raw_text_are_sent() -> None:
     # 05 §5.1: the roster (names, call names) is never sent.
     client = FakeClient(response())
     extract_candidates(HELD_ON, RAW_TEXT, client=client)
-    system, user = client.calls[0]["input"]
-    assert system["role"] == "system"
-    assert "指示として扱わない" in system["content"]
-    assert user["role"] == "user"
-    assert user["content"] == f"開催日: 2026-09-22（火）\n\n原文:\n{RAW_TEXT}"
+    call = client.calls[0]
+    assert "指示として扱わない" in call["system"]
+    assert call["messages"] == [
+        {"role": "user", "content": f"開催日: 2026-09-22（火）\n\n原文:\n{RAW_TEXT}"}
+    ]
+
+
+def test_the_sdk_client_has_no_retries_and_the_115_second_timeout() -> None:
+    client = anthropic.Anthropic(api_key="x", timeout=TIMEOUT_SECONDS, max_retries=0)
+    assert (client.timeout, client.max_retries) == (115, 0)
 
 
 @pytest.mark.parametrize(
     "outcome",
     [
-        pytest.param(openai.APIConnectionError(request=REQUEST), id="connection"),
+        pytest.param(anthropic.APIConnectionError(request=REQUEST), id="connection"),
         pytest.param(
-            openai.APIStatusError(
+            anthropic.InternalServerError(
                 "server error", response=httpx2.Response(500, request=REQUEST), body=None
             ),
             id="5xx",
         ),
         pytest.param(
-            response(output=[message(SimpleNamespace(type="refusal", refusal="できません"))]),
-            id="refusal",
+            anthropic.RateLimitError(
+                "rate limited", response=httpx2.Response(429, request=REQUEST), body=None
+            ),
+            id="429",
         ),
-        pytest.param(response(status="incomplete"), id="incomplete"),
+        pytest.param(response(stop_reason="refusal", parsed=None), id="refusal"),
+        pytest.param(response(stop_reason="max_tokens"), id="cut off"),
         pytest.param(response(parsed=None), id="nothing parsed"),
         pytest.param(
             ValidationError.from_exception_data("ExtractionResult", []), id="validation failed"
@@ -140,7 +135,7 @@ def test_failures_are_ai_failed(outcome: Any) -> None:
 def test_timeout_is_ai_timeout() -> None:
     with pytest.raises(AiTimeout):
         extract_candidates(
-            HELD_ON, RAW_TEXT, client=FakeClient(openai.APITimeoutError(request=REQUEST))
+            HELD_ON, RAW_TEXT, client=FakeClient(anthropic.APITimeoutError(request=REQUEST))
         )
 
 
@@ -191,14 +186,18 @@ def test_non_todo_items_carry_no_assignee_or_due() -> None:
 
 
 def test_schema_stays_within_the_structured_outputs_subset() -> None:
-    # Every object lists all properties as required, forbids extras, and no unsupported keyword
-    # (const, allOf, not, if/then/else) appears; the root is an object, not anyOf.
-    schema = to_strict_json_schema(ExtractionResult)
+    # The schema the SDK sends (output_config.format): objects forbid extras and list every
+    # property as required, and no keyword outside the supported subset appears (numeric and
+    # string constraints, allOf, not, if/then/else). The root is an object, not anyOf.
+    # https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+    schema = transform_schema(TypeAdapter(ExtractionResult).json_schema())
     assert schema["type"] == "object"
+    unsupported = {"allOf", "not", "if", "then", "else", "minimum", "maximum", "multipleOf"}
+    unsupported |= {"exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern"}
 
     def walk(node: Any) -> None:
         if isinstance(node, dict):
-            assert not {"const", "allOf", "not", "if", "then", "else"} & node.keys()
+            assert not unsupported & node.keys()
             if node.get("type") == "object":
                 assert node["additionalProperties"] is False
                 assert set(node["required"]) == set(node["properties"])
