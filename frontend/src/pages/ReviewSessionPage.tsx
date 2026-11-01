@@ -1,9 +1,10 @@
 // S-08 候補の確認・確定 — step 2 of 2 (F-07, F-09, F-10, F-11, F-19). The session is a draft that
 // S-07 created (API-14): it is read with API-13, 下書き保存 saves the candidates (API-18) and
-// 確定する confirms it (API-33). F-18 (もう一度抽出する) is not shown yet (task 29, TC-SC-04).
+// 確定する confirms it (API-33). もう一度抽出する (F-18) replaces the AI's candidates only.
 import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, LinearProgress, MenuItem, Paper, Stack, Step, StepLabel, Stepper, TextField, Tooltip, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
+import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
 import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import UndoOutlined from '@mui/icons-material/UndoOutlined';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
@@ -165,6 +166,7 @@ function Review({ meetingId, draft }: { meetingId: string; draft: SessionDetail 
   const [cands, setCands] = useState<Candidate[]>(() => draft.candidates.map(fromSaved));
   const [errors, setErrors] = useState<string[]>([]);
   const [zeroConfirm, setZeroConfirm] = useState(false);
+  const [reextract, setReextract] = useState(false);
   const [forbidden, setForbidden] = useState<unknown>(null);
   // E-42: changes not yet saved by 下書き保存 or 確定する; E-41: when the last save was made.
   const [dirty, setDirty] = useState(false);
@@ -181,8 +183,10 @@ function Review({ meetingId, draft }: { meetingId: string; draft: SessionDetail 
         clearTimeout(timer);
       }
     },
+    // R-18-1: the AI's earlier candidates, with any edits made to them, give way to the new ones;
+    // the ones added by hand stay. On the first extraction there are no AI candidates yet.
     onSuccess: (r) => {
-      setCands((now) => [...now, ...r.candidates.map(fromExtracted)]);
+      setCands((now) => [...now.filter((c) => c.source !== 'ai'), ...r.candidates.map(fromExtracted)]);
       setDirty(true);
     },
     onError: (e) => {
@@ -290,7 +294,7 @@ function Review({ meetingId, draft }: { meetingId: string; draft: SessionDetail 
                 <SendNotice screen="S-08" aiEnabled={aiEnabled} />
                 <Paper data-id="S-08.E-05" sx={{ p: 2 }}>
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
-                    {!hasAi && (
+                    {!hasAi ? (
                       <Tooltip title={aiEnabled ? '' : 'AI 抽出は無効です（管理 → AI 抽出）。候補を手で追加してください。'}>
                         <span>
                           <Button data-id="S-08.E-06" data-f="F-07" variant="contained" startIcon={<AutoAwesomeOutlined />} disabled={!aiEnabled || doExtract.isPending} onClick={() => doExtract.mutate()}>
@@ -298,6 +302,10 @@ function Review({ meetingId, draft }: { meetingId: string; draft: SessionDetail 
                           </Button>
                         </span>
                       </Tooltip>
+                    ) : (
+                      <Button data-id="S-08.E-07" data-f="F-18" variant="outlined" startIcon={<ReplayOutlined />} disabled={!aiEnabled || doExtract.isPending} onClick={() => setReextract(true)}>
+                        もう一度抽出する
+                      </Button>
                     )}
                     <Typography variant="body2" sx={{ color: 'text.secondary', flex: 1 }}>
                       AI の結果は下書きです。担当者・期限の推定は、確認するまで確定されません。
@@ -400,6 +408,29 @@ function Review({ meetingId, draft }: { meetingId: string; draft: SessionDetail 
             }}
           >
             なしで確定する
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* R-18-2: ask before the AI's candidates and the edits to them are replaced */}
+      <Dialog open={reextract} onClose={() => setReextract(false)} data-id="S-08.E-50">
+        <DialogTitle>もう一度抽出しますか</DialogTitle>
+        <DialogContent>
+          <DialogContentText>AI が出した候補が新しい結果に置き換わり、それらに加えた修正は失われます。手で追加した候補は残ります。</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setReextract(false)}>やめる</Button>
+          <Button
+            data-id="S-08.E-51"
+            data-f="F-18"
+            variant="contained"
+            onClick={() => {
+              // Closed at once: the extraction can take up to 120 seconds, shown by E-08.
+              setReextract(false);
+              doExtract.mutate();
+            }}
+          >
+            抽出し直す
           </Button>
         </DialogActions>
       </Dialog>

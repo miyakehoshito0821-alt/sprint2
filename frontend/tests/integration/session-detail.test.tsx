@@ -117,6 +117,15 @@ describe('S-09', () => {
     expect(screen.queryByText(/削除/)).not.toBeInTheDocument();
   });
 
+  it('offers no extraction on a confirmed session (TC-18-03, AC-18-3)', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+    await screen.findByText('リリース日は11月1日');
+
+    expect(screen.queryByRole('button', { name: 'もう一度抽出する' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AI で抽出する' })).not.toBeInTheDocument();
+  });
+
   it('says so for each empty kind, and shows no excluded section without exclusions', async () => {
     given();
     server.use(

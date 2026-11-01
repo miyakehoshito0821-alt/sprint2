@@ -1,5 +1,5 @@
 // S-08 候補の確認・確定 on the generated client (07 FE rows of TC-06-01・06, TC-07-02・06・07・08・09,
-// TC-09-02・03, TC-10-01・02・03・06・08, TC-11-03・04・07・10・11, TC-19-01, TC-SC-04's F-18 part). Each
+// TC-09-02・03, TC-10-01・02・03・06・08, TC-11-03・04・07・10・11, TC-18-01・02, TC-19-01). Each
 // case comes from S-07, as the user does: S-07 creates the draft (API-14), S-08 reads it (API-13),
 // saves it (API-18) and confirms it (API-33). The API is MSW, holding one draft; people are SEED-BASE.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -148,13 +148,15 @@ afterEach(() => {
 });
 
 describe('S-08', () => {
-  it('shows the raw text beside the candidates, with no 再抽出 yet (TC-10-01, TC-10-06, TC-SC-04 F-18)', async () => {
+  it('shows the raw text beside the candidates (TC-10-01, TC-10-06)', async () => {
     given();
     await openReview();
 
     expect(document.querySelector('[data-id="S-08.E-04"]')?.textContent).toBe(RAW);
     expect(document.querySelector('[data-id="S-08.E-10"]')).not.toBeNull();
     expect(screen.getByText(/前回までの ToDo で、この回に完了・期限の変更・担当者の変更が報告されたものは/)).toBeInTheDocument();
+    // E-07 もう一度抽出する only once there are AI candidates (03 S-08.E-05)
+    expect(screen.getByRole('button', { name: 'AI で抽出する' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'もう一度抽出する' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '下書き保存' })).toBeEnabled();
     // Nothing changed since the draft was created (E-42 only with unsaved changes)
@@ -218,6 +220,80 @@ describe('S-08', () => {
     expect(body).toEqual({ heldOn: '2026-10-20', rawText: RAW });
     const sources = cards().map((c) => within(c).getByText(/AI 抽出|手で追加/).textContent);
     expect(sources.sort()).toEqual(['AI 抽出', 'AI 抽出', '手で追加']);
+  });
+
+  /** Two AI candidates and one added by hand; API-17 answers `second` the next time. */
+  async function extractedTwiceReady(second: ExtractedCandidate[]) {
+    const calls: unknown[] = [];
+    server.use(
+      http.post(EXTRACT, async ({ request }) => {
+        calls.push(await request.json());
+        return HttpResponse.json({
+          candidates: calls.length === 1 ? [extracted({}), extracted({ kind: 'open', content: '通知の文面' })] : second,
+        });
+      }),
+    );
+    const { user } = await openReview();
+    await user.click(addButton('ToDo'));
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '手で足した ToDo');
+    await user.click(screen.getByRole('button', { name: 'AI で抽出する' }));
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    return { user, calls };
+  }
+
+  const contents = () => cards().map((c) => (within(c).getByLabelText(/内容/) as HTMLTextAreaElement).value);
+
+  it('replaces only the AI candidates when extracting again (TC-18-01, R-18-1)', async () => {
+    const { saved } = given({ ai: true });
+    const { user, calls } = await extractedTwiceReady([extracted({ content: '新しい決定' })]);
+    // An edit to an AI candidate is lost by the re-extraction (R-18-2)
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '（直した）');
+
+    expect(screen.queryByRole('button', { name: 'AI で抽出する' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'もう一度抽出する' }));
+    await user.click(await screen.findByRole('button', { name: '抽出し直す' }));
+
+    await waitFor(() => expect(contents()).toEqual(['新しい決定', '手で足した ToDo']));
+    expect(calls).toEqual([
+      { heldOn: '2026-10-20', rawText: RAW },
+      { heldOn: '2026-10-20', rawText: RAW },
+    ]);
+    expect(screen.getByText('未保存の変更があります')).toBeInTheDocument();
+
+    // The result is saved like any other change (F-19)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'もう一度抽出しますか' })).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: '下書き保存' }));
+    await screen.findByText(/下書きを保存しました/);
+    expect(saved[0].candidates.map((c) => [c.content, c.source])).toEqual([
+      ['新しい決定', 'ai'],
+      ['手で足した ToDo', 'manual'],
+    ]);
+  });
+
+  it('asks before extracting again, and does nothing when the user stops (TC-18-02, R-18-2)', async () => {
+    given({ ai: true });
+    const { user, calls } = await extractedTwiceReady([]);
+
+    await user.click(screen.getByRole('button', { name: 'もう一度抽出する' }));
+    const dialog = await screen.findByRole('dialog', { name: 'もう一度抽出しますか' });
+    expect(within(dialog).getByText('AI が出した候補が新しい結果に置き換わり、それらに加えた修正は失われます。手で追加した候補は残ります。')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'やめる' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'もう一度抽出しますか' })).not.toBeInTheDocument());
+    expect(calls).toHaveLength(1);
+    expect(cards()).toHaveLength(3);
+  });
+
+  it('keeps the candidates when extracting again fails', async () => {
+    given({ ai: true });
+    const { user } = await extractedTwiceReady([]);
+    server.use(http.post(EXTRACT, () => apiError(502, 'E-AI-FAILED')));
+
+    await user.click(screen.getByRole('button', { name: 'もう一度抽出する' }));
+    await user.click(await screen.findByRole('button', { name: '抽出し直す' }));
+
+    expect(await screen.findByText('AI 抽出に失敗しました。もう一度試すか、候補を手で追加して進められます。')).toBeInTheDocument();
+    expect(cards()).toHaveLength(3);
   });
 
   it('marks AI estimates until they are confirmed or changed (TC-07-06, TC-10-08, TC-11-04)', async () => {
