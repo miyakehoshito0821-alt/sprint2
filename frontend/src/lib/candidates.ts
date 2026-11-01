@@ -1,22 +1,15 @@
-// The candidates S-08 edits before API-20 (03 S-08; 05 API-17, API-20). In Scope 1 nothing is
-// saved until the session is confirmed, so the candidates live only in the screen.
+// The candidates S-08 edits, saves (API-18) and confirms (API-33) on a draft (03 S-08; 05 API-17,
+// API-18, API-33). The rules of a confirmation are the same as API-20's.
 import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { uuidV4 } from './uuid';
-import type { CandidateIn, ExtractedCandidate } from '../api/generated/model';
+import type { CandidateIn, CandidateOut, ExtractedCandidate } from '../api/generated/model';
 
 export type Kind = CandidateIn['kind'];
 export const kinds: Kind[] = ['decision', 'todo', 'open'];
 
-/** A CandidateIn being edited. `id` is made by the screen and sent to API-20 as it is. */
+/** A CandidateIn being edited. `id` is made by the screen and kept through every save. */
 export type Candidate = CandidateIn;
-
-/** What S-07 hands to S-08 (Scope 1: nothing is stored until API-20). */
-export interface Imported {
-  heldOn: string;
-  participantIds: string[];
-  rawText: string;
-}
 
 export const blankCandidate = (kind: Kind): Candidate => ({
   id: uuidV4(),
@@ -32,17 +25,20 @@ export const blankCandidate = (kind: Kind): Candidate => ({
 
 export const fromExtracted = (c: ExtractedCandidate): Candidate => ({ ...c, id: uuidV4(), excludedAt: null });
 
+/** A candidate saved in the draft (API-13): who excluded it stays on the server (05 API-18 step 4). */
+export const fromSaved = ({ excludedBy: _excludedBy, ...c }: CandidateOut): Candidate => c;
+
 /** A ToDo without an assignee is 担当者不明 (S-08.E-28). */
 export const needsAssignee = (c: Candidate) => c.kind === 'todo' && !c.assigneeId;
 
-/** The order API-20 receives: the order of the screen, kind by kind (S-08.E-10〜E-12). */
+/** The order API-18 and API-33 receive: the order of the screen, kind by kind (S-08.E-10〜E-12). */
 export const inScreenOrder = (candidates: Candidate[]) => kinds.flatMap((k) => candidates.filter((c) => c.kind === k));
 
 const unassigned = (content: string) => `「${content || '（内容なし）'}」の担当者が決まっていません。`;
 const unconfirmed = (content: string) => `「${content}」に AI の推定が残っています。確認してください。`;
 const emptyContent = '内容が空の候補があります。';
 
-/** S-08 バリデーション表: the reasons E-40 lists before API-20 is called, one line each. */
+/** S-08 バリデーション表: the reasons E-40 lists before API-33 is called, one line each. */
 export function confirmErrors(candidates: Candidate[]): string[] {
   const errors = new Set<string>();
   for (const c of candidates) {
@@ -54,9 +50,9 @@ export function confirmErrors(candidates: Candidate[]): string[] {
   return [...errors];
 }
 
-/** 05 API-20 Output（エラー）: the E-40 lines for an API-20 failure. `sent` is the candidates in
- *  the order they were sent, so `index` finds the one an error is about. E-ALREADY-CREATED and
- *  E-FORBIDDEN are handled by the screen (S-09 / E-STATE-FORBIDDEN). */
+/** 05 API-20・API-33 Output（エラー）: the E-40 lines for a failed confirmation. `sent` is the
+ *  candidates in the order they were sent, so `index` finds the one an error is about.
+ *  E-SESSION-CONFIRMED and E-FORBIDDEN are handled by the screen (S-09 / E-STATE-FORBIDDEN). */
 export function confirmFailure(error: unknown, sent: Candidate[]): string[] {
   if (!(error instanceof ApiError)) return [stateErrorMessage];
   if (error.code === 'E-MEETING-ENDED') return ['終了した会議には開催回を作れません。'];

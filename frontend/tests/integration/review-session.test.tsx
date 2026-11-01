@@ -1,12 +1,13 @@
-// S-08 候補の確認・確定 on the generated client (07 FE rows of TC-06-01・06・08, TC-07-02・06・07・08・09,
-// TC-09-02・03, TC-10-01・02・03・06・08, TC-11-03・04・07・10・11, TC-SC-04). Each case comes from S-07,
-// as the user does: Scope 1 keeps nothing until API-20. The API is MSW; people are SEED-BASE.
+// S-08 候補の確認・確定 on the generated client (07 FE rows of TC-06-01・06, TC-07-02・06・07・08・09,
+// TC-09-02・03, TC-10-01・02・03・06・08, TC-11-03・04・07・10・11, TC-19-01, TC-SC-04's F-18 part). Each
+// case comes from S-07, as the user does: S-07 creates the draft (API-14), S-08 reads it (API-13),
+// saves it (API-18) and confirms it (API-33). The API is MSW, holding one draft; people are SEED-BASE.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ConfirmSession, ExtractedCandidate, Meeting } from '../../src/api/generated/model';
+import type { CandidateOut, ConfirmDraft, CreateSession, ExtractedCandidate, Meeting, SaveCandidates, SessionDetail } from '../../src/api/generated/model';
 import { apiError, kenta, renderApp } from '../app';
 import { server } from '../server';
 
@@ -36,7 +37,7 @@ const m3: Meeting = {
 };
 const RAW = '田中: 来週の金曜までに見積もりをお願いできますか。\n高橋: 了解です。';
 const EXTRACT = `*/api/v1/meetings/${m3.id}/extractions`;
-const CONFIRM = `*/api/v1/meetings/${m3.id}/sessions/confirmed`;
+const SAVED_AT = '2026-10-20T05:05:00Z'; // 14:05 in Asia/Tokyo
 
 const extracted = (patch: Partial<ExtractedCandidate>): ExtractedCandidate => ({
   kind: 'decision',
@@ -49,20 +50,76 @@ const extracted = (patch: Partial<ExtractedCandidate>): ExtractedCandidate => ({
   ...patch,
 });
 
-/** Records the API-20 bodies; answers 201 unless told otherwise. */
-function given({ ai = false, confirm = () => HttpResponse.json({ sessionId: 'x' }, { status: 201 }) as Response } = {}) {
-  const sent: ConfirmSession[] = [];
+interface Given {
+  ai?: boolean;
+  /** API-33's answer; 200 unless told otherwise. */
+  confirm?: () => Response;
+  /** API-18's answer; the saved candidates and SAVED_AT unless told otherwise. */
+  save?: (body: SaveCandidates) => Response;
+  /** What API-13 gives back for the draft before anything is saved. */
+  candidates?: CandidateOut[];
+  status?: SessionDetail['status'];
+}
+
+/** One draft on the server: API-14 creates it, API-13 reads it, API-18 saves its candidates.
+ *  Records the API-14, API-18 and API-33 bodies. */
+function given({ ai = false, confirm, save, candidates = [], status = 'draft' }: Given = {}) {
+  const created: CreateSession[] = [];
+  const saved: SaveCandidates[] = [];
+  const sent: ConfirmDraft[] = [];
+  let stored = candidates;
+  const detail = (sessionId: string): SessionDetail => {
+    const body = created[0];
+    return {
+      id: sessionId,
+      meetingId: m3.id,
+      heldOn: body?.heldOn ?? '2026-10-20',
+      status,
+      participants: m3.participants.filter((p) => !body || body.participantIds.includes(p.id)),
+      confirmedBy: null,
+      confirmedAt: null,
+      rawText: body?.rawText ?? RAW,
+      candidates: stored,
+    };
+  };
   server.use(
     http.get('*/api/v1/me', () => HttpResponse.json({ user: kenta })),
     http.get(`*/api/v1/meetings/${m3.id}`, () => HttpResponse.json({ meeting: m3 })),
     http.get('*/api/v1/settings/ai-extraction', () => HttpResponse.json({ enabled: ai, updatedBy: null, updatedAt: null })),
-    http.post(CONFIRM, async ({ request }) => {
-      sent.push((await request.json()) as ConfirmSession);
-      return confirm();
+    http.post(`*/api/v1/meetings/${m3.id}/sessions`, async ({ request }) => {
+      const body = (await request.json()) as CreateSession;
+      created.push(body);
+      return HttpResponse.json({ sessionId: body.sessionId }, { status: 201 });
+    }),
+    http.get('*/api/v1/sessions/:sessionId', ({ params }) => HttpResponse.json({ session: detail(String(params.sessionId)) })),
+    http.put('*/api/v1/sessions/:sessionId/candidates', async ({ request }) => {
+      const body = (await request.json()) as SaveCandidates;
+      saved.push(body);
+      if (save) return save(body);
+      stored = body.candidates.map((c) => ({ ...c, excludedBy: c.excludedAt ? takahashi : null }));
+      return HttpResponse.json({ candidates: stored, savedAt: SAVED_AT });
+    }),
+    http.post('*/api/v1/sessions/:sessionId/confirm', async ({ request, params }) => {
+      sent.push((await request.json()) as ConfirmDraft);
+      return confirm ? confirm() : HttpResponse.json({ sessionId: params.sessionId });
     }),
   );
-  return sent;
+  return { created, saved, sent };
 }
+
+const savedCandidate = (patch: Partial<CandidateOut>): CandidateOut => ({
+  id: '0193e000-0000-4000-8000-000000000001',
+  kind: 'decision',
+  content: '保存した決定',
+  assigneeId: null,
+  dueOn: null,
+  aiAssigneeUnconfirmed: false,
+  aiDueUnconfirmed: false,
+  source: 'manual',
+  excludedAt: null,
+  excludedBy: null,
+  ...patch,
+});
 
 /** S-07 → 取り込む → S-08 */
 async function openReview(user = userEvent.setup()) {
@@ -91,7 +148,7 @@ afterEach(() => {
 });
 
 describe('S-08', () => {
-  it('shows the raw text beside the candidates, with no Scope 2 controls (TC-10-01, TC-10-06, TC-SC-04)', async () => {
+  it('shows the raw text beside the candidates, with no 再抽出 yet (TC-10-01, TC-10-06, TC-SC-04 F-18)', async () => {
     given();
     await openReview();
 
@@ -99,11 +156,13 @@ describe('S-08', () => {
     expect(document.querySelector('[data-id="S-08.E-10"]')).not.toBeNull();
     expect(screen.getByText(/前回までの ToDo で、この回に完了・期限の変更・担当者の変更が報告されたものは/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'もう一度抽出する' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '下書き保存' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '下書き保存' })).toBeEnabled();
+    // Nothing changed since the draft was created (E-42 only with unsaved changes)
+    expect(screen.queryByText('未保存の変更があります')).not.toBeInTheDocument();
   });
 
-  it('confirms hand-entered candidates with API-20 and opens S-09 (TC-06-01, TC-09-01 FE)', async () => {
-    const sent = given();
+  it('confirms hand-entered candidates with API-33 and opens S-09 (TC-06-01, TC-09-01 FE)', async () => {
+    const { created, sent } = given();
     const { router, user, sessionId } = await openReview();
 
     await user.click(addButton('決定事項'));
@@ -118,15 +177,9 @@ describe('S-08', () => {
 
     expect(await screen.findByText(`S-09 ${sessionId}`)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/meetings/${m3.id}/sessions/${sessionId}`);
+    expect(created).toEqual([{ sessionId, heldOn: '2026-10-20', participantIds: m3.participants.map((p) => p.id), rawText: RAW }]);
     expect(sent).toHaveLength(1);
     const body = sent[0];
-    expect({ ...body, candidates: undefined }).toEqual({
-      sessionId,
-      heldOn: '2026-10-20',
-      participantIds: m3.participants.map((p) => p.id),
-      rawText: RAW,
-      candidates: undefined,
-    });
     expect(body.candidates.map((c) => [c.kind, c.content, c.assigneeId, c.source, c.excludedAt])).toEqual([
       ['decision', 'リリースは11月1日', null, 'manual', null],
       ['todo', '見積もりを作る', takahashi.id, 'manual', null],
@@ -168,7 +221,7 @@ describe('S-08', () => {
   });
 
   it('marks AI estimates until they are confirmed or changed (TC-07-06, TC-10-08, TC-11-04)', async () => {
-    const sent = given({ ai: true });
+    const { sent } = given({ ai: true });
     server.use(
       http.post(EXTRACT, () =>
         HttpResponse.json({
@@ -232,7 +285,7 @@ describe('S-08', () => {
   });
 
   it('cannot extract while AI extraction is disabled, but can confirm by hand (TC-07-09 FE)', async () => {
-    const sent = given({ ai: false });
+    const { sent } = given({ ai: false });
     const { user } = await openReview();
 
     expect(screen.getByRole('button', { name: 'AI で抽出する' })).toBeDisabled();
@@ -245,8 +298,8 @@ describe('S-08', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('does not call API-20 while a ToDo has no assignee (TC-10-02, TC-11-03)', async () => {
-    const sent = given();
+  it('does not call API-33 while a ToDo has no assignee (TC-10-02, TC-11-03)', async () => {
+    const { sent } = given();
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
     const card = cards()[0];
@@ -276,7 +329,7 @@ describe('S-08', () => {
     expect(within(moved).getByLabelText(/内容/)).toHaveValue('担当者不明：見積もり');
   });
 
-  it('shows the reasons API-20 gives, naming the candidate by its index (TC-11-03)', async () => {
+  it('shows the reasons API-33 gives, naming the candidate by its index (TC-11-03)', async () => {
     given({ confirm: () => apiError(400, 'E-VALIDATION', [{ field: 'candidates[1].assigneeId', rule: 'not_participant', index: 1 }]) });
     const { user } = await openReview();
     await user.click(addButton('ToDo'));
@@ -305,8 +358,8 @@ describe('S-08', () => {
     expect(within(cards()[0]).getByLabelText(/内容/)).toHaveValue('決定');
   });
 
-  it('goes to S-09 when the session was already created (05 §0.8 E-ALREADY-CREATED)', async () => {
-    given({ confirm: () => apiError(409, 'E-ALREADY-CREATED', [{ field: 'sessionId', rule: 'exists' }]) });
+  it('goes to S-09 when someone else confirmed the draft first (05 API-33 E-SESSION-CONFIRMED)', async () => {
+    given({ confirm: () => apiError(409, 'E-SESSION-CONFIRMED') });
     const { user, sessionId } = await openReview();
     await user.click(addButton('決定事項'));
     await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
@@ -318,7 +371,7 @@ describe('S-08', () => {
   });
 
   it('confirms with nothing left after asking (TC-11-10)', async () => {
-    const sent = given();
+    const { sent } = given();
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
     await fill(user, within(cards()[0]).getByLabelText(/内容/), '外す決定');
@@ -335,7 +388,7 @@ describe('S-08', () => {
   });
 
   it('does not confirm with no candidates when the user goes back (TC-11-11)', async () => {
-    const sent = given();
+    const { sent } = given();
     const { user } = await openReview();
 
     await user.click(confirmButton());
@@ -359,26 +412,128 @@ describe('S-08', () => {
     expect(within(cards()[0]).getByLabelText(/内容/)).toHaveValue('直した候補');
   });
 
-  it('discards what was imported when the user leaves (TC-06-08, R-06-7)', async () => {
-    const sent = given();
+  it('discards unsaved changes when the user leaves anyway (R-11-8)', async () => {
+    const { saved, sent } = given();
     const { router, user } = await openReview();
+    await user.click(addButton('決定事項'));
 
     await user.click(screen.getByRole('button', { name: '会議に戻る' }));
     await user.click(await screen.findByRole('button', { name: '破棄して移動する' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(`/meetings/${m3.id}`));
+    expect(saved).toHaveLength(0);
     expect(sent).toHaveLength(0);
   });
 
-  it('starts again from S-07 when opened without the imported input', async () => {
+  it('leaves without a warning when nothing changed: the draft is already saved (F-19)', async () => {
     given();
-    const router = renderApp(`/meetings/${m3.id}/sessions/0193c000-0000-4000-8000-000000000001/review`);
+    const { router, user } = await openReview();
 
-    expect(await screen.findByRole('button', { name: '取り込んで候補の確認へ' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/meetings/${m3.id}/sessions/new`);
+    await user.click(screen.getByRole('button', { name: '会議に戻る' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/meetings/${m3.id}`));
+    expect(screen.queryByText('入力した内容が失われます')).not.toBeInTheDocument();
   });
 
-  it('shows 権限なし when API-20 says the user is not a participant', async () => {
+  it('saves the draft with API-18 and says when (TC-19-01 FE, S-08.E-41)', async () => {
+    const { saved } = given();
+    const { user } = await openReview();
+    await user.click(addButton('ToDo'));
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '見積もり');
+    await user.click(addButton('決定事項'));
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '外す決定');
+    await user.click(within(cards()[0]).getByRole('button', { name: '不要として外す' }));
+    expect(screen.getByText('未保存の変更があります')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '下書き保存' }));
+
+    expect(await screen.findByText('下書きを保存しました（14:05）。会議の「開催回」から続きを再開できます。')).toBeInTheDocument();
+    expect(screen.queryByText('未保存の変更があります')).not.toBeInTheDocument();
+    // A draft keeps a ToDo with no assignee (04 T-09); the order is the screen's, kind by kind
+    expect(saved[0].candidates.map((c) => [c.kind, c.content, c.assigneeId, c.excludedAt !== null])).toEqual([
+      ['decision', '外す決定', null, true],
+      ['todo', '見積もり', null, false],
+    ]);
+    await user.click(addButton('未決事項'));
+    expect(screen.queryByText(/下書きを保存しました/)).not.toBeInTheDocument();
+  });
+
+  it('shows what was saved when the draft is opened again (AC-19-1)', async () => {
+    given();
+    const { router, user, sessionId } = await openReview();
+    await user.click(addButton('決定事項'));
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '保存した決定');
+    await user.click(screen.getByRole('button', { name: '下書き保存' }));
+    await screen.findByText(/下書きを保存しました/);
+
+    await user.click(screen.getByRole('button', { name: '会議に戻る' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/meetings/${m3.id}`));
+    await act(() => router.navigate(`/meetings/${m3.id}/sessions/${sessionId}/review`));
+
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    expect(within(cards()[0]).getByLabelText(/内容/)).toHaveValue('保存した決定');
+  });
+
+  it('reopens a saved draft with its candidates (AC-19-1, 03 S-08 初期)', async () => {
+    given({
+      candidates: [
+        savedCandidate({}),
+        savedCandidate({ id: '0193e000-0000-4000-8000-000000000002', kind: 'todo', content: '保存した ToDo', assigneeId: takahashi.id }),
+        savedCandidate({ id: '0193e000-0000-4000-8000-000000000003', content: '外した決定', excludedAt: '2026-10-20T05:00:00Z', excludedBy: takahashi }),
+      ],
+    });
+    renderApp(`/meetings/${m3.id}/sessions/0193c000-0000-4000-8000-000000000001/review`);
+
+    expect(await screen.findByRole('heading', { name: '候補の確認・確定' })).toBeInTheDocument();
+    expect(document.querySelector('[data-id="S-08.E-04"]')?.textContent).toBe(RAW);
+    expect(cards().map((c) => (within(c).getByLabelText(/内容/) as HTMLTextAreaElement).value)).toEqual(['保存した決定', '保存した ToDo']);
+    expect(document.querySelector('[data-id="S-08.E-30"]')?.textContent).toContain('外した決定');
+    expect(screen.queryByText('未保存の変更があります')).not.toBeInTheDocument();
+  });
+
+  it('opens S-09 for a session that is already confirmed (AC-18-3)', async () => {
+    given({ status: 'confirmed' });
+    const router = renderApp(`/meetings/${m3.id}/sessions/0193c000-0000-4000-8000-000000000001/review`);
+
+    expect(await screen.findByText('S-09 0193c000-0000-4000-8000-000000000001')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/meetings/${m3.id}/sessions/0193c000-0000-4000-8000-000000000001`);
+  });
+
+  it.each([
+    [() => apiError(500, 'E-INTERNAL'), '読み込めませんでした。通信状態を確かめて、もう一度お試しください。'],
+    [() => apiError(400, 'E-VALIDATION', [{ field: 'candidates[0].assigneeId', rule: 'not_participant', index: 0 }]), '読み込めませんでした。通信状態を確かめて、もう一度お試しください。'],
+  ])('shows E-40 for a failed save and keeps the input (05 API-18)', async (save, text) => {
+    given({ save });
+    const { user } = await openReview();
+    await user.click(addButton('決定事項'));
+    await fill(user, within(cards()[0]).getByLabelText(/内容/), '決定');
+
+    await user.click(screen.getByRole('button', { name: '下書き保存' }));
+
+    await waitFor(() => expect(e40()).toContain(text));
+    expect(screen.getByText('未保存の変更があります')).toBeInTheDocument();
+    expect(within(cards()[0]).getByLabelText(/内容/)).toHaveValue('決定');
+  });
+
+  it('goes to S-09 when the draft was confirmed before the save (05 API-18 E-SESSION-CONFIRMED)', async () => {
+    given({ save: () => apiError(409, 'E-SESSION-CONFIRMED') });
+    const { user, sessionId } = await openReview();
+    await user.click(addButton('決定事項'));
+
+    await user.click(screen.getByRole('button', { name: '下書き保存' }));
+
+    expect(await screen.findByText(`S-09 ${sessionId}`)).toBeInTheDocument();
+  });
+
+  it('shows 権限なし when API-13 says the user is not a participant', async () => {
+    given();
+    server.use(http.get('*/api/v1/sessions/:sessionId', () => apiError(403, 'E-FORBIDDEN')));
+    renderApp(`/meetings/${m3.id}/sessions/0193c000-0000-4000-8000-000000000001/review`);
+
+    expect(await screen.findByText('表示できません')).toBeInTheDocument();
+  });
+
+  it('shows 権限なし when API-33 says the user is not a participant', async () => {
     given({ confirm: () => apiError(403, 'E-FORBIDDEN') });
     const { user } = await openReview();
     await user.click(addButton('決定事項'));
