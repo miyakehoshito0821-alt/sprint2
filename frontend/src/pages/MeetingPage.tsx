@@ -54,7 +54,7 @@ function ItemsTab({ meetingId, children }: { meetingId: string; children: (data:
   );
 }
 
-/** S-05.TAB-REVIEW (F-15, F-16). Scope 1 has no 持ち越し中 figure or badge (E-13, F-26). */
+/** S-05.TAB-REVIEW (F-15, F-16, F-26): the figures, with E-13 うち持ち越し中, and the open items. */
 function ReviewTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok: boolean) => void }) {
   const queryClient = useQueryClient();
   const resolve = useUpdateItem();
@@ -81,6 +81,7 @@ function ReviewTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok
       <Paper data-id="S-05.E-10" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, p: 1, bgcolor: 'primary.light', borderColor: 'primary.light' }}>
         <Figure dataId="S-05.E-11" label="未完了の ToDo" value={todos.length} />
         <Figure dataId="S-05.E-12" label="うち期限切れ" value={todos.filter((t) => t.isOverdue).length} tone="danger" />
+        <Figure dataId="S-05.E-13" label="うち持ち越し中" value={todos.filter((t) => t.carryoverCount > 0).length} tone="amber" />
         <Figure dataId="S-05.E-14" label="未解決の未決事項" value={opens.length} />
         <Typography data-id="S-05.E-19" variant="body2" sx={{ alignSelf: 'center', color: 'text.secondary', ml: 'auto', px: 1 }}>
           前回: {last ? formatDate(last.heldOn) : '—'} の開催回まで

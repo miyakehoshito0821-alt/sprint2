@@ -3,7 +3,7 @@ is generated from has none of API-10, 26, 27, 29, 30 and 31, nor their paths.
 
 07 §0.5: each Scope 2 task takes its feature's part out of here, and its own TC- rows check that
 the feature is there. Taken out so far: API-14, API-18, API-19 and API-33, API-12's createdBy and
-API-13's rawText and candidates (task 28, F-19).
+API-13's rawText and candidates (task 28, F-19); Item's carryoverCount (task 31, F-26).
 """
 
 from app.main import app
@@ -32,8 +32,7 @@ def test_no_scope_2_operation_in_the_openapi() -> None:
 
 
 def test_no_scope_2_field_in_the_scope_1_shapes() -> None:
-    # TC-SC-08 and 05 §0.1: callNames (API-32) and carryoverCount (Item) come with Scope 2
+    # TC-SC-08 and 05 §0.1: callNames (API-32) comes with Scope 2
     schemas = app.openapi()["components"]["schemas"]
 
     assert "callNames" not in schemas["AdminUser"]["properties"]
-    assert "carryoverCount" not in schemas["Item"]["properties"]

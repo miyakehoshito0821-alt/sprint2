@@ -10,6 +10,7 @@ import type { UserRef } from './userRef';
 
 export interface Item {
   assignee: UserRef | null;
+  carryoverCount: number;
   content: string;
   dueOn: string | null;
   id: string;

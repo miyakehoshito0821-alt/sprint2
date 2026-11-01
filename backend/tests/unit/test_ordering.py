@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.models import Item
-from app.services.items import open_order, todo_order, update_errors
+from app.services.items import meeting_todo_order, open_order, todo_order, update_errors
 
 D = datetime.date
 T = datetime.datetime(2026, 10, 19, 1, 0, tzinfo=datetime.UTC)
@@ -53,6 +53,32 @@ def test_todos_by_due_date_then_origin_then_position() -> None:
 def test_todos_without_due_dates_keep_the_origin_order() -> None:
     later, earlier = (None, origin("2026-10-13"), 0), (None, origin("2026-10-06"), 5)
     assert sorted([later, earlier], key=lambda r: todo_order(*r)) == [earlier, later]
+
+
+def test_meeting_todos_by_due_date_then_carry_over_then_origin() -> None:
+    # TC-U-19 for API-22 in Scope 2 (R-15-7, 05 API-22 step 3, F-26): within a due date, the most
+    # carried over first; the same count by the origin session, oldest first; then by position
+    rows = {
+        "10-25, carried 0, from 10-06": (D(2026, 10, 25), 0, origin("2026-10-06"), 0),
+        "10-25, carried 2, from 10-13": (D(2026, 10, 25), 2, origin("2026-10-13"), 0),
+        "no due date, carried 5": (None, 5, origin("2026-10-01"), 0),
+        "10-25, carried 1, from 10-13": (D(2026, 10, 25), 1, origin("2026-10-13"), 0),
+        "10-21, carried 0": (D(2026, 10, 21), 0, origin("2026-10-20"), 0),
+        "10-25, carried 0, from 10-13 pos 1": (D(2026, 10, 25), 0, origin("2026-10-13"), 1),
+        "10-25, carried 0, from 10-13 pos 0": (D(2026, 10, 25), 0, origin("2026-10-13"), 0),
+    }
+
+    ordered = sorted(rows, key=lambda name: meeting_todo_order(*rows[name]))
+
+    assert ordered == [
+        "10-21, carried 0",
+        "10-25, carried 2, from 10-13",
+        "10-25, carried 1, from 10-13",
+        "10-25, carried 0, from 10-06",
+        "10-25, carried 0, from 10-13 pos 0",
+        "10-25, carried 0, from 10-13 pos 1",
+        "no due date, carried 5",
+    ]
 
 
 def test_open_items_by_origin_then_position() -> None:

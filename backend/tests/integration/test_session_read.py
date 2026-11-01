@@ -181,6 +181,7 @@ def test_session_items(as_: As, db: Connection, seed: SeedBase, clock: Clock) ->
         "progress": "todo",
         "resolved": None,
         "isOverdue": True,
+        "carryoverCount": 0,
         "position": 1,
         "updatedBy": ref(seed, "U1", "田中 大輔"),
         "updatedAt": "2026-10-19T01:00:00Z",

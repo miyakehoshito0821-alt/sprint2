@@ -406,7 +406,8 @@ def test_meeting_items(as_: As, db: Connection, seed: SeedBase) -> None:
         "todo",
     )
     assert x["assignee"]["id"] == str(u["U2"])
-    assert "carryoverCount" not in x  # Scope 2
+    # F-26 (Scope 2): X is from 10-06 and still open when 10-13 was confirmed (R-26-2)
+    assert x["carryoverCount"] == 1
 
 
 def test_carried_todo_is_one_item(as_: As, db: Connection, seed: SeedBase) -> None:
@@ -454,14 +455,23 @@ def test_other_meetings_items_are_not_included(as_: As, seed: SeedBase) -> None:
 def test_same_due_date_by_origin_session(
     as_: As, db: Connection, seed: SeedBase, clock: Clock
 ) -> None:
-    # TC-15-07 (R-15-7 Scope 1, R-15-2): 10-06, then the two 10-13 sessions in creation order
+    # TC-15-07, updated for Scope 2 (R-15-7 Scope 2, G-3a, 05 API-22 step 3, R-15-2): within a due
+    # date, the most carried over first, then the origin session, oldest first. P's ToDo was open
+    # when Q (the same day, created after) was confirmed, so it is carried over once (R-26-2);
+    # the 10-06 session, confirmed last but held earlier, carries nothing over (R-26-5).
     client, m1, u2 = as_("U1"), seed.meetings["M1"], seed.users["U2"]
     confirm(client, m1, [todo(u2, "P の", dueOn="2026-10-25")], held_on="2026-10-13")
     clock.advance(minutes=1)
     confirm(client, m1, [todo(u2, "Q の", dueOn="2026-10-25")], held_on="2026-10-13")
     confirm(client, m1, [todo(u2, "10-06 の", dueOn="2026-10-25")], held_on="2026-10-06")
 
-    assert contents(meeting_items(client, m1)["todos"]) == ["10-06 の", "P の", "Q の"]
+    todos = meeting_items(client, m1)["todos"]
+
+    assert [(t["content"], t["carryoverCount"]) for t in todos] == [
+        ("P の", 1),
+        ("10-06 の", 0),
+        ("Q の", 0),
+    ]
 
 
 def test_no_sessions_yet(as_: As, seed: SeedBase) -> None:

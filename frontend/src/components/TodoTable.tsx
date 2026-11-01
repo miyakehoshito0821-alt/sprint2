@@ -1,6 +1,6 @@
 // E-TASK-LIST (03 共通部品): ToDo items as a table from md up, as cards below. The progress is
-// changed in place with API-25 (E-TASK-PROGRESS); a row opens S-14. Scope 1 shows no carry-over
-// badge (E-TASK-CARRYOVER, F-26).
+// changed in place with API-25 (E-TASK-PROGRESS); a row opens S-14. The carry-over badge
+// (E-TASK-CARRYOVER, F-26) shows from one carry-over up.
 import { Box, Chip, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -64,6 +64,12 @@ function OverdueBadge({ item, dataId }: { item: Item; dataId: string }) {
   return <Chip data-id={dataId} size="small" color="error" label="期限切れ" sx={{ fontWeight: 700 }} />;
 }
 
+/** 03 E-TASK-CARRYOVER: 「持ち越し n 回」 in the amber outline, when n is 1 or more (F-26). */
+function CarryoverBadge({ item, dataId }: { item: Item; dataId: string }) {
+  if (item.carryoverCount === 0) return null;
+  return <Chip data-id={dataId} data-f="F-26" size="small" color="secondary" variant="outlined" label={`持ち越し ${item.carryoverCount} 回`} sx={{ fontWeight: 700 }} />;
+}
+
 /** 「氏名（無効）」 in the error colour for an inactive assignee (R-00-4). */
 function Assignee({ item }: { item: Item }) {
   const a = item.assignee;
@@ -104,6 +110,7 @@ export function TodoTable({ screen, items, showMeeting, showAssignee = true, sho
               <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                 {progress(i)}
                 <OverdueBadge item={i} dataId={`${screen}.E-TASK-OVERDUE`} />
+                <CarryoverBadge item={i} dataId={`${screen}.E-TASK-CARRYOVER`} />
               </Stack>
             </Paper>
           ))}
@@ -128,6 +135,7 @@ export function TodoTable({ screen, items, showMeeting, showAssignee = true, sho
                     {origin(i)}
                     <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
                       <OverdueBadge item={i} dataId={`${screen}.E-TASK-OVERDUE`} />
+                      <CarryoverBadge item={i} dataId={`${screen}.E-TASK-CARRYOVER`} />
                     </Stack>
                   </TableCell>
                   {showMeeting && <TableCell>{i.meetingName}</TableCell>}
