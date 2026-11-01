@@ -8,7 +8,7 @@ import { isAdmin, useMe } from '../api/session';
 import { useQueryClient } from '@tanstack/react-query';
 import { stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
-import { useAddUser, useAdminListMeetings, useAdminListUsers, useGetAiEnabled, useSetAiEnabled, useSetUserActive, useToggleRole, useUpdateCallNames } from '../api/generated/endpoints';
+import { useAddUser, useAdminListMeetings, useAdminListUsers, useGetAiEnabled, useReissuePassword, useSetAiEnabled, useSetUserActive, useToggleRole, useUpdateCallNames } from '../api/generated/endpoints';
 import type { AdminMeeting, AdminUser } from '../api/generated/model';
 import { PageHeader } from '../components/AppLayout';
 import { ParticipantEditor } from '../components/ParticipantEditor';
@@ -43,9 +43,9 @@ const status = (u: AdminUser) => {
   return u.mustChangePassword ? '有効（初回ログイン前）' : '有効';
 };
 
-/** S-11 (F-17, F-02): the list; 無効にする／有効に戻す (API-28), the roles (E-05, E-06, API-29), the
- *  call names (E-09, E-15, E-30〜E-32, API-31) and 利用者を追加 (E-01, E-10〜E-14, API-27) with the
- *  temporary password shown once (E-20, E-21). 仮パスワードを再発行 (E-08, F-23) comes with task 34. */
+/** S-11 (F-17, F-02, F-23): the list; 無効にする／有効に戻す (API-28), the roles (E-05, E-06, API-29),
+ *  the call names (E-09, E-15, E-30〜E-32, API-31), 利用者を追加 (E-01, E-10〜E-14, API-27) and
+ *  仮パスワードを再発行 (E-08, API-30), each new temporary password shown once (E-20, E-21). */
 export function AdminUsersPage() {
   const me = useMe();
   const queryClient = useQueryClient();
@@ -54,6 +54,7 @@ export function AdminUsersPage() {
   const role = useToggleRole();
   const add = useAddUser();
   const saveCall = useUpdateCallNames();
+  const reissue = useReissuePassword();
   const [failed, setFailed] = useState<{ error: unknown; role: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -75,6 +76,21 @@ export function AdminUsersPage() {
     setFailed(null);
     const data = which === 'pm' ? { isPm: !u.isPm, isAdmin: u.isAdmin } : { isPm: u.isPm, isAdmin: !u.isAdmin };
     role.mutate({ userId: u.id, data }, { onError: onListError(true), onSettled: reload });
+  };
+  // R-23-3: E-08 cannot be pressed for an inactive user; E-USER-INACTIVE or E-NOT-FOUND means the
+  // list was out of date, so it shows E-STATE-ERROR's text and is read again (05 API-30)
+  const reissueFor = (u: AdminUser) => {
+    setFailed(null);
+    reissue.mutate(
+      { userId: u.id },
+      {
+        onSuccess: (r) => setIssued({ name: u.name, password: r.temporaryPassword }),
+        onError: (error) => {
+          setFailed({ error, role: false });
+          reload();
+        },
+      },
+    );
   };
   const openAdd = () => {
     add.reset();
@@ -178,9 +194,14 @@ export function AdminUsersPage() {
                   </TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{status(u)}</TableCell>
                   <TableCell>
-                    <Button data-id="S-11.E-07" data-f="F-17" size="small" variant="outlined" color={u.isActive ? 'error' : 'primary'} disabled={active.isPending} onClick={() => toggle(u)}>
-                      {u.isActive ? '無効にする' : '有効に戻す'}
-                    </Button>
+                    <Stack direction="row" spacing={1}>
+                      <Button data-id="S-11.E-07" data-f="F-17" size="small" variant="outlined" color={u.isActive ? 'error' : 'primary'} disabled={active.isPending} onClick={() => toggle(u)}>
+                        {u.isActive ? '無効にする' : '有効に戻す'}
+                      </Button>
+                      <Button data-id="S-11.E-08" data-f="F-23" size="small" startIcon={<LockOutlined />} disabled={!u.isActive || reissue.isPending} onClick={() => reissueFor(u)}>
+                        仮パスワードを再発行
+                      </Button>
+                    </Stack>
                   </TableCell>
                 </TableRow>
               ))}

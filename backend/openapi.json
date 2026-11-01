@@ -1411,6 +1411,19 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "PasswordReissued": {
+        "properties": {
+          "temporaryPassword": {
+            "title": "Temporarypassword",
+            "type": "string"
+          }
+        },
+        "required": [
+          "temporaryPassword"
+        ],
+        "title": "PasswordReissued",
+        "type": "object"
+      },
       "RolesUpdate": {
         "description": "API-29: the value of both roles; the screen sends the one pressed turned over.",
         "properties": {
@@ -2050,6 +2063,49 @@
           }
         },
         "summary": "Put Roles"
+      }
+    },
+    "/api/v1/admin/users/{userId}/temporary-password": {
+      "post": {
+        "description": "API-30 (Scope 2): the temporary password is in this answer only (S-11.E-21).",
+        "operationId": "reissuePassword",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordReissued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "404": {
+            "description": "E-NOT-FOUND"
+          },
+          "409": {
+            "description": "E-USER-INACTIVE"
+          }
+        },
+        "summary": "Post Temporary Password"
       }
     },
     "/api/v1/auth/login": {
