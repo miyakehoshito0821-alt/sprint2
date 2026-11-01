@@ -795,7 +795,7 @@
 - [x] 03 の S-07・S-08・S-05 の Scope 2 の要素が出る。API-14・18・19・33 のエラーが 05 の「画面での扱い」のとおりに出る
 - [x] TC-SC-03（下書きの削除の部分）・TC-SC-04（「下書き保存」の部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
 - [x] TC-E2E-03 が、下書きを作る流れで通る
-- [ ] TC-V-05（開催回タブ）・TC-V-07・TC-V-08 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-05（開催回タブ）・TC-V-07・TC-V-08 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test` と `cd e2e && npx playwright test e2e/j03.spec.ts`
@@ -829,7 +829,7 @@
 - [x] 確定した開催回（S-09）からは再抽出できない（AC-18-3）
 - [x] 再抽出の結果は、下書き保存（API-18）で保存できる（task 28b と合わせて）
 - [x] TC-SC-04（「もう一度抽出する」の部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
-- [ ] TC-V-08 の Scope 2 の状態（E-50 の確認）が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-08 の Scope 2 の状態（E-50 の確認）が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test`
@@ -855,7 +855,7 @@
 - [x] TC-20-01〜03、TC-22-01・02 が通る
 - [x] 内容を変えると、最終更新者・更新日時が変わる。同じ値の更新では変わらない（05 §0.8）
 - [x] TC-SC-05 と、TC-SC-08 の `rawText` の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う
-- [ ] TC-V-09・TC-V-14 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-09・TC-V-14 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k item` と `cd frontend && npm test`
@@ -887,7 +887,7 @@
 - [x] API-22 の並びが 05 の Scope 2 の規則になる（並びの単体テスト `test_ordering.py` に Scope 2 の場合を足す）
 - [x] 持ち越しバッジが n ≥ 1 のときだけ「持ち越し n 回」で出る。S-05 の確認タブの数字の帯が4つになる
 - [x] TC-SC-03（「うち持ち越し中」・持ち越しバッジの部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
-- [ ] TC-V-03・TC-V-05 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-03・TC-V-05 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k "carryover or ordering or item"` と `cd frontend && npm test`
@@ -920,7 +920,7 @@
 - [x] キーワードの `%`・`_`・`\` がエスケープされ、文字として探される（05 API-26 の Process 3）
 - [x] 結果から、その開催回の S-09 に移れる（AC-21-3）
 - [x] TC-SC-01 と、TC-SC-03 の絞り込みの部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-26 の部分も同じ
-- [ ] TC-V-10 と、TC-V-05（タスク状況タブ）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-10 と、TC-V-05（タスク状況タブ）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k search` と `cd frontend && npm test`
@@ -951,7 +951,7 @@
 - [x] 仮パスワードは API-27 の応答でだけ返り、ログに出ない（N-08、R-23-2）
 - [x] 変えた呼ばれ方がその後の AI 抽出の担当者の推定に使われ、確定済みの担当者は変わらない（AC-17-10。TC-17-11 は AI の偽物で確かめる）
 - [x] TC-SC-02 と、TC-SC-08 の `callNames` の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-27・29・31 の部分も同じ
-- [ ] TC-V-11 の Scope 2 の状態（追加）が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-11 の Scope 2 の状態（追加）が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k admin_user` と `cd frontend && npm test`
@@ -983,7 +983,7 @@
 - [x] 無効の利用者の行では E-08 が押せず、API-30 は 409 `E-USER-INACTIVE` で password_hash を変えない（AC-23-3）
 - [x] 仮パスワードは API-30 の応答でだけ返り、ログに出ない（N-08、R-23-2）
 - [x] TC-SC-06 と、TC-SC-02 の再発行の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-30 の部分も同じ
-- [ ] TC-V-01（E-07 の文言）と TC-V-11（再発行）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-01（E-07 の文言）と TC-V-11（再発行）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k "admin_user or password"` と `cd frontend && npm test`
@@ -1014,7 +1014,7 @@
 - [x] 終了した会議体でも、閲覧と残っている ToDo の更新ができ、未完了の ToDo は自分の ToDo 一覧に残る（R-24-2、R-24-3）
 - [x] S-07・S-08 で E-MEETING-ENDED の文言「終了した会議には開催回を作れません。」が 05 のとおりに出る
 - [x] TC-SC-07 の API-10 の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う
-- [ ] TC-V-04・TC-V-06・TC-V-12 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+- [x] TC-V-04・TC-V-06・TC-V-12 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k meeting` と `cd frontend && npm test`
@@ -1036,19 +1036,19 @@
 
 ---
 
-### - [ ] Task 39: 見た目の一致（Scope 2）
+### - [x] Task 39: 見た目の一致（Scope 2）
 
-**Description:** task 27 の Scope 2 版。07 §4b の手順で、モック（78ae841）と実装の Scope 2 の画面・状態を並べて撮り、2名で判定する。task 28b〜35 の「TC-V-* の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）」をまとめて受け持つ。
+**Description:** task 27 の Scope 2 版。07 §4b の手順で、モック（78ae841）と実装の Scope 2 の画面・状態を並べて撮り、2名で判定する。task 28b〜35 の「TC-V-* の Scope 2 の状態が `mock-agreed` と一致する（2名で判定。task 39 で判定）」をまとめて受け持つ。
 
 **Acceptance criteria:**
 - [x] Scope 2 で実装に入った要素を、比較から外していた一覧（`e2e/visual/support.ts` の `scope1Omitted`）を外す。モックにあって実装に無い data-id は、すべて判定の対象として出す
 - [x] Scope 2 でしか出ない状態を撮る（`e2e/visual/scope2.spec.ts`）
-- [ ] TC-V-* の Scope 2 の状態を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
-- [ ] 判定の結果を 07 §5 に記録する
+- [x] TC-V-* の Scope 2 の状態を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
+- [x] 判定の結果を 07 §5 に記録する
 
 **Verification:**
 - [x] `cd e2e && npx playwright test -c playwright.visual.config.ts` が 24 件とも通り、`visual/out/index.html` ができる
-- [ ] Manual check: `visual/out/index.html` を2名で判定
+- [x] Manual check: `visual/out/index.html` を2名で判定
 
 **Dependencies:** Task 28b〜35
 
@@ -1058,7 +1058,7 @@
 
 **Estimated scope:** S
 
-**状況（2026-11-01）:** 撮る仕組みはできた（ブランチ `feature/visual-scope2`）。2名の判定は未着手。
+**状況（2026-11-01）:** 完了。撮る仕組みは PR #53 で `dev` に入った。`dev`（bba86ea）で撮り直した85組を担当 A・担当 D の2名で判定し、すべて一致・新しい指摘なし（07 §5）。task 28b〜35 の見た目の一致の判定もこれで済んだ
   - 撮ったのは 85 組（1280）。Scope 1 の 64 組の撮り直しに加えて、Scope 2 でしか出ない状態を `scope2.spec.ts` で足した: TC-V-04 終了した会議、TC-V-05 開催回の下書き・終了した会議・タスク状況の絞り込み、TC-V-06 終了の確認・終了済み、TC-V-08 下書きの再開・下書き保存・再抽出の確認、TC-V-09 内容の修正・原文、TC-V-10 初期・空・読込中・エラー・件数の上限、TC-V-11 追加のダイアログ・仮パスワードの表示（追加・再発行）・呼ばれ方の変更、TC-V-12 終了。Scope 2 で足した要素（NAV の検索、持ち越しバッジ、S-05 の絞り込み、S-06 の会議の終了、S-11 の列とボタン、S-14 の内容、S-01.E-07 の文言）は、既存の状態の撮り直しに入っている
   - `--mock` のシードに、モックの下書き s8（通知告知 10/15。候補4件）を足した。モックに作成時刻が無いので開催日の 16:00 にした
   - 実装に無い data-id は、Scope 1 で判定済みの4件（S-03.E-01 の読込中・エラー、S-05 の空の E-STATE-EMPTY）だけ
