@@ -17,6 +17,7 @@ import { MeetingsPage } from '../src/pages/MeetingsPage';
 import { NewSessionPage } from '../src/pages/NewSessionPage';
 import { PasswordPage } from '../src/pages/PasswordPage';
 import { ReviewSessionPage } from '../src/pages/ReviewSessionPage';
+import { SearchPage } from '../src/pages/SearchPage';
 
 export const kenta: Me = {
   id: '0193a000-0000-7000-8000-000000000002',
@@ -71,10 +72,11 @@ export function renderApp(path: string, screens: { s03?: ReactElement; s05?: Rea
               { path: '/meetings/:meetingId/sessions/new', element: <NewSessionPage /> },
               { path: '/meetings/:meetingId/sessions/:sessionId/review', element: <ReviewSessionPage /> },
               { path: '/meetings/:meetingId/sessions/:sessionId', element: screens.s09 ?? <Session /> },
+              { path: '/search', element: <SearchPage /> },
               { path: '/admin/users', element: <AdminUsersPage /> },
               { path: '/admin/meetings', element: <AdminMeetingsPage /> },
               { path: '/admin/ai', element: <AdminAiPage /> },
-              // as in App.tsx: an unknown path, /search included in Scope 1 (TC-SC-01)
+              // as in App.tsx: an unknown path
               { path: '*', element: <Navigate to="/todos" replace /> },
             ],
           },

@@ -1061,6 +1061,25 @@
         "title": "MeetingItemsResponse",
         "type": "object"
       },
+      "MeetingName": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MeetingName",
+        "type": "object"
+      },
       "MeetingResponse": {
         "properties": {
           "meeting": {
@@ -1351,6 +1370,64 @@
         "title": "SaveCandidates",
         "type": "object"
       },
+      "SearchResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "results",
+          "truncated"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
+      "SearchResult": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "todo",
+              "open"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meeting": {
+            "$ref": "#/components/schemas/MeetingName"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionDate"
+          }
+        },
+        "required": [
+          "itemId",
+          "kind",
+          "content",
+          "meeting",
+          "session"
+        ],
+        "title": "SearchResult",
+        "type": "object"
+      },
       "SessionCreated": {
         "properties": {
           "sessionId": {
@@ -1363,6 +1440,26 @@
           "sessionId"
         ],
         "title": "SessionCreated",
+        "type": "object"
+      },
+      "SessionDate": {
+        "properties": {
+          "heldOn": {
+            "format": "date",
+            "title": "Heldon",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "heldOn"
+        ],
+        "title": "SessionDate",
         "type": "object"
       },
       "SessionDetail": {
@@ -2258,6 +2355,92 @@
           }
         },
         "summary": "Post Confirmed Session"
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "description": "API-26 (Scope 2). A meeting the user is not in gives no results rather than 403.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "meetingId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meetingid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heldFrom",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Heldfrom"
+            }
+          },
+          {
+            "in": "query",
+            "name": "heldTo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Heldto"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          }
+        },
+        "summary": "Get Search"
       }
     },
     "/api/v1/sessions/{sessionId}": {
