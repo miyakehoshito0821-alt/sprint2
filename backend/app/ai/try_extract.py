@@ -1,10 +1,11 @@
-"""Run one real extraction on a fictional sample, for the developer to see the OpenAI path work.
+"""Run one real extraction on a fictional sample, for the developer to see the Claude API path work.
 
-    cd backend && OPENAI_API_KEY=... uv run python -m app.ai.try_extract \\
+    cd backend && ANTHROPIC_API_KEY=... uv run python -m app.ai.try_extract \\
         "../docs/samples/プロダクト定例_2026-09-22.txt" 2026-09-22
 
-Only files under docs/samples/ (fictional data) are accepted: real minutes are not sent until
-02 §6 #5 allows it. Never run against production (07 §4.2 TC-07-AI).
+Only files under docs/samples/ (fictional data) are accepted: until production runs on HTTPS only
+fictional data is handled (02 §6 #5's condition, ADR-008). Never run against production
+(07 §4.2 TC-07-AI).
 """
 
 import argparse
@@ -28,9 +29,10 @@ def main(argv: list[str] | None = None) -> int:
     if not sample.is_relative_to(SAMPLES_DIR):
         print(f"docs/samples の架空のサンプルだけを使えます: {args.sample}", file=sys.stderr)
         return 2
-    api_key = get_settings().openai_api_key
+    api_key = get_settings().anthropic_api_key
     if not api_key:
-        print("OPENAI_API_KEY が設定されていません（キーなし）。呼び出しません。", file=sys.stderr)
+        message = "ANTHROPIC_API_KEY が設定されていません（キーなし）。呼び出しません。"
+        print(message, file=sys.stderr)
         return 2
 
     try:
