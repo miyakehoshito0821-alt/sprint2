@@ -128,9 +128,34 @@ jobs:
         if: hashFiles('backend/pyproject.toml') != ''
         run: uv run mypy .
 
+      # 07 TC-N-08 / TC-02-03 (N-08): the tests write down the temporary passwords and session
+      # tokens the app generates (backend/tests/secrets_record.py), and the whole output is kept,
+      # both under RUNNER_TEMP: "emptied at the beginning and end of each job", and never uploaded.
+      # `shell: bash` runs with pipefail, so a failing pytest still fails through tee.
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/variables
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
       - name: Test (pytest)
         if: hashFiles('backend/pyproject.toml') != ''
-        run: uv run pytest
+        shell: bash
+        env:
+          N08_RECORD_DIR: ${{ runner.temp }}/n08
+        run: |
+          mkdir -p "$N08_RECORD_DIR"
+          uv run pytest 2>&1 | tee "$N08_RECORD_DIR/pytest.log"
+
+      # TC-N-08: none of those values in the repository or in the pytest output. A hit, or a
+      # search that fails to run, fails the job; the values themselves are never printed.
+      - name: No generated credential in the repository or the test output (TC-N-08)
+        if: hashFiles('backend/pyproject.toml') != ''
+        working-directory: .
+        shell: bash
+        run: bash scripts/ci/check-n08.sh "$RUNNER_TEMP/n08"
+
+      - name: Remove the recorded credentials
+        if: always()
+        working-directory: .
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/n08"
 
   # 07 §0.2: the journeys J-01〜J-04 end to end on every PR into dev (TC-E2E-01〜04, with the axe
   # check TC-N-10 and the N-01 measurement TC-N-01). The same shape as ENV-01: PostgreSQL 18,

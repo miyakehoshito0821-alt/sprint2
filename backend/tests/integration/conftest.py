@@ -19,6 +19,7 @@ from app.db import get_engine, get_session
 from app.main import app
 from tests.api_client import As, Clock
 from tests.conftest import BASE_SETTINGS
+from tests.secrets_record import recording
 from tests.seed import SeedBase, insert_seed_base
 
 ALEMBIC_INI = os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini")
@@ -66,7 +67,8 @@ def clock() -> Clock:
 
 @pytest.fixture
 def client(db: Connection, clock: Clock) -> Iterator[TestClient]:
-    """The app on the test's connection: commits in the services become savepoints."""
+    """The app on the test's connection: commits in the services become savepoints. The
+    credentials it generates are written down for CI's TC-N-08 check (tests/secrets_record.py)."""
 
     def session() -> Iterator[Session]:
         with Session(bind=db, join_transaction_mode="create_savepoint") as s:
@@ -74,7 +76,7 @@ def client(db: Connection, clock: Clock) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_session] = session
     app.dependency_overrides[get_clock] = lambda: clock
-    with TestClient(app) as c:
+    with TestClient(recording(app)) as c:
         yield c
     app.dependency_overrides.clear()
 
