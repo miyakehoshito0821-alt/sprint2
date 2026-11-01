@@ -1,26 +1,38 @@
-"""F-19 下書き (Scope 2) against the database: API-14, API-18, API-19, and the reads of a draft
-through API-12 and API-13 (07 TC-19-*, TC-26-06, and the API-14 / API-18 / API-19 parts of
-TC-04-02, TC-06-02, TC-06-03, TC-06-05, TC-06-10, TC-11-06, TC-11-13, TC-24-01).
+"""F-19 下書き (Scope 2) against the database: API-14, API-18, API-19, API-33, and the reads of a
+draft through API-12 and API-13 (07 TC-19-*, TC-26-06, and the API-14 / API-18 / API-19 / API-33
+parts of TC-04-02, TC-06-02, TC-06-03, TC-06-05, TC-06-10, TC-11-06, TC-11-13, TC-24-01).
 """
 
 import datetime
+import threading
 import uuid
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
 from sqlalchemy import Connection, text
+from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError
+from app.db import get_engine
+from app.models import Meeting, MeetingSession, User
+from app.schemas.sessions import CandidateIn, CreateSession
+from app.services import drafts
 from tests.api_client import (
     FETCH,
+    NOW,
     As,
     Clock,
     candidate,
     confirm,
+    confirm_draft,
     create_draft,
     save_candidates,
     todo,
 )
-from tests.seed import SeedBase
+from tests.integration.test_confirm import TABLES_BY_DEPENDENCY
+from tests.seed import SeedBase, insert_seed_base
 
 FORBIDDEN = {"error": {"code": "E-FORBIDDEN", "message": "forbidden", "details": []}}
 
@@ -469,3 +481,204 @@ def test_a_draft_does_not_carry_over(as_: As, db: Connection, seed: SeedBase) ->
 
     query = text("SELECT carryover_count FROM items WHERE content = 'X'")
     assert db.execute(query).scalar_one() == 0
+
+
+# --- API-33 下書きの確定 ---
+
+
+def test_another_participant_confirms_the_draft(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # TC-19-02 (AC-19-2, R-19-1): U8 saves, U2 confirms the same candidates; U8's exclusion stays
+    # U8's, the candidates move to T-10 / T-11 and leave T-09 (04 T-09)
+    u, m1 = seed.users, seed.meetings["M1"]
+    draft = draft_in(as_, seed)
+    sent = [
+        todo(u["U2"], "リリースノート", dueOn="2026-10-30"),
+        candidate("open", "未決"),
+        candidate("decision", "不要", excludedAt=at(clock)),
+    ]
+    save_candidates(as_("U8"), draft, sent)
+    clock.advance(hours=1)
+
+    response = confirm_draft(as_("U2"), draft, sent)
+
+    assert response.status_code == 200
+    assert response.json() == {"sessionId": draft}
+    row = db.execute(
+        text("SELECT status, confirmed_by, confirmed_at, updated_by FROM sessions WHERE id = :s"),
+        {"s": draft},
+    ).one()
+    assert tuple(row) == ("confirmed", u["U2"], clock.now, u["U2"])
+    items = db.execute(
+        text("SELECT kind, content, position, updated_by FROM items ORDER BY position")
+    ).all()
+    assert [tuple(i) for i in items] == [
+        ("todo", "リリースノート", 0, u["U2"]),
+        ("open", "未決", 1, u["U2"]),
+    ]
+    excluded = db.execute(text("SELECT content, excluded_by FROM excluded_candidates")).one()
+    assert tuple(excluded) == ("不要", u["U8"])
+    assert count(db, "candidates") == 0
+    sessions = as_("U1").get(f"/api/v1/meetings/{m1}/sessions").json()["sessions"]
+    assert sessions[0]["status"] == "confirmed"
+    assert sessions[0]["confirmedBy"] == ref(seed, "U2", "佐藤 健太")
+
+
+def test_exclusion_made_at_confirmation_is_the_confirmers(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # 05 API-33 step 5: a candidate first excluded when confirming is recorded as the confirmer's
+    draft = draft_in(as_, seed)
+    one = candidate(content="外す")
+    save_candidates(as_("U8"), draft, [one])
+
+    confirm_draft(as_("U2"), draft, [one | {"excludedAt": at(clock)}])
+
+    excluded = db.execute(text("SELECT excluded_by FROM excluded_candidates")).scalar_one()
+    assert excluded == seed.users["U2"]
+    assert count(db, "items") == 0  # R-11-9: everything excluded still confirms
+
+
+def test_confirm_draft_carries_over(as_: As, db: Connection, seed: SeedBase) -> None:
+    # API-33 step 7 (R-26-2): an earlier open ToDo X gains one; the new ToDo starts at 0
+    m1, u2 = seed.meetings["M1"], seed.users["U2"]
+    confirm(as_("U1"), m1, [todo(u2, "X")], held_on="2026-10-13")
+    draft = create_draft(as_("U8"), m1, held_on="2026-10-20").json()["sessionId"]
+
+    assert confirm_draft(as_("U8"), draft, [todo(u2, "Y")]).status_code == 200
+
+    rows = db.execute(text("SELECT content, carryover_count FROM items ORDER BY content")).all()
+    assert [tuple(r) for r in rows] == [("X", 1), ("Y", 0)]
+
+
+def test_confirmed_session_is_not_confirmed_again(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-19-04, the API-33 part (R-11-7): a second confirmation, and one on an API-20 session
+    client, m1, u2 = as_("U1"), seed.meetings["M1"], seed.users["U2"]
+    draft = create_draft(client, m1).json()["sessionId"]
+    assert confirm_draft(client, draft, [todo(u2, "X")]).status_code == 200
+    by_api_20 = confirm(client, m1, [todo(u2, "Y")]).json()["sessionId"]
+
+    answers = [confirm_draft(client, s, [todo(u2, "Z")]) for s in (draft, by_api_20)]
+
+    assert [r.status_code for r in answers] == [409, 409]
+    assert all(r.json()["error"]["code"] == "E-SESSION-CONFIRMED" for r in answers)
+    assert count(db, "items") == 2
+
+
+def test_ended_meeting_confirms_no_draft(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-24-01, the API-33 part (R-06-6): a draft left in a meeting that has since ended
+    draft = draft_in(as_, seed, who="U1", meeting="M3")
+    end_meeting(db, seed, "M3")
+
+    response = confirm_draft(as_("U1"), draft, [candidate()])
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "E-MEETING-ENDED"
+    assert db.execute(text("SELECT status FROM sessions")).scalar_one() == "draft"
+
+
+def test_confirm_draft_candidate_rules(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # TC-11-13, the API-33 part, and API-20 step 5's rules (05 API-33 step 4)
+    u, draft = seed.users, draft_in(as_, seed, who="U1", meeting="M3")
+    sent = [
+        candidate(content=" "),
+        candidate("todo"),
+        todo(u["U2"], aiAssigneeUnconfirmed=True),
+        todo(u["U4"]),  # not in M3
+        candidate("decision", assigneeId=u["U2"]),
+    ]
+
+    response = confirm_draft(as_("U1"), draft, sent)
+
+    def error(n: int, field: str, rule: str) -> dict[str, Any]:
+        return {"field": f"candidates[{n}].{field}", "rule": rule, "index": n}
+
+    assert validation(response) == [
+        error(0, "content", "required"),
+        error(1, "assigneeId", "required"),
+        error(2, "aiAssigneeUnconfirmed", "ai_estimate_unconfirmed"),
+        error(3, "assigneeId", "not_participant"),
+        error(4, "assigneeId", "not_applicable"),
+    ]
+    one = candidate()
+    assert validation(confirm_draft(as_("U1"), draft, [one, one])) == [
+        {"field": "candidates", "rule": "duplicate"}
+    ]
+    assert validation(confirm_draft(as_("U1"), draft, [candidate() for _ in range(301)])) == [
+        {"field": "candidates", "rule": "max_items"}
+    ]
+    assert db.execute(text("SELECT status FROM sessions")).scalar_one() == "draft"
+    assert count(db, "items") == 0
+
+
+def test_confirm_draft_outside_the_meeting_is_403(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-04-02, the API-33 part: U4 is not in M3
+    draft = draft_in(as_, seed, who="U1", meeting="M3")
+
+    answers = [
+        confirm_draft(as_("U4"), draft, []),
+        confirm_draft(as_("U4"), uuid.uuid4(), []),
+        confirm_draft(as_("U4"), "not-a-uuid", []),
+    ]
+
+    assert [r.status_code for r in answers] == [403] * 3
+    assert all(r.json() == FORBIDDEN for r in answers)
+    assert db.execute(text("SELECT status FROM sessions")).scalar_one() == "draft"
+
+
+# Two confirmations of one draft at once (05 API-33 steps 2–3) need committed data and separate
+# connections, outside the per-test transaction.
+
+
+@pytest.fixture
+def committed() -> Iterator[SeedBase]:
+    with get_engine().begin() as connection:
+        seed = insert_seed_base(connection)
+    yield seed
+    with get_engine().begin() as connection:
+        for table in TABLES_BY_DEPENDENCY:
+            connection.execute(text(f"DELETE FROM {table}"))
+
+
+def run_confirm_draft(seed: SeedBase, draft_id: uuid.UUID, content: str) -> str:
+    candidates = [CandidateIn.model_validate(todo(seed.users["U2"], content))]
+    with Session(get_engine()) as session:
+        user = session.get_one(User, seed.users["U1"])
+        draft = session.get_one(MeetingSession, draft_id)
+        try:
+            drafts.confirm_draft(session, user, draft, candidates, NOW)
+        except ApiError as error:
+            return error.code
+        return "confirmed"
+
+
+def test_a_draft_is_confirmed_once(committed: SeedBase) -> None:
+    # Two people press 確定する at once: one confirms, the other gets E-SESSION-CONFIRMED and
+    # writes nothing
+    body = CreateSession.model_validate(
+        {
+            "sessionId": str(uuid.uuid4()),
+            "heldOn": "2026-10-20",
+            "participantIds": [],
+            "rawText": "原文",
+        }
+    )
+    with Session(get_engine()) as session:
+        user = session.get_one(User, committed.users["U1"])
+        meeting = session.get_one(Meeting, committed.meetings["M1"])
+        draft_id = drafts.create_draft(session, user, meeting, body, NOW)
+    start = threading.Barrier(2)
+
+    def confirm_at_once(content: str) -> str:
+        start.wait()
+        return run_confirm_draft(committed, draft_id, content)
+
+    with ThreadPoolExecutor(2) as pool:
+        outcomes = list(pool.map(confirm_at_once, ["A", "B"]))
+
+    assert sorted(outcomes) == ["E-SESSION-CONFIRMED", "confirmed"]
+    with get_engine().connect() as connection:
+        assert connection.execute(text("SELECT count(*) FROM items")).scalar_one() == 1

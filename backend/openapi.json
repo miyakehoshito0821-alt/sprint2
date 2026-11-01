@@ -389,6 +389,24 @@
         "title": "CandidatesSaved",
         "type": "object"
       },
+      "ConfirmDraft": {
+        "description": "API-33: the candidates to confirm, under the same rules as API-20's.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateIn"
+            },
+            "maxItems": 300,
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "title": "ConfirmDraft",
+        "type": "object"
+      },
       "ConfirmSession": {
         "description": "API-20. The order of `candidates` becomes the items' position.",
         "properties": {
@@ -2333,6 +2351,55 @@
           }
         },
         "summary": "Put Candidates"
+      }
+    },
+    "/api/v1/sessions/{sessionId}/confirm": {
+      "post": {
+        "description": "API-33 (Scope 2): 確定する on a draft (S-08.E-44). 200, as the session already exists.",
+        "operationId": "confirmDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "title": "Sessionid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-SESSION-CONFIRMED, E-MEETING-ENDED"
+          }
+        },
+        "summary": "Post Draft Confirmation"
       }
     },
     "/api/v1/sessions/{sessionId}/excluded-candidates": {

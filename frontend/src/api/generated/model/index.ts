@@ -20,6 +20,7 @@ export * from './candidateOut';
 export * from './candidateOutKind';
 export * from './candidateOutSource';
 export * from './candidatesSaved';
+export * from './confirmDraft';
 export * from './confirmSession';
 export * from './createSession';
 export * from './exclusion';

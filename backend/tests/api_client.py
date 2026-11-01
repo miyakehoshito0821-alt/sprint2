@@ -126,3 +126,11 @@ def save_candidates(
     """API-18"""
     url = f"/api/v1/sessions/{session_id}/candidates"
     return client.put(url, json={"candidates": candidates}, headers=FETCH)
+
+
+def confirm_draft(
+    client: TestClient, session_id: Any, candidates: list[dict[str, Any]]
+) -> httpx2.Response:
+    """API-33"""
+    url = f"/api/v1/sessions/{session_id}/confirm"
+    return client.post(url, json={"candidates": candidates}, headers=FETCH)

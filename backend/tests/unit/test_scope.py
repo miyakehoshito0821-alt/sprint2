@@ -1,9 +1,9 @@
 """Scope 1 publishes no Scope 2 operation (07 TC-SC-07, 05 §0.1): the OpenAPI the frontend's client
-is generated from has none of API-10, 26, 27, 29, 30, 31 and 33, nor their paths.
+is generated from has none of API-10, 26, 27, 29, 30 and 31, nor their paths.
 
 07 §0.5: each Scope 2 task takes its feature's part out of here, and its own TC- rows check that
-the feature is there. Taken out so far: API-14, API-18 and API-19 (task 28, F-19), API-12's
-createdBy and API-13's rawText and candidates (task 28).
+the feature is there. Taken out so far: API-14, API-18, API-19 and API-33, API-12's createdBy and
+API-13's rawText and candidates (task 28, F-19).
 """
 
 from app.main import app
@@ -16,7 +16,6 @@ SCOPE_2 = {
     "toggleRole": ("put", "/api/v1/admin/users/{userId}/roles"),
     "reissuePassword": ("post", "/api/v1/admin/users/{userId}/temporary-password"),
     "updateCallNames": ("put", "/api/v1/admin/users/{userId}/call-names"),
-    "confirmDraft": ("post", "/api/v1/sessions/{sessionId}/confirm"),
 }
 
 

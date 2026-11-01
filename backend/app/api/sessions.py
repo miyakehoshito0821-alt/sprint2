@@ -1,6 +1,6 @@
 """API-12 開催回の一覧, API-13 開催回の取得, API-14 開催回の作成（下書き）, API-18 候補の保存,
 API-19 下書きの削除,
-API-20 開催回を作って確定, API-21 外した候補の一覧, API-23 開催回の項目の一覧
+API-20 開催回を作って確定, API-21 外した候補の一覧, API-23 開催回の項目の一覧, API-33 下書きの確定
 (docs/design/05-api-ipo.md)."""
 
 import datetime
@@ -17,7 +17,13 @@ from app.clock import Clock, get_clock
 from app.db import get_session
 from app.models import Candidate, Meeting, MeetingSession, User
 from app.schemas.base import ApiModel, UtcDatetime
-from app.schemas.sessions import ConfirmSession, CreateSession, Kind, SaveCandidates
+from app.schemas.sessions import (
+    ConfirmDraft,
+    ConfirmSession,
+    CreateSession,
+    Kind,
+    SaveCandidates,
+)
 from app.services import confirm, drafts
 from app.services import meetings as meetings_service
 from app.services import sessions as service
@@ -307,3 +313,24 @@ def put_candidates(
         candidates=candidates_out(session, list(service.candidates(session, draft.id))),
         saved_at=draft.updated_at,
     )
+
+
+@router.post(
+    "/sessions/{sessionId}/confirm",
+    operation_id="confirmDraft",
+    dependencies=[Depends(require_csrf_header)],
+    responses={
+        **FORBIDDEN,
+        409: {"description": "E-SESSION-CONFIRMED, E-MEETING-ENDED"},
+    },
+)
+def post_draft_confirmation(
+    body: ConfirmDraft,
+    found: Annotated[MeetingSession, Depends(participant_session)],
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> SessionCreated:
+    """API-33 (Scope 2): 確定する on a draft (S-08.E-44). 200, as the session already exists."""
+    session_id = drafts.confirm_draft(session, user, found, body.candidates, clock())
+    return SessionCreated(session_id=session_id)

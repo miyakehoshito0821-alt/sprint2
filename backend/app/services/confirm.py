@@ -1,5 +1,6 @@
-"""F-11 開催回の確定 in Scope 1: create the session already confirmed (05 API-20; 04 T-07, T-08,
-T-10, T-11). Everything is written in one transaction, including the carry-over (R-26)."""
+"""F-11 開催回の確定: create the session already confirmed (05 API-20; 04 T-07, T-08, T-10, T-11).
+Everything is written in one transaction, including the carry-over (R-26). The writing of the
+confirmed content is shared with the confirmation of a draft (API-33, app/services/drafts.py)."""
 
 import datetime
 import uuid
@@ -143,25 +144,41 @@ def confirm_session(
         SessionParticipant(session_id=confirmed.id, user_id=i, created_at=now)
         for i in body.participant_ids
     )
+    # Steps 7–9; the excluded candidates are the user's (step 9).
+    exclusions = [(user.id, c.excluded_at) for c in body.candidates]
+    write_confirmation(session, confirmed, body.candidates, exclusions, user, now)
+    session.commit()  # Step 10
+    return confirmed.id
+
+
+def write_confirmation(
+    session: Session,
+    confirmed: MeetingSession,
+    candidates: Sequence[CandidateIn],
+    exclusions: Sequence[tuple[uuid.UUID | None, datetime.datetime | None]],
+    user: User,
+    now: datetime.datetime,
+) -> None:
+    """05 API-20 steps 7–9, shared with API-33 step 7: the carry-over, then the kept candidates to
+    T-10 and the excluded ones to T-11, with who excluded each and when (`exclusions`, one per
+    candidate). The caller commits."""
     # Step 7, before the new items exist: they start at 0 (R-26-1).
     carry_over(session, confirmed)
     # Steps 8 and 9
-    kept = [c for c in body.candidates if c.excluded_at is None]
+    kept = [c for c in candidates if c.excluded_at is None]
     session.add_all(_item(c, position, confirmed, user, now) for position, c in enumerate(kept))
     session.add_all(
         ExcludedCandidate(
             session_id=confirmed.id,
             kind=c.kind,
             content=c.content,
-            excluded_by=user.id,
-            excluded_at=c.excluded_at,
+            excluded_by=excluded_by,
+            excluded_at=excluded_at,
             created_at=now,
         )
-        for c in body.candidates
+        for c, (excluded_by, excluded_at) in zip(candidates, exclusions, strict=True)
         if c.excluded_at is not None
     )
-    session.commit()  # Step 10
-    return confirmed.id
 
 
 def _item(
