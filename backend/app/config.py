@@ -13,8 +13,9 @@ class Settings(BaseSettings):
     database_name: str = "minutes_todo"
     database_user: str = "app_user"
     database_password: str = ""
-    # 06 §4: not registered until 02 §6 #5 allows sending raw text. Empty: AI extraction is off.
-    openai_api_key: str = ""
+    # 06 §4, ADR-008: the Claude API key. Production puts it in SSM by 06 §11's steps.
+    # Empty: AI extraction is off (E-AI-DISABLED).
+    anthropic_api_key: str = ""
     # 05 §0.2: signs the session JWT. Production reads it from SSM (06 §4); at least 32 bytes.
     jwt_secret_key: str = ""
     # 05 §0.2: add Secure to the session cookie. false until the service runs on HTTPS (06 §3).

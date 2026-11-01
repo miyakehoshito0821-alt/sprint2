@@ -28,10 +28,10 @@ resource "aws_ssm_parameter" "jwt_secret_key" {
 }
 
 # Parameters put by hand by the operator, not managed here (06 §4):
-# - openai-api-key: only after 02 §6 #5 is approved
+# - anthropic-api-key: the Claude API key for AI extraction (06 §11, ADR-008)
 # - oneoff/*: put just before FN-02 / FN-03 runs and deleted right after
 locals {
-  openai_api_key_parameter_arn = "arn:aws:ssm:${local.region}:${local.account_id}:parameter${local.ssm_path}/openai-api-key"
+  anthropic_api_key_parameter_arn = "arn:aws:ssm:${local.region}:${local.account_id}:parameter${local.ssm_path}/anthropic-api-key"
 
   oneoff_input_parameter_arns = {
     initial-users = "arn:aws:ssm:${local.region}:${local.account_id}:parameter${local.ssm_path}/oneoff/initial-users"
@@ -43,7 +43,7 @@ locals {
     [
       aws_ssm_parameter.database_password.arn,
       aws_ssm_parameter.jwt_secret_key.arn,
-      local.openai_api_key_parameter_arn,
+      local.anthropic_api_key_parameter_arn,
     ],
     values(local.oneoff_input_parameter_arns),
   )

@@ -36,6 +36,33 @@ while the service is stopped.
 Set the image tags in `terraform.tfvars` to the SHA that is running now.
 Another tag rolls the service to that image.
 
+## Turn on AI extraction
+
+06 §11 "AI 抽出を有効にする手順" (02 §6 #5 approved 2026-10-31, ADR-008). Do it
+after the backend image that calls the Claude API is deployed (`dev` → `main`).
+
+1. Create an API key in the Anthropic Console. Do not paste it into the
+   repository, logs or chat (N-08).
+2. Put it in SSM as a SecureString:
+
+   ```sh
+   aws ssm put-parameter --name /salt-sprint2/prod/anthropic-api-key \
+     --type SecureString --value "$(read -rs k; printf '%s' "$k")"
+   ```
+
+3. Set `frontend_image_tag` / `backend_image_tag` to the SHA that runs now
+   (`aws ecs describe-services` → the task definition's images), or `apply`
+   rolls the service back to the old images.
+4. Set `anthropic_api_key_registered = true`, then `plan`. Expect only the
+   task definition (new revision with the `ANTHROPIC_API_KEY` secret), the
+   service and the task execution role's policy to change. Then `apply`.
+5. When the new task is running, the system administrator turns AI extraction
+   on in S-13. Until production is on HTTPS, extract only the fictional samples
+   in `docs/samples/`.
+
+To turn it off: S-13 first; to remove the key from the task, set the variable
+back to `false` and `apply`.
+
 ## Notes
 
 - The ECS service is a plain `aws_ecs_service`: the official module always
@@ -43,9 +70,8 @@ Another tag rolls the service to that image.
   (`ssm:GetParameters` on the parameters below) and the cluster come from the
   official module.
 - Secrets: `/salt-sprint2/prod/database-password` and `jwt-secret-key` are
-  generated here. `openai-api-key` (after 02 §6 #5 is approved, then set
-  `openai_api_key_registered = true`) and `oneoff/*` (FN-02 / FN-03) are put by
-  hand as SecureString.
+  generated here. `anthropic-api-key` (see "Turn on AI extraction" below) and
+  `oneoff/*` (FN-02 / FN-03) are put by hand as SecureString.
 - RDS keeps automated backups for 1 day: the Free Plan account refuses more
   (ADR-007).
 - The monthly budget (06 §9) is not managed here: the `sprint2` user is denied

@@ -35,7 +35,7 @@
 - **frontend**: Vite + React 19 + TypeScript の SPA。react-router-dom、Material UI v9 + emotion、TanStack Query v5 を使う。API クライアントは orval で `backend/openapi.json` から生成する
 - **backend**: Python + FastAPI（uvicorn）。API・サービス・リポジトリの3層構成で、SQLAlchemy 2・psycopg 3・Alembic・Pydantic を使う。認証は PyJWT（HS256）と pwdlib[argon2]（05 §0.2）
 - **DB**: PostgreSQL 18。ローカルは Docker Compose、本番は RDS
-- **AI 抽出**: OpenAI API の `gpt-6-luna`（Responses API、Structured Outputs、`store=False`。05 §5）。**02 §6 #5 の許可が出るまで、キーを登録せず、実際の議事録を送らない**
+- **AI 抽出**: Anthropic の Claude API の `claude-haiku-5-5`（Messages API、Structured Outputs。05 §5、ADR-008）。02 §6 #5 は 2026-10-31 に許可。**本番を HTTPS にするまでは、架空のサンプルだけを扱い、実際の議事録を送らない**
 - **テスト**: Vitest・React Testing Library・MSW（frontend）、pytest（backend）、Playwright と @axe-core/playwright（E2E）
 
 インフラは Terraform（`infrastructure/`。構築済み）、CI/CD は GitHub Actions。
@@ -177,7 +177,7 @@ def update_item(
   - マイグレーションで、列を外す・型を変えるとき
 - **Never**
   - 秘密情報（`.env`、キー、仮パスワード）をコミットする
-  - `OPENAI_API_KEY` を本番に登録する、または実際の議事録を外部 AI に送る（02 §6 #5 の許可まで）
+  - 本番を HTTPS にする前に、実際の議事録を外部 AI に送る（02 §6 #5 の条件、ADR-008）
   - 本番（ENV-02）に実際の議事録を入れる
   - 落ちるテストを許可なく消す・飛ばす
   - Scope 2 の操作を Scope 1 の OpenAPI に載せる

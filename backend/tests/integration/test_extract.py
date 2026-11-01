@@ -1,17 +1,16 @@
 """API-17 AI 抽出 against the database (07 §2.7 TC-07-* on BE, TC-06-06 and TC-08-02 on API-17).
-The OpenAI SDK is replaced: the extractor is overridden with `extract_candidates` on a fake client,
-so the real classification of failures (05 §5.1) is used and nothing reaches the network.
+The Anthropic SDK is replaced: the extractor is overridden with `extract_candidates` on a fake
+client, so the real classification of failures (05 §5.1) is used and nothing reaches the network.
 """
 
 import functools
 import logging
 import pathlib
 from collections.abc import Iterator
-from types import SimpleNamespace
 from typing import Any
 
+import anthropic
 import httpx2
-import openai
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
@@ -21,11 +20,11 @@ from app.ai.schema import ExtractionResult
 from app.main import app
 from tests.api_client import FETCH, As, confirm, todo
 from tests.seed import SeedBase
-from tests.unit.test_ai_client import FakeClient, message, response
+from tests.unit.test_ai_client import FakeClient, response
 
 SAMPLES = pathlib.Path(__file__).parents[3] / "docs" / "samples"
 RAW_TEXT = "田中: 来週の金曜までに見積もりをお願いできますか。\n高橋: 了解です。"
-REQUEST = httpx2.Request("POST", "https://api.openai.com/v1/responses")
+REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
 
 
 def item(kind: str, content: str, mention: str | None = None, due: Any = None) -> dict[str, Any]:
@@ -147,7 +146,7 @@ def test_extract_returns_candidates_without_writing(
     assert row_counts(db) == before
     # 05 §5.1: the date and the raw text as sent
     assert (
-        ai.client.calls[0]["input"][1]["content"]
+        ai.client.calls[0]["messages"][0]["content"]
         == f"開催日: 2026-10-20（火）\n\n原文:\n{RAW_TEXT}"
     )
 
@@ -172,7 +171,7 @@ def test_timeout_is_504_and_logged(
 ) -> None:
     # TC-07-07 (BE). The 115 seconds are the SDK's timeout (tests/unit/test_ai_client.py); here
     # the SDK reports it at once.
-    ai.gives(openai.APITimeoutError(request=REQUEST))
+    ai.gives(anthropic.APITimeoutError(request=REQUEST))
 
     with caplog.at_level(logging.WARNING):
         response = extract(as_("U1"), seed.meetings["M1"])
@@ -186,12 +185,9 @@ def test_timeout_is_504_and_logged(
 @pytest.mark.parametrize(
     "outcome",
     [
-        pytest.param(openai.APIConnectionError(request=REQUEST), id="(a) exception"),
-        pytest.param(
-            response(output=[message(SimpleNamespace(type="refusal", refusal="できません"))]),
-            id="(b) refusal",
-        ),
-        pytest.param(response(status="incomplete"), id="(c) incomplete"),
+        pytest.param(anthropic.APIConnectionError(request=REQUEST), id="(a) exception"),
+        pytest.param(response(stop_reason="refusal", parsed=None), id="(b) refusal"),
+        pytest.param(response(stop_reason="max_tokens"), id="(c) cut off"),
         pytest.param(response(parsed=None), id="(d) schema"),
     ],
 )
@@ -211,7 +207,7 @@ def test_failures_are_502_and_logged_without_the_raw_text(
 
 
 def test_disabled_setting_or_missing_key(as_: As, db: Connection, seed: SeedBase, ai: Ai) -> None:
-    # TC-07-09 (BE): (a) T-04 disabled, (b) enabled but no OPENAI_API_KEY; the AI is not called
+    # TC-07-09 (BE): (a) T-04 disabled, (b) enabled but no ANTHROPIC_API_KEY; the AI is not called
     client = as_("U1")
     db.execute(text("UPDATE system_settings SET ai_extraction_enabled = false"))
     assert error_code(extract(client, seed.meetings["M1"])) == (409, "E-AI-DISABLED")

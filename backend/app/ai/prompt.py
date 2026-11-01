@@ -35,12 +35,6 @@ INSTRUCTIONS = """\
 WEEKDAYS_JA = "月火水木金土日"
 
 
-def build_input(held_on: datetime.date, raw_text: str) -> list[dict[str, str]]:
+def build_user_message(held_on: datetime.date, raw_text: str) -> str:
     weekday = WEEKDAYS_JA[held_on.weekday()]
-    return [
-        {"role": "system", "content": INSTRUCTIONS},
-        {
-            "role": "user",
-            "content": f"開催日: {held_on.isoformat()}（{weekday}）\n\n原文:\n{raw_text}",
-        },
-    ]
+    return f"開催日: {held_on.isoformat()}（{weekday}）\n\n原文:\n{raw_text}"

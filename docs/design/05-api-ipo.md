@@ -132,7 +132,7 @@ AI 抽出の失敗・時間切れ、ログインの失敗、サーバーエラ�
 ### 0.10 セキュリティ上の注意（受け入れたリスク）
 
 - **ロック中の応答で登録が分かる**: ロック（R-01-2）は登録済みのメールアドレスにだけ掛かるので、429 `E-LOGIN-LOCKED` が返ると、そのアドレスが登録済みだと分かる。分かるのは「5回失敗したアドレス」だけで、8名の社内向けであり、ロックで総当たりは止まる。隠すには凍結した S-01 の文言を変える必要があるため、受け入れる（Q15）。
-- **外部 AI への原文送信**: AI 抽出を有効にすると、原文が OpenAI に送られる。許可と取り扱い条件が確認されるまで有効にしない（R-00-5, R-08-3。02 §6 #5）。送るのは原文と開催日・曜日だけで、名簿（氏名・呼ばれ方）は送らない（§5, Q10）。
+- **外部 AI への原文送信**: AI 抽出を有効にすると、原文が Anthropic に送られる。送信は 2026-10-31 にクライアントが許可した。条件は、学習に使われないことと、本番を HTTPS にするまで架空のデータだけを扱うこと（R-00-5, R-08-3。02 §6 #5、ADR-008）。送るのは原文と開催日・曜日だけで、名簿（氏名・呼ばれ方）は送らない（§5, Q10）。
 
 ## 1. 操作一覧
 
@@ -271,7 +271,7 @@ API-10（会議体の終了。F-24）は Scope 2。F-02（初期利用者の用�
 | # | 画面・操作 | Input | Process | Output | API | T- |
 |---|-----------|-------|---------|--------|-----|----|
 | 1 | S-08 表示 | — | AI 抽出の設定・担当者の候補（Scope 2 は開催回と保存した候補も） | 設定、利用者（、開催回） | API-15, API-05, API-07（Scope 2: API-13） | T-04, T-01, T-05, T-06（T-07, T-08, T-09）(R) |
-| 2 | S-08 E-06／E-07 抽出 | meetingId, heldOn, rawText | 有効か（R-07-1） → OpenAI を呼ぶ（115秒） → 担当者の照合（R-07-2）・期限の計算（R-07-3）をサーバーで → 印を付ける（R-07-4） | 候補の一覧 | API-17 | T-04, T-05, T-06, T-01, T-02 (R) |
+| 2 | S-08 E-06／E-07 抽出 | meetingId, heldOn, rawText | 有効か（R-07-1） → Anthropic の Claude API を呼ぶ（115秒） → 担当者の照合（R-07-2）・期限の計算（R-07-3）をサーバーで → 印を付ける（R-07-4） | 候補の一覧 | API-17 | T-04, T-05, T-06, T-01, T-02 (R) |
 | 3 | S-08 E-13・E-21〜E-33 | — | 画面の中で候補を足す・直す・種類を付け替える・外す（R-09-1〜R-10-8。API は呼ばない） | — | なし | — |
 | 4 | S-08 E-43 下書き保存（Scope 2） | sessionId, candidates | 参加者の判定 → 下書きか → 候補を丸ごと置き換える | 保存した候補 | API-18 | T-06, T-07, T-01 (R), T-07, T-09 (W) |
 | 5 | S-05 E-33 下書きを削除（Scope 2） | sessionId | 参加者の判定 → 下書きか（R-19-2） → 削除 | — | API-19 | T-07 (R), T-07, T-08, T-09 (W) |
@@ -949,9 +949,9 @@ POST /api/v1/auth/login
 
 1. §0.2 の判定。参加者の判定（失敗 → E-FORBIDDEN）
 2. T-05.ended_at が NULL でなければ E-MEETING-ENDED
-3. T-04 が無効、または環境変数 `OPENAI_API_KEY` が設定されていなければ E-AI-DISABLED（R-07-1。キーは外部送信の許可が出るまで登録しない — 06 §4、ゲート3 G3-5）
+3. T-04 が無効、または環境変数 `ANTHROPIC_API_KEY` が設定されていなければ E-AI-DISABLED（R-07-1。06 §4、ゲート3 G3-5、ADR-008）
 4. 入力を検証する（heldOn・rawText の `required`・`format`・`max_length`）
-5. §5.1 のとおり OpenAI を呼ぶ（115秒で打ち切り → E-AI-TIMEOUT。失敗・拒否・途中切れ・検証失敗 → E-AI-FAILED。どちらも §0.9 のログ。R-07-5, R-07-6）
+5. §5.1 のとおり Anthropic の Claude API を呼ぶ（115秒で打ち切り → E-AI-TIMEOUT。失敗・拒否・途中切れ・検証失敗 → E-AI-FAILED。どちらも §0.9 のログ。R-07-5, R-07-6）
 6. AI の出力の各候補について、§5.3 で担当者を照合し（T-06 の有効な参加者と T-01・T-02。R-07-2）、§5.4 で期限を計算する（R-07-3）。推定が入った担当者・期限には印を付ける（R-07-4）
 7. 内容を前後の空白を除いて2,000文字で切り、空の候補は捨てる。最大300件（超えた分は捨てる）
 8. 既存の T-10 は読まず、変えない（R-07-8, R-10-8）
@@ -1678,17 +1678,18 @@ POST /api/v1/meetings/0193…/sessions/confirmed
 
 | 呼ぶ先 | 何を | どの操作から | 失敗時 | タイムアウト | 由来 |
 |--------|------|-------------|--------|------------|------|
-| OpenAI API（Responses API、モデル `gpt-6-luna`） | 原文から候補を抽出する（Structured Outputs） | API-17 | E-AI-FAILED（502）。手動入力で進める（R-07-6） | 115秒 → E-AI-TIMEOUT（504） | F-07, F-18, 01 §6, Q1, Q9, Q12 |
+| Anthropic の Claude API（Messages API、モデル `claude-haiku-5-5`） | 原文から候補を抽出する（Structured Outputs） | API-17 | E-AI-FAILED（502）。手動入力で進める（R-07-6） | 115秒 → E-AI-TIMEOUT（504） | F-07, F-18, 01 §6, Q1, Q9, Q12, ADR-008 |
 
 ### 5.1 呼び出し方
 
-- Python SDK の `client.responses.parse(model="gpt-6-luna", input=…, text_format=ExtractionResult, store=False)` で呼び、`output_parsed` を受け取る。tools は渡さない。出典: https://developers.openai.com/api/docs/guides/structured-outputs
-- `store=False`: Responses API の既定ではアプリの状態が30日保持されるため、原文（N-14）を必要以上に残さない。API に送ったデータは既定で学習に使われない。出典: https://developers.openai.com/api/docs/guides/your-data
-- モデル: `gpt-6-luna`（入力 $0.10・出力 $0.50 / 100万トークン、Structured Outputs に対応）。出典: https://developers.openai.com/api/docs/models/gpt-6-luna 。利用者が指定した gpt-4o-mini は 2027-01-14 に提供終了のため採らなかった（https://developers.openai.com/api/docs/deprecations 、Q1）
-- API キーは環境変数 `OPENAI_API_KEY` で受け取る。本番は SSM `/salt-sprint2/prod/openai-api-key`（SecureString）からタスク定義の `secrets` で渡す。02 §6 #5 の許可が出るまで登録しない（06 §4、ゲート3 G3-5）
+（2026-11-01、OpenAI から変更。ADR-008）
+- Python SDK `anthropic` の `client.messages.parse(model="claude-haiku-5-5", max_tokens=…, system=…, messages=…, output_format=ExtractionResult)` で呼び、`parsed_output` を受け取る。指示（§5.2）は `system`、開催日と原文は `messages` のユーザーの発言として渡す。tools は渡さない。出典: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+- データの扱い: API で送った内容は学習に使われない（Commercial Terms §B "Anthropic may not train models on Customer Content from Services." https://www.anthropic.com/legal/commercial-terms ）。入力と出力は、Anthropic のバックエンドで受け取りから30日以内に消される（https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-personal-data ）。保持を延ばす機能（Files API など）は使わない
+- モデル: `claude-haiku-5-5`（入力 $0.10・出力 $0.50 / 100万トークン。プロンプトが10万トークンを超えると $0.50・$2.50。Structured Outputs に対応）。出典: https://platform.claude.com/docs/en/about-claude/models/overview 、https://platform.claude.com/docs/en/about-claude/pricing 。以前の `gpt-6-luna`（OpenAI。利用者が指定した gpt-4o-mini の提供終了のため Q1 で選んだ）から、2026-11-01 に変えた（ADR-008）
+- API キーは環境変数 `ANTHROPIC_API_KEY` で受け取る。本番は SSM `/salt-sprint2/prod/anthropic-api-key`（SecureString）からタスク定義の `secrets` で渡す（06 §4、ゲート3 G3-5、ADR-008）。02 §6 #5 の許可は 2026-10-31 に出た
 - 送るもの: システムの指示（下の 5.2 の規則）と、ユーザー入力として「開催日（`YYYY-MM-DD` と曜日）」と原文。名簿（氏名・呼ばれ方）は送らない（Q10）
-- 次の場合はすべて E-AI-FAILED: 呼び出しの例外（接続・認証・レート制限・5xx）、出力に refusal がある、出力が途中で切れた（incomplete）、`output_parsed` が無い・Pydantic の検証に失敗した
-- 115秒は、SDK の呼び出しに付けるタイムアウトで守る。再試行はしない（利用者が「もう一度試す」）
+- 次の場合はすべて E-AI-FAILED: 呼び出しの例外（接続・認証・レート制限・5xx）、`stop_reason` が `end_turn` 以外（拒否の `refusal`、途中で切れた `max_tokens` を含む。どちらも出力がスキーマに合わないことがある）、`parsed_output` が無い・Pydantic の検証に失敗した
+- 115秒は、SDK のクライアントに付けるタイムアウト（`timeout=115`）で守る。再試行はしない（`max_retries=0`。SDK の既定は2回の再試行のため明示する。利用者が「もう一度試す」）
 
 ### 5.2 指示の規則（R-07-8）
 
@@ -1731,7 +1732,7 @@ POST /api/v1/meetings/0193…/sessions/confirmed
 
 計算した期限が入ったら aiDueUnconfirmed = true（R-07-4）。null なら false。
 
-**AI に渡す形**（2026-10-30、実装 task 7 で確定）: DueExpression は、`type` と、上の表の項目すべて（days・weekOffset・weekday・monthOffset・month・day）を持つ1つのオブジェクトとして渡す。その type で使わない項目は null にする。Structured Outputs は、すべての項目を required にすることを求め、`const` を対応するキーワードに挙げていないため（https://developers.openai.com/api/docs/guides/structured-outputs ）。項目の範囲（表の「項目」の列）と、type ごとの必須・null はサーバーの検証（Pydantic）で確かめ、外れたら E-AI-FAILED にする。
+**AI に渡す形**（2026-10-30、実装 task 7 で確定）: DueExpression は、`type` と、上の表の項目すべて（days・weekOffset・weekday・monthOffset・month・day）を持つ1つのオブジェクトとして渡す。その type で使わない項目は null にする。Structured Outputs は、すべての項目を required にすることを求め、`const` を対応するキーワードに挙げていないため（https://developers.openai.com/api/docs/guides/structured-outputs ）。2026-11-01 に Anthropic に変えたときも、この形を変えなかった（ADR-008）。Anthropic の Structured Outputs は、この形（`required`、null を許す項目、`additionalProperties: false`、文字列の `enum`）を受け付ける。数値の範囲の制約には対応しないので、範囲は引き続きサーバーで確かめる（https://platform.claude.com/docs/en/build-with-claude/structured-outputs ）。項目の範囲（表の「項目」の列）と、type ごとの必須・null はサーバーの検証（Pydantic）で確かめ、外れたら E-AI-FAILED にする。
 
 ## 6. 他の文書との対応
 
