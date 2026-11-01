@@ -725,26 +725,34 @@
 
 ---
 
-### - [ ] Task 28: F-19 下書きの途中保存・再開・削除（BE）
+### - [x] Task 28: F-19 下書きの途中保存・再開・削除（BE）
 
 **Description:** T-09 candidates のマイグレーション（`0004`）と、API-14（下書きの開催回の作成）・API-18（候補の保存）・API-19（下書きの削除）・API-33（下書きの確定）を作る。API-12 に下書きの行と `createdBy` を、API-13 に `rawText` と下書きの `candidates` を足す（Scope 2 の項目）。API-33 の確定は、API-20 の検証・持ち越しの加算・T-10・T-11 の書き込みを共通にして使い、同じトランザクションで T-09 を消す。
 
 **Acceptance criteria:**
-- [ ] `alembic upgrade head` で T-09 が 04 のとおり（列・型・CHECK・UNIQUE・FK の CASCADE / RESTRICT）にでき、`downgrade` で戻せる（ローカルだけ）
-- [ ] TC-19-01〜06 と TC-U-10 が通る。TC-26-06 が通る
-- [ ] API-14・18・19・33 のエラーが 05 のとおり（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED・E-FORBIDDEN・E-VALIDATION の rule）。§2.30 のエラー網羅表の該当の行が通る
-- [ ] 外した候補の excluded_by・excluded_at が、保存をまたいで保存した人・時刻のまま残る（04 T-09 の遷移、TC-19-02）
-- [ ] 下書きの ToDo が API-22・API-24 に出ない（TC-19-05）
-- [ ] API-20 は残し、Scope 1 の API-20 のテストがそのまま通る（「着手の前に確かめること」#2）。API-33 は API-20 と同じ検証・書き込みを共通の処理で使う
-- [ ] `backend/openapi.json` に API-14・18・19・33 と、API-12・13 の Scope 2 の項目が載る
+- [x] `alembic upgrade head` で T-09 が 04 のとおり（列・型・CHECK・UNIQUE・FK の CASCADE / RESTRICT）にでき、`downgrade` で戻せる（ローカルだけ）
+- [x] TC-19-01〜06 と TC-U-10 が通る。TC-26-06 が通る
+- [x] API-14・18・19・33 のエラーが 05 のとおり（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED・E-FORBIDDEN・E-VALIDATION の rule）。§2.30 のエラー網羅表の該当の行が通る
+- [x] 外した候補の excluded_by・excluded_at が、保存をまたいで保存した人・時刻のまま残る（04 T-09 の遷移、TC-19-02）
+- [x] 下書きの ToDo が API-22・API-24 に出ない（TC-19-05）
+- [x] API-20 は残し、Scope 1 の API-20 のテストがそのまま通る（「着手の前に確かめること」#2）。API-33 は API-20 と同じ検証・書き込みを共通の処理で使う
+- [x] `backend/openapi.json` に API-14・18・19・33 と、API-12・13 の Scope 2 の項目が載る
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`
-- [ ] Manual check: `psql` で `\d candidates` を 04 T-09 と見比べる
+- [x] Tests pass: `cd backend && uv run pytest`
+- [x] Manual check: `psql` で `\d candidates` を 04 T-09 と見比べる
 
 **Dependencies:** Checkpoint F
 
 **Design references:** F-19, R-19-1〜R-19-3, AC-19-1〜AC-19-4, AC-26-6, API-12, API-13, API-14, API-18, API-19, API-33, T-07, T-08, T-09, 04 Q24, 05 §0.8, TC-19-01〜06, TC-26-06, TC-U-10
+
+**状況（2026-11-01）:** できた。ブランチ `feature/drafts` の4つのコミット（T-09 と `0004`、API-14・19 と API-12・13 の項目、API-18、API-33）。`app/services/drafts.py` が API-14・18・19・33、確定の書き込み（持ち越し・T-10・T-11）は API-20 と共通の `write_confirmation`（`app/services/confirm.py`）。**API-20 の契約・動きは変えていない**（本文の型は API-14 の型を継いだが、OpenAPI の ConfirmSession は同じ。既存のテストはそのまま通る）。TC-19-01〜06、TC-26-06、TC-U-10 と、TC-04-02・06-02・06-03・06-05・06-10・11-06・11-13・19-04・24-01 の API-14・18・19・33 の部分が通る（`tests/integration/test_drafts.py`、`test_schema_sessions.py`）。BE 360 件・FE 135 件が緑。TC-SC-07・08 から、createSession・saveCandidates・deleteDraft・confirmDraft と createdBy・rawText・candidates の確かめを外した（07 §0.5）。FE は生成クライアントを作り直し、S-09 のテストのデータに新しい必須の項目を足しただけ（画面は task 28b）。決めたこと:
+  - API-18 の「印は値があるときだけ true」の rule は 05 に名前が無いので `not_applicable` にした（ToDo 以外の担当者・期限・印と同じ）。**05 は担当 D の領域なので、05 には書き戻していない。担当 D に確認する**
+  - API-18 は T-07 の行を `FOR UPDATE` でロックしてから置き換える（同じ下書きの保存と確定が重ならないように。API-33 の手順 2 と同じ行）
+  - API-14 は、同じ ID が同時に2回送られて行の作成がぶつかったときも E-ALREADY-CREATED にする
+  - API-20 と同じく、本文の形の誤り（型・形式・文字数・件数・重複）は、手順 2〜4（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED）より先に 400 になる（画面からは起きない）
+  - 終了した会議体の確かめ（TC-24-01 の API-14・33 の部分）は、API-10 が task 35 なので、テストで ended_at を直接入れている
+  - E2E（TC-E2E-03）は手元では流していない。S-07・S-08 の流れは task 28b まで変わらないので、CI で確かめる
 
 **Files likely touched:** `backend/alembic/versions/0004_candidates_table.py`, `backend/app/models/sessions.py`, `backend/app/api/sessions.py`, `backend/app/services/sessions.py`, `backend/app/services/confirm.py`, `backend/tests/integration/test_drafts.py`, `backend/openapi.json`
 
