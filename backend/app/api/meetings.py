@@ -1,4 +1,5 @@
-"""API-05 利用者の一覧, API-06〜09 会議体, API-11 管理用の会議体一覧 (docs/design/05-api-ipo.md)."""
+"""API-05 利用者の一覧, API-06〜09 会議体, API-10 会議体の終了, API-11 管理用の会議体一覧
+(docs/design/05-api-ipo.md)."""
 
 import uuid
 from typing import Annotated, Any
@@ -176,6 +177,23 @@ def put_participants(
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> MeetingResponse:
     meeting = service.replace_participants(session, user, meeting_id, body.participant_ids, clock())
+    return MeetingResponse(meeting=Meeting.of(session, meeting))
+
+
+@router.post(
+    "/meetings/{meetingId}/end",
+    operation_id="endMeeting",
+    dependencies=[Depends(require_csrf_header)],
+    responses=FORBIDDEN,
+)
+def post_end(
+    meeting_id: MeetingId,
+    user: Annotated[User, Depends(pm_or_admin)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> MeetingResponse:
+    """API-10 (Scope 2): cannot be undone; an ended meeting answers 200 unchanged (Q27)."""
+    meeting = service.end_meeting(session, user, meeting_id, clock())
     return MeetingResponse(meeting=Meeting.of(session, meeting))
 
 

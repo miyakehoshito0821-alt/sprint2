@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from tests.api_client import FETCH, As, Clock, candidate, confirm, todo
+from tests.api_client import FETCH, As, Clock, candidate, confirm, create_draft, todo
 from tests.seed import SeedBase
 
 
@@ -377,3 +377,111 @@ def test_ended_at_and_ended_by_come_together(db: Connection, seed: SeedBase) -> 
         text("INSERT INTO meetings (name, ended_at, ended_by) VALUES ('x', now(), :u)"),
         {"u": seed.users["U1"]},
     )
+
+
+# --- API-10 会議体の終了 (task 35, F-24) ---
+
+
+def end(client: TestClient, meeting_id: Any) -> httpx2.Response:
+    return client.post(f"/api/v1/meetings/{meeting_id}/end", headers=FETCH)
+
+
+def ended(db: Connection, meeting_id: uuid.UUID) -> tuple[Any, Any]:
+    query = text("SELECT ended_at, ended_by FROM meetings WHERE id = :m")
+    return tuple(db.execute(query, {"m": meeting_id}).one())
+
+
+def test_an_ended_meeting_gets_no_new_session(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # TC-24-01 (AC-24-1, R-24-2): U1 is a PM in M3
+    m3 = seed.meetings["M3"]
+
+    response = end(as_("U1"), m3)
+
+    assert response.status_code == 200
+    meeting = response.json()["meeting"]
+    assert meeting["id"] == str(m3)
+    assert meeting["endedAt"] == "2026-10-19T01:00:00Z"
+    assert {p["id"] for p in meeting["participants"]} == {
+        str(seed.users[k]) for k in ["U1", "U2", "U3", "U8"]
+    }
+    assert ended(db, m3) == (clock(), seed.users["U1"])
+    drafted = create_draft(as_("U1"), m3)
+    assert drafted.status_code == 409
+    assert drafted.json()["error"]["code"] == "E-MEETING-ENDED"
+    assert confirm(as_("U1"), m3).json()["error"]["code"] == "E-MEETING-ENDED"
+
+
+def test_an_ended_meeting_is_still_read_and_its_todos_updated(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # TC-24-02 (AC-24-2, R-24-2, R-24-3): M3's ToDo X for U2 stays readable and changeable, and in
+    # U2's own list
+    m3 = seed.meetings["M3"]
+    confirm(as_("U1"), m3, [todo(seed.users["U2"], "X")])
+    x = db.execute(text("SELECT id FROM items WHERE content = 'X'")).scalar_one()
+    end(as_("U1"), m3)
+    u2 = as_("U2")
+
+    changed = u2.patch(f"/api/v1/items/{x}", json={"progress": "doing"}, headers=FETCH)
+
+    assert changed.status_code == 200
+    assert u2.get(f"/api/v1/meetings/{m3}").json()["meeting"]["endedAt"] is not None
+    assert [t["id"] for t in u2.get(f"/api/v1/meetings/{m3}/items").json()["todos"]] == [str(x)]
+    assert str(x) in [t["id"] for t in u2.get("/api/v1/me/todos").json()["todos"]]
+    cards = {m["name"]: m["endedAt"] for m in u2.get("/api/v1/meetings").json()["meetings"]}
+    assert cards["通知告知打ち合わせ"] is not None
+    assert cards["プロダクト定例"] is None
+
+
+def test_only_pm_and_administrators_end_a_meeting(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-24-03 (AC-24-3, R-24-1): U2 has no role; a PM not in the meeting is refused like an
+    # unknown ID (TC-05-09's rule); nothing is ended
+    m1, m3 = seed.meetings["M1"], seed.meetings["M3"]
+    db.execute(text("UPDATE users SET is_pm = true WHERE id = :u"), {"u": seed.users["U4"]})
+
+    assert end(as_("U2"), m1).json() == FORBIDDEN
+    assert end(as_("U4"), m3).json() == FORBIDDEN
+    assert end(as_("U1"), uuid.uuid4()).json() == FORBIDDEN
+    assert end(as_("U1"), "not-a-uuid").json() == FORBIDDEN
+    assert ended(db, m1) == (None, None)
+    assert ended(db, m3) == (None, None)
+
+
+def test_an_administrator_ends_a_meeting_they_are_not_in(
+    as_: As, db: Connection, seed: SeedBase
+) -> None:
+    # R-24-1 like API-09 (R-05-4): U6, an administrator, is not in M3
+    m3 = seed.meetings["M3"]
+
+    response = end(as_("U6"), m3)
+
+    assert response.status_code == 200
+    assert ended(db, m3)[1] == seed.users["U6"]
+
+
+def test_ending_an_ended_meeting_changes_nothing(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # TC-24-04 (05 §0.8, Q27): ended_at and ended_by stay those of the first end
+    m3 = seed.meetings["M3"]
+    end(as_("U1"), m3)
+    first = ended(db, m3)
+    clock.advance(hours=1)
+
+    again = [end(as_(who), m3) for who in ["U1", "U6"]]
+
+    for response in again:
+        assert response.status_code == 200
+        assert response.json()["meeting"]["endedAt"] == "2026-10-19T01:00:00Z"
+    assert ended(db, m3) == first
+
+
+def test_end_needs_the_csrf_header(as_: As, db: Connection, seed: SeedBase) -> None:
+    m3 = seed.meetings["M3"]
+
+    response = as_("U1").post(f"/api/v1/meetings/{m3}/end")
+
+    assert response.json()["error"]["code"] == "E-CSRF"
+    assert ended(db, m3) == (None, None)

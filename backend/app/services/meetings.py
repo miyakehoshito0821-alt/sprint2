@@ -1,4 +1,5 @@
-"""F-04 アクセス制御, F-05 会議体と参加者 (05 §0.3, API-05〜09, API-11; 04 T-05, T-06)."""
+"""F-04 アクセス制御, F-05 会議体と参加者, F-24 会議体の終了
+(05 §0.3, API-05〜11; 04 T-05, T-06)."""
 
 import datetime
 import uuid
@@ -196,4 +197,20 @@ def replace_participants(
         for i in wanted - current
     )
     session.commit()
+    return meeting
+
+
+def end_meeting(session: Session, user: User, raw_id: str, now: datetime.datetime) -> Meeting:
+    """API-10 steps 1 (the meeting part) to 4. A PM ends only the meetings they are in; a system
+    administrator any meeting (R-24-1, like API-09). The row is locked so that two ends at once
+    leave the first one's ended_at and ended_by; an ended meeting is left as it is (Q27)."""
+    meeting_id = parse_id(raw_id)
+    meeting = session.get(Meeting, meeting_id, with_for_update=True)
+    if meeting is None or (not user.is_admin and not is_participant(session, meeting_id, user.id)):
+        raise forbidden()
+    if meeting.ended_at is None:
+        meeting.ended_at = now
+        meeting.ended_by = user.id
+        meeting.updated_at = now
+        session.commit()
     return meeting

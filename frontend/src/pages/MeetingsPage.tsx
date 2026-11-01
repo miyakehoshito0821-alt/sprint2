@@ -1,5 +1,5 @@
-// S-04 会議体一覧 (+ 新しい会議体 dialog, F-05). Scope 1 has no ended meetings (F-24): E-03 and E-11 are not shown.
-import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, Paper, Stack, TextField, Typography } from '@mui/material';
+// S-04 会議体一覧 (+ 新しい会議体 dialog, F-05); ended meetings carry E-03 and are listed under E-11 (F-24).
+import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, Paper, Stack, TextField, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -32,6 +32,7 @@ function MeetingCard({ m }: { m: MeetingSummary }) {
         <Typography variant="h3" sx={{ flexGrow: 1 }}>
           {m.name}
         </Typography>
+        {m.endedAt && <Chip data-id="S-04.E-03" data-f="F-24" size="small" label="終了" />}
       </Stack>
       <Stack direction="row" spacing={2} sx={{ mt: 1, color: 'text.secondary', flexWrap: 'wrap' }}>
         <span>参加者 {m.participantCount} 名</span>
@@ -99,6 +100,9 @@ export function MeetingsPage() {
   const meetings = useListMyMeetings();
   const [creating, setCreating] = useState(false);
   const canCreate = isPm(me) || isAdmin(me);
+  const all = meetings.data?.meetings ?? [];
+  const active = all.filter((m) => !m.endedAt);
+  const ended = all.filter((m) => m.endedAt);
 
   return (
     <>
@@ -122,10 +126,22 @@ export function MeetingsPage() {
         empty={<EmptyNote title="参加している会議はありません" body="PM かシステム管理者に、会議の参加者への追加を依頼してください。" />}
       >
         <Stack data-id="S-04.E-01" spacing={1.5}>
-          {meetings.data?.meetings.map((m) => (
+          {active.map((m) => (
             <MeetingCard key={m.id} m={m} />
           ))}
         </Stack>
+        {ended.length > 0 && (
+          <>
+            <Typography data-id="S-04.E-11" data-f="F-24" variant="h3" sx={{ mt: 4, mb: 1.5, color: 'text.secondary' }}>
+              終了した会議
+            </Typography>
+            <Stack spacing={1.5}>
+              {ended.map((m) => (
+                <MeetingCard key={m.id} m={m} />
+              ))}
+            </Stack>
+          </>
+        )}
       </StateFrame>
       {creating && <NewMeetingDialog onClose={() => setCreating(false)} />}
     </>
