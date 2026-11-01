@@ -106,15 +106,72 @@ describe('S-09', () => {
     expect(text('S-09.E-35')).toContain('・重複した ToDo（高橋 彩・2026-10-20 13:55）');
   });
 
-  it('has no content edit, last update, raw text or delete in Scope 1 (TC-SC-05, TC-11-06 FE)', async () => {
+  it('has no delete on a confirmed session (TC-11-06 FE)', async () => {
     given();
     renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
     await screen.findByText('リリース日は11月1日');
 
-    expect(screen.queryByRole('button', { name: '内容を修正' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/最終更新/)).not.toBeInTheDocument();
-    expect(screen.queryByText('原文')).not.toBeInTheDocument();
     expect(screen.queryByText(/削除/)).not.toBeInTheDocument();
+  });
+
+  it('shows the last update on each row and edits a decision content (TC-20-01 FE, S-09.E-12〜E-14)', async () => {
+    given();
+    const sent: unknown[] = [];
+    server.use(
+      http.patch('*/api/v1/items/:itemId', async ({ request, params }) => {
+        const body = await request.json();
+        sent.push({ itemId: params.itemId, body });
+        return HttpResponse.json({ item: { ...items[0], content: '直した決定', updatedBy: takahashi, updatedAt: '2026-10-21T01:00:00Z' } });
+      }),
+    );
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+    const user = userEvent.setup();
+    await screen.findByText('リリース日は11月1日');
+    const row = document.querySelector<HTMLElement>('[data-id="S-09.E-10"] + * [data-id="S-09.E-11"]')!;
+    expect(row.querySelector('[data-id="S-09.E-14"]')?.textContent).toMatch(/^最終更新: .+・\d{4}-\d\d-\d\d \d\d:\d\d$/);
+
+    await user.click(within(row).getByRole('button', { name: '内容を修正' }));
+    const editor = document.querySelector<HTMLElement>('[data-id="S-09.E-12"]')!;
+    const box = within(editor).getByRole('textbox', { name: '内容' });
+    await user.clear(box);
+    expect(within(editor).getByText('内容は空にできません。')).toBeInTheDocument(); // TC-20-03 FE
+    expect(within(editor).getByRole('button', { name: '保存する' })).toBeDisabled();
+    await user.type(box, '直した決定');
+    await user.click(within(editor).getByRole('button', { name: '保存する' }));
+
+    expect(await screen.findByText('内容を修正しました。')).toBeInTheDocument();
+    expect(sent).toEqual([{ itemId: items[0].id, body: { content: '直した決定' } }]);
+  });
+
+  it('keeps the edit open and says why when the save fails', async () => {
+    given();
+    server.use(http.patch('*/api/v1/items/:itemId', () => apiError(500, 'E-INTERNAL')));
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+    const user = userEvent.setup();
+    await screen.findByText('リリース日は11月1日');
+
+    await user.click(screen.getAllByRole('button', { name: '内容を修正' })[0]);
+    const editor = document.querySelector<HTMLElement>('[data-id="S-09.E-12"]')!;
+    await user.type(within(editor).getByRole('textbox', { name: '内容' }), '追記');
+    await user.click(within(editor).getByRole('button', { name: '保存する' }));
+
+    expect(await within(editor).findByText('読み込めませんでした。通信状態を確かめて、もう一度お試しください。')).toBeInTheDocument();
+    expect(screen.queryByText('内容を修正しました。')).not.toBeInTheDocument();
+  });
+
+  it('shows the raw text as pasted in a closed panel (TC-22-01 FE, S-09.E-40・E-41)', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}/sessions/${A}`, real);
+    const user = userEvent.setup();
+    await screen.findByText('リリース日は11月1日');
+
+    const panel = document.querySelector<HTMLElement>('[data-id="S-09.E-40"]')!;
+    expect(within(panel).getByText('この会議の参加者だけが読めます')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /原文/ })).toHaveAttribute('aria-expanded', 'false');
+    await user.click(within(panel).getByRole('button', { name: /原文/ }));
+
+    expect(within(panel).getByRole('button', { name: /原文/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(panel.querySelector('[data-id="S-09.E-41"]')?.textContent).toBe(session.rawText);
   });
 
   it('offers no extraction on a confirmed session (TC-18-03, AC-18-3)', async () => {

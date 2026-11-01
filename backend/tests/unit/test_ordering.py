@@ -65,29 +65,30 @@ MEMBERS = {ACTIVE: True, INACTIVE: False}
 
 
 @pytest.mark.parametrize(
-    ("kind", "changes", "scope_2", "expected"),
+    ("kind", "changes", "expected"),
     [
-        ("todo", {"progress": "doing", "due_on": None, "assignee_id": ACTIVE}, set(), []),
-        ("open", {"resolved": True}, set(), []),
-        ("todo", {}, set(), [("", "empty_update")]),  # TC-12-08 (c)
-        ("todo", {"resolved": True}, set(), [("resolved", "not_applicable")]),  # TC-12-08 (a)
-        ("open", {"progress": "done"}, set(), [("progress", "not_applicable")]),  # TC-12-08 (b)
+        ("todo", {"progress": "doing", "due_on": None, "assignee_id": ACTIVE}, []),
+        ("open", {"resolved": True}, []),
+        ("todo", {}, [("", "empty_update")]),  # TC-12-08 (c)
+        ("todo", {"resolved": True}, [("resolved", "not_applicable")]),  # TC-12-08 (a)
+        ("open", {"progress": "done"}, [("progress", "not_applicable")]),  # TC-12-08 (b)
         (
             "decision",
             {"assignee_id": ACTIVE, "due_on": None},
-            set(),
             [("assigneeId", "not_applicable"), ("dueOn", "not_applicable")],
         ),
-        ("todo", {"assignee_id": None}, set(), [("assigneeId", "required")]),  # TC-12-03
-        ("todo", {"assignee_id": OUTSIDER}, set(), [("assigneeId", "not_participant")]),
-        ("todo", {"assignee_id": INACTIVE}, set(), [("assigneeId", "inactive_user")]),
-        ("todo", {"progress": None}, set(), [("progress", "format")]),
-        ("open", {"resolved": None}, set(), [("resolved", "format")]),
-        ("decision", {}, {"content"}, [("content", "not_editable")]),  # TC-11-09
+        ("todo", {"assignee_id": None}, [("assigneeId", "required")]),  # TC-12-03
+        ("todo", {"assignee_id": OUTSIDER}, [("assigneeId", "not_participant")]),
+        ("todo", {"assignee_id": INACTIVE}, [("assigneeId", "inactive_user")]),
+        ("todo", {"progress": None}, [("progress", "format")]),
+        ("open", {"resolved": None}, [("resolved", "format")]),
+        ("decision", {"content": None}, [("content", "required")]),  # R-20-4
+        # TC-11-09, updated for Scope 2 (F-20): content is no longer not_editable
+        ("decision", {"content": "直した決定"}, []),  # every kind
+        ("open", {"content": "直した未決"}, []),
+        ("todo", {"content": "直した ToDo"}, []),
     ],
 )
-def test_update_errors(
-    kind: str, changes: dict[str, Any], scope_2: set[str], expected: list[tuple[str, str]]
-) -> None:
-    errors = update_errors(Item(kind=kind), changes, scope_2, MEMBERS)
+def test_update_errors(kind: str, changes: dict[str, Any], expected: list[tuple[str, str]]) -> None:
+    errors = update_errors(Item(kind=kind), changes, MEMBERS)
     assert [(e["field"], e["rule"]) for e in errors] == expected

@@ -794,8 +794,7 @@
         "type": "object"
       },
       "ItemUpdate": {
-        "additionalProperties": true,
-        "description": "API-25: only the fields sent are changed. A Scope 2 field (content) is not documented but\nis answered with not_editable, so extra keys are kept for the check.",
+        "description": "API-25: only the fields sent are changed. content (F-20) is trimmed, 1〜2,000 characters\n(R-20-4).",
         "properties": {
           "assigneeId": {
             "anyOf": [
@@ -808,6 +807,18 @@
               }
             ],
             "title": "Assigneeid"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
           },
           "dueOn": {
             "anyOf": [

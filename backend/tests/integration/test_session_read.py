@@ -199,3 +199,14 @@ def test_carried_todo_shows_only_in_its_first_session(as_: As, seed: SeedBase) -
 
     assert [i["content"] for i in in_a] == ["X"]
     assert [i["content"] for i in in_b] == ["内容"]
+
+
+def test_raw_text_reads_as_pasted(as_: As, seed: SeedBase) -> None:
+    # TC-22-01 (AC-22-1): line breaks, full-width spaces, emoji and edge spaces stay as sent.
+    # TC-22-02 (AC-22-2) is test_non_participant_gets_the_same_403: the 403 body has no 原文.
+    raw_text = "  田中: 今日は😀\r\n\n　佐藤: 全角空白のあと\t タブ  \n"
+    a = confirm(as_("U1"), seed.meetings["M1"], rawText=raw_text).json()["sessionId"]
+
+    session = as_("U4").get(f"/api/v1/sessions/{a}").json()["session"]
+
+    assert session["rawText"].encode() == raw_text.encode()

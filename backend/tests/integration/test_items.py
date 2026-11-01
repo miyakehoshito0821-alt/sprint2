@@ -3,6 +3,7 @@ TC-16-* on BE; TC-11-01, TC-11-09, TC-11-12 and TC-04-01/02/04/05, TC-05-06 on t
 operations). Items are confirmed through API-20; today is 2026-10-19 in Asia/Tokyo (07 §0.3).
 """
 
+import datetime
 import uuid
 from typing import Any
 
@@ -145,7 +146,9 @@ def test_same_value_changes_nothing(as_: As, db: Connection, seed: SeedBase, clo
         ("X", {"resolved": True}, [("resolved", "not_applicable")]),  # TC-12-08 (a)
         ("Y", {"progress": "done"}, [("progress", "not_applicable")]),  # TC-12-08 (b)
         ("X", {}, [("", "empty_update")]),  # TC-12-08 (c)
-        ("D", {"content": "直した内容"}, [("content", "not_editable")]),  # TC-11-09
+        ("D", {"content": " 　"}, [("content", "required")]),  # TC-20-03 (R-20-4)
+        ("D", {"content": None}, [("content", "required")]),
+        ("D", {"content": "あ" * 2001}, [("content", "max_length")]),
         ("X", {"progress": "finished"}, [("progress", "format")]),
     ],
 )
@@ -167,6 +170,79 @@ def test_update_validation(
 
     assert rules(patch(client, item_id(db, target), **body)) == expected
     assert db.execute(text("SELECT * FROM items ORDER BY id")).all() == before
+
+
+def test_content_is_edited_by_any_participant(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # TC-20-01 (AC-20-1, R-20-1, R-20-2): U3 has no role; trimmed, code points counted
+    confirm(as_("U1"), seed.meetings["M1"], [candidate("decision", "D")])
+    clock.now = datetime.datetime(2026, 10, 21, 1, 0, tzinfo=datetime.UTC)
+
+    response = patch(as_("U3"), item_id(db, "D"), content="  直した決定😀  ")
+
+    assert response.status_code == 200
+    item = response.json()["item"]
+    assert item["content"] == "直した決定😀"
+    assert item["updatedBy"] == {
+        "id": str(seed.users["U3"]),
+        "name": "佐藤 めぐみ",
+        "isActive": True,
+    }
+    assert item["updatedAt"] == "2026-10-21T01:00:00Z"
+    assert patch(as_("U3"), item["id"], content="あ" * 2000).status_code == 200
+
+
+def test_content_of_a_confirmed_item_is_accepted(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-11-09, updated for Scope 2: Scope 1 answered content with not_editable (AC-11-8: only
+    # read in Scope 1); with F-20 a participant edits it after the confirmation
+    confirm(as_("U1"), seed.meetings["M1"], [candidate("decision", "D")])
+
+    response = patch(as_("U1"), item_id(db, "D"), content="確定後に直した内容")
+
+    assert response.status_code == 200
+    assert response.json()["item"]["content"] == "確定後に直した内容"
+    query = text("SELECT content FROM items")
+    assert db.execute(query).scalar_one() == "確定後に直した内容"
+
+
+@pytest.mark.parametrize("kind", ["todo", "open"])
+def test_content_of_a_todo_or_open_item_is_edited(
+    as_: As, db: Connection, seed: SeedBase, kind: str
+) -> None:
+    # 05 API-25: content is for every kind (S-14.E-02, S-09.E-12)
+    made = todo(seed.users["U2"], "前") if kind == "todo" else candidate("open", "前")
+    confirm(as_("U1"), seed.meetings["M1"], [made])
+
+    response = patch(as_("U2"), item_id(db, "前"), content="後")
+
+    assert response.json()["item"]["content"] == "後"
+
+
+def test_progress_change_records_the_last_update(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # TC-20-02 (AC-20-2, R-20-2)
+    confirm(as_("U1"), seed.meetings["M1"], [todo(seed.users["U2"], "X")])
+    clock.advance(hours=1)
+
+    patch(as_("U5"), item_id(db, "X"), progress="doing")
+
+    row = db.execute(text("SELECT updated_by, updated_at FROM items")).one()
+    assert tuple(row) == (seed.users["U5"], clock.now)
+
+
+def test_same_content_changes_nothing(
+    as_: As, db: Connection, seed: SeedBase, clock: Clock
+) -> None:
+    # 05 §0.8 (Q27): sending the content it already has, once trimmed, changes nothing
+    confirm(as_("U1"), seed.meetings["M1"], [candidate("decision", "D")])
+    before = db.execute(text("SELECT updated_by, updated_at FROM items")).one()
+    clock.advance(minutes=10)
+
+    assert patch(as_("U3"), item_id(db, "D"), content=" D ").status_code == 200
+
+    assert db.execute(text("SELECT updated_by, updated_at FROM items")).one() == before
 
 
 def test_open_item_resolved_and_back(as_: As, db: Connection, seed: SeedBase) -> None:
@@ -410,7 +486,7 @@ def test_open_items_by_origin_then_position(as_: As, seed: SeedBase) -> None:
 @pytest.mark.parametrize("who", ["U4", "U6"])
 def test_non_participant_gets_403(as_: As, db: Connection, seed: SeedBase, who: str) -> None:
     # TC-04-02 (U4) and TC-04-05 / TC-05-06 (U6) on API-22 and API-25; missing or malformed IDs
-    # get the same answer
+    # get the same answer. R-20-1: the content too is edited only by the meeting's participants
     confirm(as_("U1"), seed.meetings["M3"], [todo(seed.users["U2"], "X")])
     x = item_id(db, "X")
     client = as_(who)
@@ -418,16 +494,23 @@ def test_non_participant_gets_403(as_: As, db: Connection, seed: SeedBase, who: 
     answers = [
         client.get(f"/api/v1/meetings/{seed.meetings['M3']}/items"),
         patch(client, x, progress="done"),
+        patch(client, x, content="参加者でない人が直した内容"),
         patch(client, str(uuid.uuid4()), progress="done"),
         patch(client, "not-a-uuid", progress="done"),
         client.get(f"/api/v1/meetings/{uuid.uuid4()}/items"),
     ]
 
-    assert [a.json() for a in answers] == [FORBIDDEN] * 5
-    assert db.execute(text("SELECT progress FROM items")).scalar_one() == "todo"
+    assert [a.json() for a in answers] == [FORBIDDEN] * 6
+    row = db.execute(text("SELECT progress, content FROM items")).one()
+    assert tuple(row) == ("todo", "X")
 
 
-def test_update_needs_the_csrf_header(as_: As, db: Connection, seed: SeedBase) -> None:
+@pytest.mark.parametrize("body", [{"progress": "done"}, {"content": "CSRF なしで直した内容"}])
+def test_update_needs_the_csrf_header(
+    as_: As, db: Connection, seed: SeedBase, body: dict[str, Any]
+) -> None:
     confirm(as_("U1"), seed.meetings["M1"], [todo(seed.users["U2"], "X")])
-    response = as_("U1").patch(f"/api/v1/items/{item_id(db, 'X')}", json={"progress": "done"})
+    response = as_("U1").patch(f"/api/v1/items/{item_id(db, 'X')}", json=body)
     assert response.json()["error"]["code"] == "E-CSRF"
+    row = db.execute(text("SELECT progress, content FROM items")).one()
+    assert tuple(row) == ("todo", "X")

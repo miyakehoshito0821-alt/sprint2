@@ -142,7 +142,7 @@
 | F-11 | AC-11-5 | TC-11-05 | — | 結合（BE） | 自動 | 1 |
 | F-11 | AC-11-6 | TC-11-06 | — | 結合（BE・FE） | 自動 | 1 |
 | F-11 | AC-11-7 | TC-11-07 | — | 結合（FE） | 自動 | 1 |
-| F-11 | AC-11-8 | TC-11-08 | TC-11-09 | 結合（BE） | 自動 | 1 |
+| F-11 | AC-11-8 | TC-11-08, TC-11-09 | — | 結合（BE） | 自動 | 1（TC-11-09 は 2） |
 | F-11 | AC-11-9 | TC-11-10 | TC-11-11 | 結合（FE・BE） | 自動 | 1 |
 | F-11 | AC-11-10 | TC-11-12 | — | 結合（BE） | 自動 | 1 |
 | F-12 | AC-12-1 | TC-12-01 | — | 結合（BE・FE） | 自動 | 1 |
@@ -393,7 +393,7 @@ Scope 1 では開催回を API-20（確定）で作る。Scope 2 は API-14（�
 | TC-11-06 | 正 | 結合 BE・FE | AC-11-6, R-11-7 / 05 §1 | 確定済みの開催回 | BE: API-19 を確定済みに。FE: S-05・S-09 を描く | 409 `E-SESSION-CONFIRMED`、行は残る。FE: 確定済みの開催回に削除の操作が無い |
 | TC-11-07 | 正 | 結合 FE | AC-11-7, R-11-8 / S-08.E-60 | S-08 で候補を1件直した | NAV の別の画面を押す → E-61「この画面に留まる」 | E-60 が出る。留まると入力が残っている |
 | TC-11-08 | 正 | 結合 BE | AC-11-8 / API-23 / S-09 | M1 に開催回 A を確定（U4 は欠席） | U4 で API-23（A） | 200、A の決定・ToDo・未決がすべて返る |
-| TC-11-09 | 異 | 結合 BE | AC-11-8, Scope 1 / API-25 `not_editable` | Scope 1 の実装 | API-25 に content を送る | 400 `{field:"content", rule:"not_editable"}` |
+| TC-11-09 | 正 | 結合 BE | AC-11-8, AC-20-1 / API-25 content（Scope 2。Scope 1 では `not_editable` だった） | 確定した開催回の決定事項 D | 参加者（U1）で API-25 に content を送る | 200、`item.content` と T-10.content が送った内容になる。参加者でない利用者の content の送信は 403 `E-FORBIDDEN` で内容が変わらない（TC-04-02） |
 | TC-11-10 | 正 | 結合 FE・BE | AC-11-9, R-11-9 / S-08.E-52 / API-20 | 候補をすべて外した | 「確定する」→ E-53「なしで確定する」 | E-52「この回は決定事項・ToDo・未決事項なしで確定します。…」が出て、API-20 が 201。T-10 は増えず、T-07 が confirmed |
 | TC-11-11 | 異 | 結合 FE | AC-11-9 / S-08.E-54 | 候補0件 | 「確定する」→ E-54「戻って確認する」 | API-20 を呼ばない |
 | TC-11-12 | 正 | 結合 BE | AC-11-10, R-11-9, R-26-2 / API-20, API-22 | M1: 開催回 A（10-13）で ToDo X を確定（未完了） | 0件で開催回 B（10-20）を API-20 → API-22 | X の carryover_count = 1。`latestConfirmedSession` が B |
@@ -616,7 +616,7 @@ Scope 1 では開催回を API-20（確定）で作る。Scope 2 は API-14（�
 | API-22 | E-FORBIDDEN | TC-04-02, TC-05-06 |
 | API-23 | E-FORBIDDEN | TC-04-02 |
 | API-24 | （共通のみ） | TC-01-06, TC-C-04 |
-| API-25 | E-VALIDATION（required, not_participant, inactive_user, not_editable, empty_update, not_applicable）/ E-FORBIDDEN | TC-12-03, 12-06, 11-09, 12-08, 20-03 / TC-04-02 |
+| API-25 | E-VALIDATION（required, not_participant, inactive_user, empty_update, not_applicable）/ E-FORBIDDEN | TC-12-03, 12-06, 12-08, 20-03 / TC-04-02 |
 | API-26 | E-VALIDATION | TC-21-06 |
 | API-27 | E-VALIDATION / E-FORBIDDEN / E-EMAIL-TAKEN | TC-17-10 / TC-17-06 / TC-17-03 |
 | API-28 | E-FORBIDDEN / E-NOT-FOUND / E-LAST-ADMIN | TC-17-06 / TC-17-12 / TC-17-04 |

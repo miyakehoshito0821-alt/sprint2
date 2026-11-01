@@ -146,19 +146,35 @@ describe('S-14', () => {
     expect(sent).toEqual([{ itemId: item(1, {}).id, body: { assigneeId: megumi.id } }]);
   });
 
-  it('sends only what changed, and shows nothing of Scope 2 (content edit, last update)', async () => {
+  it('sends only what changed, and shows the last update (S-14.E-06)', async () => {
     openDialogOn({ ...item(1, { content: '見積もり', dueOn: '2026-10-30' }), meetingName: 'プロダクト定例' });
     const sent = patches();
     const user = userEvent.setup();
 
     await user.click(await screen.findByText('見積もり'));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByRole('textbox', { name: '内容' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/最終更新/)).not.toBeInTheDocument();
+    expect(dialog.querySelector('[data-id="S-14.E-06"]')?.textContent).toBe('最終更新: 佐藤 めぐみ・2026-10-06 14:00');
     await user.clear(within(dialog).getByLabelText(/期限/));
     await user.click(within(dialog).getByRole('button', { name: '保存する' }));
 
     await waitFor(() => expect(sent).toEqual([{ itemId: item(1, {}).id, body: { dueOn: null } }]));
+  });
+
+  it('edits the content and cannot save it blank (TC-20-01・03 FE, S-14.E-02)', async () => {
+    openDialogOn({ ...item(1, { content: '見積もり' }), meetingName: 'プロダクト定例' });
+    const sent = patches();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText('見積もり'));
+    const dialog = await screen.findByRole('dialog');
+    const content = within(dialog).getByRole('textbox', { name: '内容' });
+    await user.clear(content);
+    expect(within(dialog).getByText('内容は空にできません。')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '保存する' })).toBeDisabled();
+    await user.type(content, '見積もりを出す');
+    await user.click(within(dialog).getByRole('button', { name: '保存する' }));
+
+    await waitFor(() => expect(sent).toEqual([{ itemId: item(1, {}).id, body: { content: '見積もりを出す' } }]));
   });
 
   it.each([

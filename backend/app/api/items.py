@@ -1,6 +1,6 @@
 """API-22 会議体の項目の一覧, API-24 自分の ToDo の一覧, API-25 項目の更新, and the Item shape of
-05 §3 that they share with API-23. carryoverCount (F-26) and API-25's content (F-20) are Scope 2
-and are added then (05 §0.1)."""
+05 §3 that they share with API-23. carryoverCount (F-26) is Scope 2 and is added then (05 §0.1).
+"""
 
 import datetime
 import uuid
@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Path
-from pydantic import ConfigDict
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,7 @@ from app.clock import Clock, get_clock, today_in_tokyo
 from app.db import get_session
 from app.models import Item as ItemRow
 from app.models import Meeting, MeetingSession, User
-from app.schemas.base import ApiModel, UtcDatetime
+from app.schemas.base import ApiModel, TrimmedStr, UtcDatetime
 from app.schemas.sessions import Kind
 from app.services import items as service
 from app.services import meetings as meetings_service
@@ -103,11 +103,10 @@ class MyTodosResponse(ApiModel):
 
 
 class ItemUpdate(ApiModel):
-    """API-25: only the fields sent are changed. A Scope 2 field (content) is not documented but
-    is answered with not_editable, so extra keys are kept for the check."""
+    """API-25: only the fields sent are changed. content (F-20) is trimmed, 1〜2,000 characters
+    (R-20-4)."""
 
-    model_config = ConfigDict(**ApiModel.model_config, extra="allow")
-
+    content: Annotated[TrimmedStr, Field(max_length=2000)] | None = None
     assignee_id: uuid.UUID | None = None
     due_on: datetime.date | None = None
     progress: Progress | None = None
@@ -186,9 +185,6 @@ def patch_item(
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> ItemResponse:
     now = clock()
-    # model_fields_set also holds the extra keys; only the declared fields are changes.
-    sent = body.model_fields_set & ItemUpdate.model_fields.keys()
-    changes: dict[str, Any] = {name: getattr(body, name) for name in sent}
-    scope_2 = {key for key in (body.model_extra or {}) if key == "content"}
-    updated = service.update_item(session, user, item, changes, scope_2, now)
+    changes: dict[str, Any] = {name: getattr(body, name) for name in body.model_fields_set}
+    updated = service.update_item(session, user, item, changes, now)
     return ItemResponse(item=items_out(session, [updated], now)[0])
