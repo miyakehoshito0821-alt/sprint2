@@ -55,7 +55,7 @@ flowchart LR
 | SNS | アラームを担当 B のメールに送る | マネージドサービス | N-04 |
 | AWS Budgets | 月の予算と通知（§9）。Terraform では作らず、教材の運営が受講生のアカウントをまとめて管理する（ADR-007） | マネージドサービス | — （運用の費用管理） |
 | Terraform の状態 | Terraform の状態ファイル（`terraform.tfstate`）は、担当 B の手元に置く（backend は設定しない）。生成したパスワードを含むので、`.gitignore` に入れて Git に載せない。手元の PC を失うと状態も失うため、担当 B が手元でバックアップを取る（2026-10-29 構築時に変更。S3 は使わない） | 担当 B の手元のファイル | N-08 |
-| 外部 AI API | AI 抽出（F-07）。FastAPI からだけ呼ぶ。**02 §6 #5 の許可が出るまでは呼ばない**。API キーを登録しないことで、仕組みの側でも送れないようにする（§4） | 外部サービス。OpenAI API・モデル `gpt-6-luna`（05 §5） | N-03, N-08 |
+| 外部 AI API | AI 抽出（F-07）。FastAPI からだけ呼ぶ。**02 §6 #5 の許可が出るまでは呼ばない**（2026-10-31 に許可。ADR-008）。API キーを登録しないあいだは、仕組みの側でも送れない（§4） | 外部サービス。Anthropic の Claude API・モデル `claude-haiku-5-5`（05 §5、ADR-008） | N-03, N-08 |
 
 ### 使い捨てのタスク（FN-）
 
@@ -106,7 +106,7 @@ CI の結合テストは ENV- を持たない。GitHub Actions の中で、ジ�
 | `DATABASE_USER` | データベースの利用者名。本番は `app_user`（RDS のマスターユーザー。秘密ではないので名前をここに書く） | Yes | タスク定義／`.env` | N-05 |
 | `DATABASE_PASSWORD` | データベースのパスワード | Yes | SSM `/salt-sprint2/prod/database-password`（SecureString）／`.env` | N-08 |
 | `JWT_SECRET_KEY` | JWT の署名鍵 | Yes | SSM `/salt-sprint2/prod/jwt-secret-key`（SecureString）／`.env` | N-06, N-08 |
-| `OPENAI_API_KEY` | OpenAI API の認証。**02 §6 #5 の許可が出るまで登録しない**。キーが無いときは AI 抽出を使えない状態として動く | Yes | SSM `/salt-sprint2/prod/openai-api-key`（SecureString）／`.env`（ゲート3 G3-5。キーが無いときは 05 API-17 が E-AI-DISABLED を返す） | F-07, F-08, N-08 |
+| `ANTHROPIC_API_KEY` | Anthropic の Claude API の認証。**02 §6 #5 の許可が出るまで登録しない**（2026-10-31 に許可。登録の手順は §11）。キーが無いときは AI 抽出を使えない状態として動く | Yes | SSM `/salt-sprint2/prod/anthropic-api-key`（SecureString）／`.env`（ゲート3 G3-5、ADR-008。キーが無いときは 05 API-17 が E-AI-DISABLED を返す） | F-07, F-08, N-08 |
 | `COOKIE_SECURE` | 認証の Cookie に `Secure` を付けるか。本番もローカルも `false`（§3） | No | タスク定義／`.env` | N-06 |
 | `LOG_LEVEL` | ログの出力レベル。本番は `INFO` | Yes | タスク定義／`.env` | N-09 |
 | `APP_ENV` | 実行環境の名前（`local` / `production`）。ログに入れる | Yes | タスク定義／`.env` | N-09 |
@@ -203,7 +203,7 @@ flowchart LR
 
 | 参照元 | 埋めるもの | 埋める段 |
 |--------|----------|---------|
-| §1 外部 AI API, §4 AI の API キー | 使う AI サービス、API キーの変数名と SSM の名前 | 済（05 §5、§4 `OPENAI_API_KEY`。ゲート3 G3-5） |
+| §1 外部 AI API, §4 AI の API キー | 使う AI サービス、API キーの変数名と SSM の名前 | 済（05 §5、§4 `ANTHROPIC_API_KEY`。ゲート3 G3-5。2026-11-01 に OpenAI から変更、ADR-008） |
 | §1 ALB・nginx の待ち時間 130 秒（N-03） | AI 抽出を「1 回の通信で結果を待つ形」にするか「受け付けたら後で結果を取りに行く形」にするか。どちらでも 130 秒で切られないことは、この文書で保証している | 済（05 API-17 は 1 回の通信で待つ形。115 秒 < 画面 125 秒 < 130 秒。ゲート3 G3-2） |
 | §7 死活監視, §8 確認 1 | `/api/health` の操作（データベースへの接続を確かめて 200 を返す。画面からは呼ばない） | 済（05 API-34。ゲート3 G3-3） |
 | §8 確認 4 | ログインの操作（API-01）が、登録されていないメールアドレスに 401 を返すこと | 済（05 API-01 の E-LOGIN-FAILED。CSRF のヘッダは §8 に追記。ゲート3 G3-4） |
@@ -219,6 +219,7 @@ flowchart LR
 | 使えるサービスの確認 | Free Plan のアカウントで、Fargate Spot・ALB を作れることを、担当 B がコンソールで確かめる |
 | RDS の作成可否確認 | 担当 B が AWS コンソールで、PostgreSQL 18 × db.t4g.micro の組み合わせを作れるかを、構築の前に確かめる。選べない場合は PostgreSQL 16.x を採る（§2 の注記） |
 | 東京の単価 | §9 の概算を、担当 B が AWS の料金計算ツールで確かめる |
+| AI 抽出を有効にする手順 | 02 §6 #5 の許可（2026-10-31、ADR-008）のあとに行う: (1) 担当 B が Anthropic の Console で API キーを作る (2) 担当 B が SSM `/salt-sprint2/prod/anthropic-api-key` に SecureString で入れる（値はリポジトリ・ログ・チャットに残さない。N-08） (3) 担当 B が Terraform の `anthropic_api_key_registered = true` で plan・apply し、タスク定義の `secrets` に `ANTHROPIC_API_KEY` が入る (4) 新しいタスクが起動したら、システム管理者が S-13 で AI 抽出を有効にする（確認ダイアログ。R-08-3） (5) 本番を HTTPS にするまでは、架空のサンプル（`docs/samples/`）だけで抽出する（冒頭「検証用途の制約」）。止めるときは S-13 で無効にし、必要なら `anthropic_api_key_registered = false` で apply してキーを外す |
 | 02 §6 #14 の手順 | FN-03 を使う次の手順を、Scope 1 の正式な運用手順とする（2026-10-29 合意。02 §6 #14）: (1) 本人か PM が Slack で担当 B に依頼し、担当 B はシステム管理者か PM に本人確認を取る (2) 担当 B が仮パスワードを含む入力を SSM の一時的な値に登録する (3) 手動のワークフロー（`oneoff.yml` で user-admin を選ぶ）で FN-03 を動かす (4) 終わったらすぐ SSM の値を削除する (5) 仮パスワードは Slack のチャンネルではなく本人に直接伝え、本人は初回ログインでパスワードを変える（N-06） |
 
 ## 完全性の確認
