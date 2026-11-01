@@ -785,7 +785,7 @@
 
 ---
 
-### - [ ] Task 28b: F-19 下書きの途中保存・再開・削除（FE）
+### - [x] Task 28b: F-19 下書きの途中保存・再開・削除（FE）
 
 **Description:** S-07 の E-08「取り込む」を API-14 で下書きを作る形に変え、S-08 に E-41（保存した時刻）・E-43「下書き保存」（API-18）を出し、確定を API-33 にする。S-08 の表示で API-13 から保存した候補を読み、下書きを再開できるようにする。S-05「開催回」タブに下書きの行・E-32（下書きの再開）・E-33（下書きの削除。API-19）を出す。
 
@@ -799,7 +799,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test` と `cd e2e && npx playwright test e2e/j03.spec.ts`
-- [ ] Manual check: 担当 C が手元で J-03-3〜J-03-5 を、下書き保存・再開・削除を含めて通す
+- [x] Manual check: 担当 C が手元で J-03-3〜J-03-5 を、下書き保存・再開・削除を含めて通す（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Task 28
 
@@ -820,7 +820,7 @@
 
 ---
 
-### - [ ] Task 29: F-18 AI 抽出の再実行
+### - [x] Task 29: F-18 AI 抽出の再実行
 
 **Description:** S-08 に E-07「もう一度抽出する」・E-50（確認のダイアログ）・E-51（再抽出する）を出す。再抽出は API-17 をそのまま呼び、source が ai の候補だけを新しい結果に置き換え、手で追加した候補（source が manual）を残す（R-18-1）。BE の変更は無い（API-17 は Scope 1 で作ってあり、再実行も同じ操作）。
 
@@ -833,7 +833,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元（AI 抽出が無効）で、E-07 が出ないか押せないことを確かめる。AI 抽出が有効の状態での手動の確認（TC-07-AI の再抽出）は、task 38 で本番の AI 抽出を有効にしたあと、架空のサンプルだけで行う（02 §6 #5 は 2026-10-31 に許可。ADR-008）
+- [x] Manual check: 担当 C が手元（AI 抽出が無効）で、E-07 が出ないか押せないことを確かめる（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）。AI 抽出が有効の状態での手動の確認（TC-07-AI の再抽出）は、task 38 で本番の AI 抽出を有効にしたあと、架空のサンプルだけで行う（02 §6 #5 は 2026-10-31 に許可。ADR-008）。これは Checkpoint H に残る
 
 **Dependencies:** Task 28b
 
@@ -847,7 +847,7 @@
 
 ---
 
-### - [ ] Task 30: F-20・F-22 確定後の内容修正と原文の閲覧
+### - [x] Task 30: F-20・F-22 確定後の内容修正と原文の閲覧
 
 **Description:** API-25 で content を受け付ける（Scope 1 の `not_editable` をやめる。R-20-4 で空は `required`）。S-09 に E-12〜E-14（内容の修正と最終更新）と E-40・E-41（原文。API-13 の `rawText`）を出し、S-14 で内容の修正（E-02）と E-06（最終更新）を出す。API-13 の `rawText` は task 28 で足すので、この task では画面に出す。
 
@@ -859,7 +859,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k item` と `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元で J-01-4 の「原文を読む」と、J-02-6 の手順を通す
+- [x] Manual check: 担当 C が手元で J-01-4 の「原文を読む」と、J-02-6 の手順を通す（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Task 28（API-13 の `rawText`）
 
@@ -878,7 +878,7 @@
 
 ---
 
-### - [ ] Task 31: F-26 持ち越し回数の表示
+### - [x] Task 31: F-26 持ち越し回数の表示
 
 **Description:** 持ち越し回数の加算（R-26-1〜R-26-6）は Scope 1 の確定（API-20、task 17）で行なっている。この task では、API-22・API-24 の Item に `carryoverCount` を足し、API-22 の ToDo の並びを「同じ期限の中は持ち越し回数の多い順、次に元の開催回の古い順」にする（05 API-22 の Process 3、R-15-7 の Scope 2）。S-03・S-05 に持ち越しバッジ（E-TASK-CARRYOVER）を、S-05 の確認タブに E-13「うち持ち越し中」を出す。
 
@@ -891,7 +891,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k "carryover or ordering or item"` と `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元で J-02-2 の「持ち越しを確かめる」を通す
+- [x] Manual check: 担当 C が手元で J-02-2 の「持ち越しを確かめる」を通す（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Checkpoint F（TC-26-06 だけ Task 28）
 
@@ -911,7 +911,7 @@
 
 ---
 
-### - [ ] Task 32: F-21・F-25 検索と絞り込み
+### - [x] Task 32: F-21・F-25 検索と絞り込み
 
 **Description:** API-26（検索。最大200件と `truncated`）を作る。task 25 で外した S-10 の画面・ルート `/search`・NAV.E-03「検索」を `mock-agreed` から戻し、API-26 につなぐ。S-05 のタスク状況タブに E-20〜E-22（担当者・進捗の絞り込み。画面の中で絞る。API は呼ばない — R-25-1）を出す。
 
@@ -924,7 +924,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k search` と `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元で J-01-4・J-02-5・J-02-6 を通す
+- [x] Manual check: 担当 C が手元で J-01-4・J-02-5・J-02-6 を通す（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Checkpoint F
 
@@ -942,7 +942,7 @@
 
 ---
 
-### - [ ] Task 33: F-17 利用者の追加・役割・呼ばれ方
+### - [x] Task 33: F-17 利用者の追加・役割・呼ばれ方
 
 **Description:** API-27（利用者の追加。仮パスワードを1回だけ返す）、API-29（役割の付け外し。最後の管理者の保護）、API-31（会議での呼ばれ方の置き換え）を作り、API-32 に `callNames` を足す。S-11 の Scope 2 の要素（E-01・E-10〜E-14 の追加のダイアログ、E-05・E-06 の切り替え、E-09・E-15・E-30〜E-32 の呼ばれ方、E-20・E-21 の仮パスワードの表示。E-10 の説明のとおり、追加のときも一度だけ表示する）を出す。仮パスワードの生成（05 §0.2）は、task 10 の FN-02 と同じものを使う。
 
@@ -955,7 +955,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k admin_user` と `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元で J-04-3 の「人の出入り」を通す（追加した利用者が仮パスワードでログインし、パスワード変更を求められる）
+- [x] Manual check: 担当 C が手元で J-04-3 の「人の出入り」を通す（追加した利用者が仮パスワードでログインし、パスワード変更を求められる）（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Checkpoint F
 
@@ -974,7 +974,7 @@
 
 ---
 
-### - [ ] Task 34: F-23 仮パスワードの再発行
+### - [x] Task 34: F-23 仮パスワードの再発行
 
 **Description:** API-30（仮パスワードの再発行。古いパスワードとログイン状態をすべて無効にする）を作り、S-11 に E-08「再発行」と E-20・E-21（仮パスワードの表示）を出す。S-01 の E-07 を Scope 2 の文言（仮パスワードの再発行を依頼）にする。
 
@@ -987,7 +987,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k "admin_user or password"` と `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元で J-04-4 の「ログインできないという相談に対応する」を通す
+- [x] Manual check: 担当 C が手元で J-04-4 の「ログインできないという相談に対応する」を通す（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Task 33
 
@@ -1005,7 +1005,7 @@
 
 ---
 
-### - [ ] Task 35: F-24 会議体の終了
+### - [x] Task 35: F-24 会議体の終了
 
 **Description:** API-10（会議体の終了。取り消せない。終了済みなら 200 で何も変えない）を作る。S-06 に E-03〜E-07（会議の終了）を、S-04 に E-03（終了バッジ）と E-11（終了した会議の一覧）を出し、S-12 の E-02 の状態の列に「終了」を出す。終了した会議体での開催回の作成・確定の拒否（E-MEETING-ENDED）は、API-14・17・20・33 にすでにある（Scope 1 では終了した会議体が無いため、起きなかっただけ）。
 
@@ -1018,7 +1018,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k meeting` と `cd frontend && npm test`
-- [ ] Manual check: 担当 C が手元で J-04-3 の「会議体の終了」を通す
+- [x] Manual check: 担当 C が手元で J-04-3 の「会議体の終了」を通す（2026-11-01、担当 C が ENV-01 で確認。Scope 2 の手動の確認 36 項目すべて OK）
 
 **Dependencies:** Checkpoint F（S-07 の E-MEETING-ENDED の確かめは Task 28b のあと）
 
@@ -1081,8 +1081,8 @@ Checkpoint F ─┬─ task 28（BE）─ task 28b（FE）─ task 29
 - task 28 が最大で、S-07・S-08 の流れ（TC-E2E-03）を変える。先に進め、ほかの task の画面の変更とぶつかりにくくする
 
 ### Checkpoint G: Scope 2 のリリース
-- [ ] Scope 2 の TC-（E2E と見た目の一致の Scope 2 の行を含む）がすべて緑
-- [ ] 担当 C が、手元で J-01〜J-04 の Scope 2 の手順を通す
+- [x] Scope 2 の TC-（E2E と見た目の一致の Scope 2 の行を含む）がすべて緑 → 2026-11-01: E2E 5件（TC-E2E-01〜04、TC-N-01。ENV-01、`dev` bba86ea）が通り、PR #53・#54 の CI（backend・frontend・e2e）がすべて pass。見た目の一致は task 39 で一致（07 §5）
+- [x] 担当 C が、手元で J-01〜J-04 の Scope 2 の手順を通す → 2026-11-01: ENV-01（SEED-BASE、AI 抽出は無効）で task 28b〜35 の Manual check をまとめた36項目を通し、すべて OK。AI 抽出が有効のときの再抽出（TC-07-AI）は Checkpoint H
 - [ ] 担当 B の承認で `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
 - [x] ~~チームに確認してから Scope 3 に進む~~ → Scope 3 は見送り（2026-11-01、利用者が判断。ADR-009）。このプロジェクトの終点はこの Checkpoint G
 
