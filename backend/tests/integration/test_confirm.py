@@ -534,6 +534,7 @@ def test_carry_over_picks_only_open_todos_of_earlier_sessions(
 TABLES_BY_DEPENDENCY = [
     "items",
     "excluded_candidates",
+    "candidates",
     "session_participants",
     "sessions",
     "meeting_participants",

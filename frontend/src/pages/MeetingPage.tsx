@@ -1,13 +1,15 @@
 // S-05 会議体: tabs 次回会議前の確認 (F-15, F-16) / タスク状況 (F-14, F-25) / 開催回 (F-06, F-19)
 // API-07 for the frame, API-22 for 確認 and タスク状況 (API-25 for changes), API-12 for 開催回.
-import { Alert, Box, Button, Chip, List, ListItem, ListItemText, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, IconButton, List, ListItem, ListItemText, Paper, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
+import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { stateErrorMessage } from '../api/errors';
-import { useGetMeeting, useListMeetingItems, useListSessions, useUpdateItem } from '../api/generated/endpoints';
+import { isForbidden, stateErrorMessage } from '../api/errors';
+import { ApiError } from '../api/fetcher';
+import { getListSessionsQueryKey, useDeleteDraft, useGetMeeting, useListMeetingItems, useListSessions, useUpdateItem } from '../api/generated/endpoints';
 import type { MeetingItemsResponse } from '../api/generated/model';
 import { formatDateTime } from '../lib/datetime';
 import { isAdmin, isPm, useMe } from '../api/session';
@@ -131,11 +133,27 @@ function StatusTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok
   );
 }
 
-/** S-05.TAB-SESSIONS. Scope 1 lists only confirmed sessions; a row opens S-09 (03 Scope による違い). */
+/** S-05.TAB-SESSIONS: drafts and confirmed sessions (API-12). A draft row reopens it in S-08, a
+ *  confirmed one opens S-09; a draft can be deleted (API-19, F-19). */
 function SessionsTab({ meetingId, ended }: { meetingId: string; ended: boolean }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const query = useListSessions(meetingId, { query: { retry: false } });
-  const sessions = (query.data?.sessions ?? []).filter((s) => s.status === 'confirmed');
+  const del = useDeleteDraft();
+  const [failed, setFailed] = useState(false);
+  const sessions = query.data?.sessions ?? [];
+  const reload = () => queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey(meetingId) });
+  const remove = (sessionId: string) => {
+    setFailed(false);
+    del.mutate(
+      { sessionId },
+      {
+        onSuccess: reload,
+        // 05 API-19: already gone or confirmed by someone else — show the list as it is now.
+        onError: (e) => (isForbidden(e) || (e instanceof ApiError && e.code === 'E-SESSION-CONFIRMED') ? reload() : setFailed(true)),
+      },
+    );
+  };
   return (
     <Stack spacing={2}>
       <Box>
@@ -148,22 +166,53 @@ function SessionsTab({ meetingId, ended }: { meetingId: string; ended: boolean }
           </Typography>
         )}
       </Box>
+      {failed && (
+        <Alert data-id="S-05.E-STATE-ERROR" severity="error">
+          {stateErrorMessage}
+        </Alert>
+      )}
       <StateFrame screen="S-05" loading={query.isLoading} error={query.error} isEmpty={sessions.length === 0} empty={<EmptyNote title="開催回はまだありません" body="会議のあと、議事メモや文字起こしを貼り付けて最初の開催回を作ってください。" />}>
         <Paper>
           <List data-id="S-05.E-31" disablePadding>
-            {sessions.map((s) => (
-              <ListItem key={s.id} divider sx={{ cursor: 'pointer' }} onClick={() => navigate(`/meetings/${meetingId}/sessions/${s.id}`)}>
-                <ListItemText
-                  primary={
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <span style={{ fontWeight: 700 }}>{formatDate(s.heldOn)} の開催回</span>
-                      <Chip size="small" label="確定済み" variant="outlined" />
-                    </Stack>
+            {sessions.map((s) => {
+              const draft = s.status === 'draft';
+              return (
+                <ListItem
+                  key={s.id}
+                  divider
+                  secondaryAction={
+                    draft && (
+                      <Tooltip title="下書きを削除">
+                        <IconButton
+                          data-id="S-05.E-33"
+                          data-f="F-19"
+                          aria-label="下書きを削除"
+                          disabled={del.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            remove(s.id);
+                          }}
+                        >
+                          <DeleteOutline />
+                        </IconButton>
+                      </Tooltip>
+                    )
                   }
-                  secondary={`確定: ${s.confirmedBy?.name ?? ''}・${s.confirmedAt ? formatDateTime(s.confirmedAt) : ''}`}
-                />
-              </ListItem>
-            ))}
+                  sx={{ cursor: 'pointer' }}
+                  onClick={() => navigate(draft ? `/meetings/${meetingId}/sessions/${s.id}/review` : `/meetings/${meetingId}/sessions/${s.id}`)}
+                >
+                  <ListItemText
+                    primary={
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                        <span style={{ fontWeight: 700 }}>{formatDate(s.heldOn)} の開催回</span>
+                        {draft ? <Chip data-id="S-05.E-32" data-f="F-19" size="small" color="secondary" label="下書き（確定前）" /> : <Chip size="small" label="確定済み" variant="outlined" />}
+                      </Stack>
+                    }
+                    secondary={draft ? `作成: ${s.createdBy.name}。押すと続きから再開します。` : `確定: ${s.confirmedBy?.name ?? ''}・${s.confirmedAt ? formatDateTime(s.confirmedAt) : ''}`}
+                  />
+                </ListItem>
+              );
+            })}
           </List>
         </Paper>
       </StateFrame>

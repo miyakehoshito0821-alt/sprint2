@@ -1,4 +1,4 @@
-"""Reading sessions (05 API-12, API-13, API-21, API-23; 04 T-07, T-08, T-10, T-11)."""
+"""Reading sessions (05 API-12, API-13, API-21, API-23; 04 T-07, T-08, T-09, T-10, T-11)."""
 
 import datetime
 import uuid
@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    Candidate,
     ExcludedCandidate,
     Item,
     MeetingSession,
@@ -50,6 +51,13 @@ def attendees(session: Session, session_id: uuid.UUID) -> Sequence[User]:
         .join(SessionParticipant, SessionParticipant.user_id == User.id)
         .where(SessionParticipant.session_id == session_id)
         .order_by(User.name.collate(JA), User.id)
+    ).all()
+
+
+def candidates(session: Session, session_id: uuid.UUID) -> Sequence[Candidate]:
+    """API-13 step 3: a draft's saved candidates (T-09) by position."""
+    return session.scalars(
+        select(Candidate).where(Candidate.session_id == session_id).order_by(Candidate.position)
     ).all()
 
 

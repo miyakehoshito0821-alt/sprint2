@@ -3,11 +3,18 @@
 from app.models.auth import AuthSession, SystemSettings, User, UserCallName
 from app.models.base import Base
 from app.models.meetings import Meeting, MeetingParticipant
-from app.models.sessions import ExcludedCandidate, Item, MeetingSession, SessionParticipant
+from app.models.sessions import (
+    Candidate,
+    ExcludedCandidate,
+    Item,
+    MeetingSession,
+    SessionParticipant,
+)
 
 __all__ = [
     "AuthSession",
     "Base",
+    "Candidate",
     "ExcludedCandidate",
     "Item",
     "Meeting",

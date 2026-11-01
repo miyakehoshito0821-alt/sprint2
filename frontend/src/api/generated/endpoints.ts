@@ -30,7 +30,10 @@ import type {
   AdminUsersResponse,
   AiExtractionSetting,
   AiExtractionUpdate,
+  CandidatesSaved,
+  ConfirmDraft,
   ConfirmSession,
+  CreateSession,
   ExclusionsResponse,
   ExtractRequest,
   ExtractionResponse,
@@ -47,6 +50,7 @@ import type {
   MyTodosResponse,
   ParticipantsUpdate,
   PasswordChange,
+  SaveCandidates,
   SessionCreated,
   SessionResponse,
   SessionsResponse,
@@ -1677,6 +1681,96 @@ export function useListSessions<TData = Awaited<ReturnType<typeof listSessions>>
 
 
 
+export const getCreateSessionUrl = (meetingId: string,) => {
+
+
+
+
+  return `/api/v1/meetings/${meetingId}/sessions`
+}
+
+/**
+ * API-14 (Scope 2): the draft that S-08 then fills in (F-19).
+ * @summary Post Session
+ */
+export const createSession = async (meetingId: string,
+    createSessionBody: CreateSession, options?: Parameters<typeof customFetch>[1]): Promise<SessionCreated> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SessionCreated>(getCreateSessionUrl(meetingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createSessionBody)
+  }
+);}
+
+
+
+
+
+export const getCreateSessionMutationKey = () => ['createSession'] as const;
+
+export const getCreateSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,CreateSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,CreateSessionMutationVariables, TContext> => {
+
+const mutationKey = getCreateSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSession>>, CreateSessionMutationVariables> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  createSession(meetingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createSession>>>
+    export type CreateSessionMutationBody = CreateSession
+    export type CreateSessionMutationError = ErrorType<void>
+    export type CreateSessionMutationVariables = {meetingId: string;data: CreateSession}
+
+    /**
+ * @summary Post Session
+ */
+export const useCreateSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,CreateSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSession>>,
+        TError,
+        CreateSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSessionMutationOptions(options), queryClient);
+    }
+
 export const getConfirmSessionUrl = (meetingId: string,) => {
 
 
@@ -1764,6 +1858,81 @@ export const useConfirmSession = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getConfirmSessionMutationOptions(options), queryClient);
+    }
+
+export const getDeleteDraftUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/v1/sessions/${sessionId}`
+}
+
+/**
+ * API-19 (Scope 2)
+ * @summary Delete Session
+ */
+export const deleteDraft = async (sessionId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteDraftUrl(sessionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteDraftMutationKey = () => ['deleteDraft'] as const;
+
+export const getDeleteDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDraft>>, TError,DeleteDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteDraft>>, TError,DeleteDraftMutationVariables, TContext> => {
+
+const mutationKey = getDeleteDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDraft>>, DeleteDraftMutationVariables> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  deleteDraft(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteDraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDraft>>>
+
+    export type DeleteDraftMutationError = ErrorType<void>
+    export type DeleteDraftMutationVariables = {sessionId: string}
+
+    /**
+ * @summary Delete Session
+ */
+export const useDeleteDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDraft>>, TError,DeleteDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteDraft>>,
+        TError,
+        DeleteDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteDraftMutationOptions(options), queryClient);
     }
 
 export const getGetSessionUrl = (sessionId: string,) => {
@@ -1866,6 +2035,186 @@ export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TE
 
 
 
+
+export const getSaveCandidatesUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/v1/sessions/${sessionId}/candidates`
+}
+
+/**
+ * API-18 (Scope 2): 下書き保存 (S-08.E-43).
+ * @summary Put Candidates
+ */
+export const saveCandidates = async (sessionId: string,
+    saveCandidatesBody: SaveCandidates, options?: Parameters<typeof customFetch>[1]): Promise<CandidatesSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CandidatesSaved>(getSaveCandidatesUrl(sessionId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveCandidatesBody)
+  }
+);}
+
+
+
+
+
+export const getSaveCandidatesMutationKey = () => ['saveCandidates'] as const;
+
+export const getSaveCandidatesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCandidates>>, TError,SaveCandidatesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveCandidates>>, TError,SaveCandidatesMutationVariables, TContext> => {
+
+const mutationKey = getSaveCandidatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveCandidates>>, SaveCandidatesMutationVariables> = (props) => {
+          const {sessionId,data} = props ?? {};
+
+          return  saveCandidates(sessionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof saveCandidates>>>
+    export type SaveCandidatesMutationBody = SaveCandidates
+    export type SaveCandidatesMutationError = ErrorType<void>
+    export type SaveCandidatesMutationVariables = {sessionId: string;data: SaveCandidates}
+
+    /**
+ * @summary Put Candidates
+ */
+export const useSaveCandidates = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCandidates>>, TError,SaveCandidatesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveCandidates>>,
+        TError,
+        SaveCandidatesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveCandidatesMutationOptions(options), queryClient);
+    }
+
+export const getConfirmDraftUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/v1/sessions/${sessionId}/confirm`
+}
+
+/**
+ * API-33 (Scope 2): 確定する on a draft (S-08.E-44). 200, as the session already exists.
+ * @summary Post Draft Confirmation
+ */
+export const confirmDraft = async (sessionId: string,
+    confirmDraftBody: ConfirmDraft, options?: Parameters<typeof customFetch>[1]): Promise<SessionCreated> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SessionCreated>(getConfirmDraftUrl(sessionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmDraftBody)
+  }
+);}
+
+
+
+
+
+export const getConfirmDraftMutationKey = () => ['confirmDraft'] as const;
+
+export const getConfirmDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDraft>>, TError,ConfirmDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmDraft>>, TError,ConfirmDraftMutationVariables, TContext> => {
+
+const mutationKey = getConfirmDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmDraft>>, ConfirmDraftMutationVariables> = (props) => {
+          const {sessionId,data} = props ?? {};
+
+          return  confirmDraft(sessionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmDraftMutationResult = NonNullable<Awaited<ReturnType<typeof confirmDraft>>>
+    export type ConfirmDraftMutationBody = ConfirmDraft
+    export type ConfirmDraftMutationError = ErrorType<void>
+    export type ConfirmDraftMutationVariables = {sessionId: string;data: ConfirmDraft}
+
+    /**
+ * @summary Post Draft Confirmation
+ */
+export const useConfirmDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDraft>>, TError,ConfirmDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmDraft>>,
+        TError,
+        ConfirmDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmDraftMutationOptions(options), queryClient);
+    }
 
 export const getListExclusionsUrl = (sessionId: string,) => {
 

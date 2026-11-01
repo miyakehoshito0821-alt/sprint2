@@ -1,5 +1,6 @@
-"""F-11 開催回の確定 in Scope 1: create the session already confirmed (05 API-20; 04 T-07, T-08,
-T-10, T-11). Everything is written in one transaction, including the carry-over (R-26)."""
+"""F-11 開催回の確定: create the session already confirmed (05 API-20; 04 T-07, T-08, T-10, T-11).
+Everything is written in one transaction, including the carry-over (R-26). The writing of the
+confirmed content is shared with the confirmation of a draft (API-33, app/services/drafts.py)."""
 
 import datetime
 import uuid
@@ -25,7 +26,7 @@ from app.schemas.sessions import CandidateIn, ConfirmSession
 EXCLUDED_AT_LEEWAY = datetime.timedelta(minutes=5)
 
 
-def _error(n: int, field: str, rule: str) -> dict[str, Any]:
+def candidate_error(n: int, field: str, rule: str) -> dict[str, Any]:
     return {"field": f"candidates[{n}].{field}", "rule": rule, "index": n}
 
 
@@ -39,31 +40,31 @@ def candidate_errors(
         if c.excluded_at is not None:
             # An excluded candidate is only recorded (T-11); its other fields do not matter.
             if c.excluded_at >= now + EXCLUDED_AT_LEEWAY:
-                errors.append(_error(n, "excludedAt", "range"))
+                errors.append(candidate_error(n, "excludedAt", "range"))
             continue
         if not c.content:
-            errors.append(_error(n, "content", "required"))  # R-11-4
+            errors.append(candidate_error(n, "content", "required"))  # R-11-4
         if c.kind == "todo":
             if c.assignee_id is None:
-                errors.append(_error(n, "assigneeId", "required"))  # R-11-3, R-11-5
+                errors.append(candidate_error(n, "assigneeId", "required"))  # R-11-3, R-11-5
             elif c.assignee_id not in members:
-                errors.append(_error(n, "assigneeId", "not_participant"))  # R-10-7
+                errors.append(candidate_error(n, "assigneeId", "not_participant"))  # R-10-7
             elif not members[c.assignee_id]:
-                errors.append(_error(n, "assigneeId", "inactive_user"))
+                errors.append(candidate_error(n, "assigneeId", "inactive_user"))
         else:
             if c.assignee_id is not None:
-                errors.append(_error(n, "assigneeId", "not_applicable"))
+                errors.append(candidate_error(n, "assigneeId", "not_applicable"))
             if c.due_on is not None:
-                errors.append(_error(n, "dueOn", "not_applicable"))
+                errors.append(candidate_error(n, "dueOn", "not_applicable"))
         # R-11-6: an AI estimate left unconfirmed blocks the confirmation.
         if c.ai_assignee_unconfirmed:
-            errors.append(_error(n, "aiAssigneeUnconfirmed", "ai_estimate_unconfirmed"))
+            errors.append(candidate_error(n, "aiAssigneeUnconfirmed", "ai_estimate_unconfirmed"))
         if c.ai_due_unconfirmed:
-            errors.append(_error(n, "aiDueUnconfirmed", "ai_estimate_unconfirmed"))
+            errors.append(candidate_error(n, "aiDueUnconfirmed", "ai_estimate_unconfirmed"))
     return errors
 
 
-def _members(session: Session, meeting_id: uuid.UUID) -> dict[uuid.UUID, bool]:
+def members(session: Session, meeting_id: uuid.UUID) -> dict[uuid.UUID, bool]:
     rows = session.execute(
         select(User.id, User.is_active)
         .join(MeetingParticipant, MeetingParticipant.user_id == User.id)
@@ -115,11 +116,11 @@ def confirm_session(
         details = [{"field": "sessionId", "rule": "exists"}]
         raise ApiError(409, "E-ALREADY-CREATED", "the session already exists", details)
 
-    members = _members(session, meeting_id)
+    members_by_id = members(session, meeting_id)
     errors: list[dict[str, Any]] = []
-    if any(i not in members for i in body.participant_ids):
+    if any(i not in members_by_id for i in body.participant_ids):
         errors.append({"field": "participantIds", "rule": "not_participant"})  # R-06-2
-    errors += candidate_errors(body.candidates, members, now)
+    errors += candidate_errors(body.candidates, members_by_id, now)
     if errors:
         raise ApiError(400, "E-VALIDATION", "request validation failed", errors)
 
@@ -143,25 +144,41 @@ def confirm_session(
         SessionParticipant(session_id=confirmed.id, user_id=i, created_at=now)
         for i in body.participant_ids
     )
+    # Steps 7–9; the excluded candidates are the user's (step 9).
+    exclusions = [(user.id, c.excluded_at) for c in body.candidates]
+    write_confirmation(session, confirmed, body.candidates, exclusions, user, now)
+    session.commit()  # Step 10
+    return confirmed.id
+
+
+def write_confirmation(
+    session: Session,
+    confirmed: MeetingSession,
+    candidates: Sequence[CandidateIn],
+    exclusions: Sequence[tuple[uuid.UUID | None, datetime.datetime | None]],
+    user: User,
+    now: datetime.datetime,
+) -> None:
+    """05 API-20 steps 7–9, shared with API-33 step 7: the carry-over, then the kept candidates to
+    T-10 and the excluded ones to T-11, with who excluded each and when (`exclusions`, one per
+    candidate). The caller commits."""
     # Step 7, before the new items exist: they start at 0 (R-26-1).
     carry_over(session, confirmed)
     # Steps 8 and 9
-    kept = [c for c in body.candidates if c.excluded_at is None]
+    kept = [c for c in candidates if c.excluded_at is None]
     session.add_all(_item(c, position, confirmed, user, now) for position, c in enumerate(kept))
     session.add_all(
         ExcludedCandidate(
             session_id=confirmed.id,
             kind=c.kind,
             content=c.content,
-            excluded_by=user.id,
-            excluded_at=c.excluded_at,
+            excluded_by=excluded_by,
+            excluded_at=excluded_at,
             created_at=now,
         )
-        for c in body.candidates
+        for c, (excluded_by, excluded_at) in zip(candidates, exclusions, strict=True)
         if c.excluded_at is not None
     )
-    session.commit()  # Step 10
-    return confirmed.id
 
 
 def _item(

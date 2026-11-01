@@ -1,6 +1,5 @@
-"""T-07 sessions, T-08 session_participants, T-10 items, T-11 excluded_candidates (04 §3).
-
-T-09 candidates (下書きの候補) is Scope 2 and is added with the drafts.
+"""T-07 sessions, T-08 session_participants, T-09 candidates, T-10 items, T-11
+excluded_candidates (04 §3). T-09 is Scope 2: the candidates of a draft session (F-19).
 """
 
 import datetime
@@ -22,8 +21,8 @@ from app.models.base import Base, CreatedAt, UuidPk
 
 
 class MeetingSession(Base):
-    """T-07: one 開催回. Scope 1 creates it already confirmed (API-20). The id is the UUID v4 the
-    screen sent (05 §0.8), so uuidv7() is only the default for other writers."""
+    """T-07: one 開催回, created as a draft (API-14, Scope 2) or already confirmed (API-20). The id
+    is the UUID v4 the screen sent (05 §0.8), so uuidv7() is only the default for other writers."""
 
     __tablename__ = "sessions"
     __table_args__ = (
@@ -67,6 +66,50 @@ class SessionParticipant(Base):
         ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True
     )
     created_at: Mapped[CreatedAt]
+
+
+class Candidate(Base):
+    """T-09: one candidate of a draft session (F-19). Saved whole by API-18, moved to T-10 / T-11
+    and deleted when the draft is confirmed (API-33), deleted with the draft (API-19, CASCADE)."""
+
+    __tablename__ = "candidates"
+    __table_args__ = (
+        UniqueConstraint("session_id", "position", name="uq_candidates_session_position"),
+        CheckConstraint("kind IN ('decision', 'todo', 'open')", name="kind"),
+        CheckConstraint("char_length(content) <= 2000", name="content_length"),
+        CheckConstraint("source IN ('ai', 'manual')", name="source"),
+        CheckConstraint("position >= 0", name="position_nonnegative"),
+        # Assignee, due date and the AI marks belong to a ToDo only (S-08.E-23〜E-27).
+        CheckConstraint(
+            "kind = 'todo' OR (assignee_id IS NULL AND due_on IS NULL"
+            " AND ai_assignee_unconfirmed = false AND ai_due_unconfirmed = false)",
+            name="todo_only",
+        ),
+        CheckConstraint(
+            "ai_assignee_unconfirmed = false OR assignee_id IS NOT NULL", name="ai_assignee"
+        ),
+        CheckConstraint("ai_due_unconfirmed = false OR due_on IS NOT NULL", name="ai_due"),
+        CheckConstraint("(excluded_by IS NULL) = (excluded_at IS NULL)", name="excluded"),
+    )
+
+    id: Mapped[UuidPk]
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(String(2000), server_default=text("''"))
+    assignee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    due_on: Mapped[datetime.date | None]
+    ai_assignee_unconfirmed: Mapped[bool] = mapped_column(server_default=text("false"))
+    ai_due_unconfirmed: Mapped[bool] = mapped_column(server_default=text("false"))
+    source: Mapped[str] = mapped_column(Text)
+    excluded_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    excluded_at: Mapped[datetime.datetime | None]
+    position: Mapped[int]
+    created_at: Mapped[CreatedAt]
+    updated_at: Mapped[CreatedAt]
 
 
 class Item(Base):
