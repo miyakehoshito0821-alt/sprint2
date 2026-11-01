@@ -1,20 +1,21 @@
-// S-08 候補の確認・確定 — step 2 of 2 (F-07, F-09, F-10, F-11). Scope 1: the candidates live only
-// in this screen until 確定する creates the session with API-20; F-18 (もう一度抽出する) and F-19
-// (下書き保存) are not shown (03 S-08 Scope による違い, TC-SC-04).
+// S-08 候補の確認・確定 — step 2 of 2 (F-07, F-09, F-10, F-11, F-19). The session is a draft that
+// S-07 created (API-14): it is read with API-13, 下書き保存 saves the candidates (API-18) and
+// 確定する confirms it (API-33). F-18 (もう一度抽出する) is not shown yet (task 29, TC-SC-04).
 import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, LinearProgress, MenuItem, Paper, Stack, Step, StepLabel, Stepper, TextField, Tooltip, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import UndoOutlined from '@mui/icons-material/UndoOutlined';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { isForbidden } from '../api/errors';
+import { Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { isForbidden, stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
-import { extract, useConfirmSession, useGetAiEnabled, useGetMeeting } from '../api/generated/endpoints';
-import type { UserRef } from '../api/generated/model';
-import { blankCandidate, type Candidate, confirmErrors, confirmFailure, extractFailure, fromExtracted, type Imported, inScreenOrder, type Kind, kinds, needsAssignee } from '../lib/candidates';
+import { extract, getGetSessionQueryKey, getListSessionsQueryKey, useConfirmDraft, useGetAiEnabled, useGetMeeting, useGetSession, useSaveCandidates } from '../api/generated/endpoints';
+import type { SessionDetail, UserRef } from '../api/generated/model';
+import { blankCandidate, type Candidate, confirmErrors, confirmFailure, extractFailure, fromExtracted, fromSaved, inScreenOrder, type Kind, kinds, needsAssignee } from '../lib/candidates';
+import { formatTime } from '../lib/datetime';
 import { PageHeader } from '../components/AppLayout';
 import { StateFrame } from '../components/StateFrame';
 import { formatDate, kindLabel } from '../components/labels';
@@ -139,20 +140,35 @@ function CandidateCard({ c, people, onChange }: { c: Candidate; people: UserRef[
 
 export function ReviewSessionPage() {
   const { meetingId = '', sessionId = '' } = useParams();
-  const imported = useLocation().state as Imported | null;
-  // Scope 1 keeps no draft: without what S-07 handed over (a reload, a link), start again there.
-  if (!imported) return <Navigate to={`/meetings/${meetingId}/sessions/new`} replace />;
-  return <Review meetingId={meetingId} sessionId={sessionId} imported={imported} />;
+  // API-13 on every opening, never from the cache: a draft may have been saved since (by anyone,
+  // R-19-1). What is on screen is the user's from then on, until it is saved or confirmed.
+  const draft = useGetSession(sessionId, { query: { retry: false, refetchOnMount: 'always', refetchOnWindowFocus: false } });
+  const detail = draft.isFetchedAfterMount ? draft.data?.session : undefined;
+  // A confirmed session is not edited here any more (AC-18-3, R-11-7): show it in S-09.
+  if (detail?.status === 'confirmed') return <Navigate to={`/meetings/${meetingId}/sessions/${sessionId}`} replace />;
+  if (!detail) {
+    return (
+      <StateFrame screen="S-08" loading={!draft.error} error={draft.error} empty={null}>
+        {null}
+      </StateFrame>
+    );
+  }
+  return <Review key={sessionId} meetingId={meetingId} draft={detail} />;
 }
 
-function Review({ meetingId, sessionId, imported }: { meetingId: string; sessionId: string; imported: Imported }) {
+function Review({ meetingId, draft }: { meetingId: string; draft: SessionDetail }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const sessionId = draft.id;
   const meeting = useGetMeeting(meetingId, { query: { retry: false } });
   const aiEnabled = useGetAiEnabled().data?.enabled ?? false;
-  const [cands, setCands] = useState<Candidate[]>([]);
+  const [cands, setCands] = useState<Candidate[]>(() => draft.candidates.map(fromSaved));
   const [errors, setErrors] = useState<string[]>([]);
   const [zeroConfirm, setZeroConfirm] = useState(false);
   const [forbidden, setForbidden] = useState<unknown>(null);
+  // E-42: changes not yet saved by 下書き保存 or 確定する; E-41: when the last save was made.
+  const [dirty, setDirty] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const leaving = useRef(false);
 
   const doExtract = useMutation({
@@ -160,50 +176,69 @@ function Review({ meetingId, sessionId, imported }: { meetingId: string; session
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), EXTRACT_TIMEOUT_MS);
       try {
-        return await extract(meetingId, { heldOn: imported.heldOn, rawText: imported.rawText }, { signal: controller.signal });
+        return await extract(meetingId, { heldOn: draft.heldOn, rawText: draft.rawText }, { signal: controller.signal });
       } finally {
         clearTimeout(timer);
       }
     },
-    onSuccess: (r) => setCands((now) => [...now, ...r.candidates.map(fromExtracted)]),
+    onSuccess: (r) => {
+      setCands((now) => [...now, ...r.candidates.map(fromExtracted)]);
+      setDirty(true);
+    },
     onError: (e) => {
       if (isForbidden(e)) setForbidden(e);
       else if (e instanceof ApiError && e.code === 'E-MEETING-ENDED') setErrors(['終了した会議には開催回を作れません。']);
     },
   });
-  const confirm = useConfirmSession();
+  const confirm = useConfirmDraft();
+  const save = useSaveCandidates();
 
-  // R-11-8: until it is confirmed, everything typed here and in S-07 is unsaved. Warn before
-  // leaving within the app (E-60) and before closing or reloading the tab.
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  // R-11-8: warn before leaving with changes that are neither saved nor confirmed, within the app
+  // (E-60) and before closing or reloading the tab.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
+    if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
-  }, []);
+  }, [dirty]);
 
   const update = (next: Candidate[]) => {
     setCands(next);
     setErrors([]);
+    setDirty(true);
   };
   const toSession = () => {
     leaving.current = true;
+    // The session is confirmed now: S-09 and S-05 read it again.
+    void queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(sessionId) });
+    void queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey(meetingId) });
     navigate(`/meetings/${meetingId}/sessions/${sessionId}`, { replace: true });
+  };
+  // 05 API-18, API-33: someone else confirmed it first → S-09; not a participant → 権限なし.
+  const otherwise = (e: unknown, lines: () => string[]) => {
+    if (e instanceof ApiError && e.code === 'E-SESSION-CONFIRMED') toSession();
+    else if (isForbidden(e)) setForbidden(e);
+    else setErrors(lines());
+  };
+  const doSave = () => {
+    const sent = inScreenOrder(cands);
+    save.mutate(
+      { sessionId, data: { candidates: sent } },
+      {
+        onSuccess: (r) => {
+          void queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey(meetingId) });
+          setDirty(false);
+          setErrors([]);
+          setSavedAt(formatTime(r.savedAt));
+        },
+        onError: (e) => otherwise(e, () => [stateErrorMessage]),
+      },
+    );
   };
   const doConfirm = () => {
     const sent = inScreenOrder(cands);
-    confirm.mutate(
-      { meetingId, data: { sessionId, ...imported, candidates: sent } },
-      {
-        onSuccess: toSession,
-        onError: (e) => {
-          // 05 §0.8: a second send of the same session goes to the session, with no error.
-          if (e instanceof ApiError && e.code === 'E-ALREADY-CREATED') toSession();
-          else if (isForbidden(e)) setForbidden(e);
-          else setErrors(confirmFailure(e, sent));
-        },
-      },
-    );
+    confirm.mutate({ sessionId, data: { candidates: sent } }, { onSuccess: toSession, onError: (e) => otherwise(e, () => confirmFailure(e, sent)) });
   };
   const onConfirm = () => {
     const errs = confirmErrors(cands);
@@ -216,7 +251,7 @@ function Review({ meetingId, sessionId, imported }: { meetingId: string; session
   const hasAi = cands.some((c) => c.source === 'ai');
   const members = meeting.data?.meeting.participants ?? [];
   const people = members.filter((u) => u.isActive);
-  const attendees = imported.participantIds.map((id) => members.find((u) => u.id === id)?.name).filter(Boolean);
+  const attendees = draft.participants.map((u) => u.name);
   const extractError = doExtract.error && !isForbidden(doExtract.error) && !(doExtract.error instanceof ApiError && doExtract.error.code === 'E-MEETING-ENDED');
 
   return (
@@ -227,7 +262,7 @@ function Review({ meetingId, sessionId, imported }: { meetingId: string; session
       <StateFrame screen="S-08" loading={meeting.isLoading} error={forbidden ?? meeting.error} empty={null}>
         {meeting.data && (
           <>
-            <PageHeader screen="S-08" title="候補の確認・確定" sub={`${meeting.data.meeting.name} ・ ${formatDate(imported.heldOn)} の開催回`} />
+            <PageHeader screen="S-08" title="候補の確認・確定" sub={`${meeting.data.meeting.name} ・ ${formatDate(draft.heldOn)} の開催回`} />
             <Stepper data-id="S-08.E-02" activeStep={1} sx={{ mb: 2, maxWidth: 520 }}>
               <Step completed>
                 <StepLabel>開催回の作成と原文の貼り付け</StepLabel>
@@ -243,7 +278,7 @@ function Review({ meetingId, sessionId, imported }: { meetingId: string; session
                   原文
                 </Typography>
                 <Box data-id="S-08.E-04" sx={{ whiteSpace: 'pre-wrap', fontSize: '0.92rem', lineHeight: 1.8, maxHeight: { md: '62vh' }, overflowY: 'auto', bgcolor: 'background.default', p: 1.5, borderRadius: 1 }}>
-                  {imported.rawText}
+                  {draft.rawText}
                 </Box>
                 <Typography data-id="S-08.E-36" variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
                   参加者: {attendees.join('、')}
@@ -322,11 +357,21 @@ function Review({ meetingId, sessionId, imported }: { meetingId: string; session
                     ))}
                   </Alert>
                 )}
+                {savedAt && !dirty && (
+                  <Alert data-id="S-08.E-41" data-f="F-19" severity="success">
+                    下書きを保存しました（{savedAt}）。会議の「開催回」から続きを再開できます。
+                  </Alert>
+                )}
                 <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end', position: 'sticky', bottom: 0, bgcolor: 'background.default', py: 1.5 }}>
-                  <Typography data-id="S-08.E-42" variant="body2" sx={{ color: 'secondary.main', alignSelf: 'center', mr: 'auto', fontWeight: 700 }}>
-                    未保存の変更があります
-                  </Typography>
-                  <Button data-id="S-08.E-44" data-f="F-11" variant="contained" size="large" disabled={confirm.isPending} onClick={onConfirm}>
+                  {dirty && (
+                    <Typography data-id="S-08.E-42" variant="body2" sx={{ color: 'secondary.main', alignSelf: 'center', mr: 'auto', fontWeight: 700 }}>
+                      未保存の変更があります
+                    </Typography>
+                  )}
+                  <Button data-id="S-08.E-43" data-f="F-19" variant="outlined" disabled={save.isPending || confirm.isPending} onClick={doSave}>
+                    下書き保存
+                  </Button>
+                  <Button data-id="S-08.E-44" data-f="F-11" variant="contained" size="large" disabled={confirm.isPending || save.isPending} onClick={onConfirm}>
                     確定する
                   </Button>
                 </Stack>

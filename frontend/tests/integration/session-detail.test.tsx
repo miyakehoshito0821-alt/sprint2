@@ -156,12 +156,95 @@ describe('S-05 開催回', () => {
       '10/20（火） の開催回確定済み確定: 高橋 彩・2026-10-20 14:00',
       '10/13（火） の開催回確定済み確定: 田中 大輔・2026-10-13 15:30',
     ]);
-    expect(screen.queryByText('下書き（確定前）')).not.toBeInTheDocument();
 
     await user.click(within(list).getByText('10/20（火） の開催回'));
 
     expect(router.state.location.pathname).toBe(`/meetings/${m1.id}/sessions/${A}`);
     await waitFor(() => expect(text('S-09.E-02')).toContain('確定: 高橋 彩'));
+  });
+
+  const draft: SessionSummary = { id: 'draft-1', heldOn: '2026-10-27', status: 'draft', confirmedBy: null, confirmedAt: null, createdBy: tanaka };
+
+  it('lists a draft with its badge and creator, with no delete on a confirmed row (F-19, TC-11-06 FE)', async () => {
+    given({ sessions: [draft, confirmed] });
+    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+
+    await screen.findByText('10/27（火） の開催回');
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-id="S-05.E-31"] li')];
+    expect(rows.map((li) => li.textContent)).toEqual([
+      '10/27（火） の開催回下書き（確定前）作成: 田中 大輔。押すと続きから再開します。',
+      '10/20（火） の開催回確定済み確定: 高橋 彩・2026-10-20 14:00',
+    ]);
+    expect(rows[0].querySelector('[data-id="S-05.E-32"]')).not.toBeNull();
+    expect(within(rows[0]).getByRole('button', { name: '下書きを削除' })).toBeEnabled();
+    expect(within(rows[1]).queryByRole('button', { name: '下書きを削除' })).not.toBeInTheDocument();
+  });
+
+  it('reopens a draft in S-08 (S-05.E-31)', async () => {
+    given({ sessions: [draft] });
+    const router = renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText('10/27（火） の開催回'));
+
+    expect(router.state.location.pathname).toBe(`/meetings/${m1.id}/sessions/draft-1/review`);
+  });
+
+  it('deletes a draft with API-19 and lists the sessions again (TC-19-03 FE, AC-19-3)', async () => {
+    let sessions = [draft, confirmed];
+    const deleted: string[] = [];
+    given();
+    server.use(
+      http.get(`*/api/v1/meetings/${m1.id}/sessions`, () => HttpResponse.json({ sessions })),
+      http.delete('*/api/v1/sessions/:sessionId', ({ params }) => {
+        deleted.push(String(params.sessionId));
+        sessions = [confirmed];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const router = renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '下書きを削除' }));
+
+    await waitFor(() => expect(screen.queryByText('10/27（火） の開催回')).not.toBeInTheDocument());
+    expect(deleted).toEqual(['draft-1']);
+    expect(router.state.location.pathname).toBe(`/meetings/${m1.id}`); // the row was not opened
+    expect(screen.getByText('10/20（火） の開催回')).toBeInTheDocument();
+  });
+
+  it.each([
+    [403, 'E-FORBIDDEN'],
+    [409, 'E-SESSION-CONFIRMED'],
+  ])('lists the sessions again when API-19 says %i %s (05 API-19)', async (status, code) => {
+    let sessions = [draft];
+    given();
+    server.use(
+      http.get(`*/api/v1/meetings/${m1.id}/sessions`, () => HttpResponse.json({ sessions })),
+      http.delete('*/api/v1/sessions/:sessionId', () => {
+        sessions = code === 'E-FORBIDDEN' ? [] : [{ ...draft, status: 'confirmed', confirmedBy: tanaka, confirmedAt: '2026-10-27T06:00:00Z' }];
+        return apiError(status, code);
+      }),
+    );
+    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '下書きを削除' }));
+
+    await waitFor(() => expect(screen.queryByText('下書き（確定前）')).not.toBeInTheDocument());
+    expect(text('S-05.E-STATE-ERROR')).toBe('');
+  });
+
+  it('shows E-STATE-ERROR when a delete fails otherwise and keeps the draft', async () => {
+    given({ sessions: [draft] });
+    server.use(http.delete('*/api/v1/sessions/:sessionId', () => apiError(500, 'E-INTERNAL')));
+    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '下書きを削除' }));
+
+    await waitFor(() => expect(text('S-05.E-STATE-ERROR')).toBe('読み込めませんでした。通信状態を確かめて、もう一度お試しください。'));
+    expect(screen.getByText('10/27（火） の開催回')).toBeInTheDocument();
   });
 
   it('says there are no sessions yet', async () => {
@@ -192,13 +275,23 @@ describe('S-05 開催回', () => {
 it('goes from S-05 through S-07 and S-08 to S-09 (J-03-3〜J-03-5)', async () => {
   given();
   let created: string | null = null;
+  let confirmed = false;
   server.use(
     http.get('*/api/v1/settings/ai-extraction', () => HttpResponse.json({ enabled: false, updatedBy: null, updatedAt: null })),
-    http.post(`*/api/v1/meetings/${m1.id}/sessions/confirmed`, async ({ request }) => {
+    // S-07 creates the draft (API-14), S-08 reads it (API-13) and confirms it (API-33)
+    http.post(`*/api/v1/meetings/${m1.id}/sessions`, async ({ request }) => {
       created = ((await request.json()) as { sessionId: string }).sessionId;
       return HttpResponse.json({ sessionId: created }, { status: 201 });
     }),
-    http.get('*/api/v1/sessions/:sessionId', ({ params }) => HttpResponse.json({ session: { ...session, id: params.sessionId } })),
+    http.post('*/api/v1/sessions/:sessionId/confirm', ({ params }) => {
+      confirmed = true;
+      return HttpResponse.json({ sessionId: params.sessionId });
+    }),
+    http.get('*/api/v1/sessions/:sessionId', ({ params }) =>
+      HttpResponse.json({
+        session: confirmed ? { ...session, id: params.sessionId } : { ...session, id: params.sessionId, status: 'draft', confirmedBy: null, confirmedAt: null },
+      }),
+    ),
     http.get('*/api/v1/sessions/:sessionId/items', () => HttpResponse.json({ items: [items[0]] })),
     http.get('*/api/v1/sessions/:sessionId/excluded-candidates', () => HttpResponse.json({ excluded: [] })),
   );
