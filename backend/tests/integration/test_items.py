@@ -193,6 +193,19 @@ def test_content_is_edited_by_any_participant(
     assert patch(as_("U3"), item["id"], content="あ" * 2000).status_code == 200
 
 
+def test_content_of_a_confirmed_item_is_accepted(as_: As, db: Connection, seed: SeedBase) -> None:
+    # TC-11-09, updated for Scope 2: Scope 1 answered content with not_editable (AC-11-8: only
+    # read in Scope 1); with F-20 a participant edits it after the confirmation
+    confirm(as_("U1"), seed.meetings["M1"], [candidate("decision", "D")])
+
+    response = patch(as_("U1"), item_id(db, "D"), content="確定後に直した内容")
+
+    assert response.status_code == 200
+    assert response.json()["item"]["content"] == "確定後に直した内容"
+    query = text("SELECT content FROM items")
+    assert db.execute(query).scalar_one() == "確定後に直した内容"
+
+
 @pytest.mark.parametrize("kind", ["todo", "open"])
 def test_content_of_a_todo_or_open_item_is_edited(
     as_: As, db: Connection, seed: SeedBase, kind: str

@@ -83,7 +83,8 @@ MEMBERS = {ACTIVE: True, INACTIVE: False}
         ("todo", {"progress": None}, [("progress", "format")]),
         ("open", {"resolved": None}, [("resolved", "format")]),
         ("decision", {"content": None}, [("content", "required")]),  # R-20-4
-        ("decision", {"content": "直した決定"}, []),  # F-20: every kind
+        # TC-11-09, updated for Scope 2 (F-20): content is no longer not_editable
+        ("decision", {"content": "直した決定"}, []),  # every kind
         ("open", {"content": "直した未決"}, []),
         ("todo", {"content": "直した ToDo"}, []),
     ],
