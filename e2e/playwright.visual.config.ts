@@ -36,7 +36,7 @@ export default defineConfig({
       command: 'uv run python -m tests.e2e_seed --fresh --mock && uv run uvicorn app.main:app --host 127.0.0.1 --port 8001',
       cwd: '../backend',
       url: `${BACKEND_URL}/api/health`,
-      env: env({ ...backendEnv(), OPENAI_API_KEY: '' }),
+      env: env({ ...backendEnv(), ANTHROPIC_API_KEY: '' }),
       reuseExistingServer: false,
       timeout: 120_000,
     },
