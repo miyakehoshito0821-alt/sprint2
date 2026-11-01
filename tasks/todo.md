@@ -1010,17 +1010,23 @@
 **Description:** API-10（会議体の終了。取り消せない。終了済みなら 200 で何も変えない）を作る。S-06 に E-03〜E-07（会議の終了）を、S-04 に E-03（終了バッジ）と E-11（終了した会議の一覧）を出し、S-12 の E-02 の状態の列に「終了」を出す。終了した会議体での開催回の作成・確定の拒否（E-MEETING-ENDED）は、API-14・17・20・33 にすでにある（Scope 1 では終了した会議体が無いため、起きなかっただけ）。
 
 **Acceptance criteria:**
-- [ ] TC-24-01〜04 が通る
-- [ ] 終了した会議体でも、閲覧と残っている ToDo の更新ができ、未完了の ToDo は自分の ToDo 一覧に残る（R-24-2、R-24-3）
-- [ ] S-07・S-08 で E-MEETING-ENDED の文言「終了した会議には開催回を作れません。」が 05 のとおりに出る
-- [ ] TC-SC-07 の API-10 の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [x] TC-24-01〜04 が通る
+- [x] 終了した会議体でも、閲覧と残っている ToDo の更新ができ、未完了の ToDo は自分の ToDo 一覧に残る（R-24-2、R-24-3）
+- [x] S-07・S-08 で E-MEETING-ENDED の文言「終了した会議には開催回を作れません。」が 05 のとおりに出る
+- [x] TC-SC-07 の API-10 の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う
 - [ ] TC-V-04・TC-V-06・TC-V-12 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k meeting` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k meeting` と `cd frontend && npm test`
 - [ ] Manual check: 担当 C が手元で J-04-3 の「会議体の終了」を通す
 
 **Dependencies:** Checkpoint F（S-07 の E-MEETING-ENDED の確かめは Task 28b のあと）
+
+**状況（2026-11-01）:** 実装とテストはできた（ブランチ `feature/meeting-end`）。
+  - BE: API-10（05 の手順 1〜4 のとおり。PM は参加者の会議体だけ、管理者はどの会議体も。API-09 と同じ）。終了済みなら 200 で何も変えない。同時に2回終了しても最初の ended_at・ended_by が残るよう、T-05 の行を `FOR UPDATE` でロックする。TC-24-01〜04 と、R-24-2・R-24-3（終了後も閲覧・ToDo の更新ができ、自分の ToDo 一覧に残る）、非参加の管理者の終了、CSRF を `tests/integration/test_meetings.py` に足した。BE 424 件
+  - FE: S-06 に E-03〜E-07（モックの終了の部分。task 15 の直前の版を見本にした）。終了すると E-05 が E-04 に変わり、03 の「成功」の「設定を保存しました。」を出す。API-10 の E-FORBIDDEN は E-STATE-FORBIDDEN、ほかは E-STATE-ERROR。S-04 に E-03（終了バッジ）と E-11（終了した会議の一覧。開催中の E-01 とは分ける）。S-12 の状態の列と、S-07・S-08 の E-MEETING-ENDED の文言は前からあった（S-12 の「終了」のテストだけ足した）。FE 189 件（3回続けて緑）、E2E 5件が緑
+  - TC-SC-07 の API-10 の部分を外した（07 §0.5）。task 34 を dev から取り込んだときに TC-SC-07 は無くなったので、`tests/unit/test_scope.py` を消した。これで TC-SC-01〜08 はすべて無くなった
+  - 残りは、見た目の一致（TC-V-04・06・12 の Scope 2 の状態）の2名の判定と、担当 C の手動の確認（J-04-3 の「会議体の終了」）
 
 **Design references:** F-24, R-24-1〜R-24-3, AC-24-1〜AC-24-3, API-10, API-06, API-11, T-05.ended_at / ended_by, S-04（E-03, E-11）, S-06（E-03〜E-07）, S-12（E-02）, TC-24-01〜04, TC-SC-07, TC-V-04, TC-V-06, TC-V-12
 

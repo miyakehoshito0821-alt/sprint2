@@ -1652,6 +1652,81 @@ export function useGetMeeting<TData = Awaited<ReturnType<typeof getMeeting>>, TE
 
 
 
+export const getEndMeetingUrl = (meetingId: string,) => {
+
+
+
+
+  return `/api/v1/meetings/${meetingId}/end`
+}
+
+/**
+ * API-10 (Scope 2): cannot be undone; an ended meeting answers 200 unchanged (Q27).
+ * @summary Post End
+ */
+export const endMeeting = async (meetingId: string, options?: Parameters<typeof customFetch>[1]): Promise<MeetingResponse> => {
+
+  return customFetch<MeetingResponse>(getEndMeetingUrl(meetingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndMeetingMutationKey = () => ['endMeeting'] as const;
+
+export const getEndMeetingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endMeeting>>, TError,EndMeetingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endMeeting>>, TError,EndMeetingMutationVariables, TContext> => {
+
+const mutationKey = getEndMeetingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endMeeting>>, EndMeetingMutationVariables> = (props) => {
+          const {meetingId} = props ?? {};
+
+          return  endMeeting(meetingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndMeetingMutationResult = NonNullable<Awaited<ReturnType<typeof endMeeting>>>
+
+    export type EndMeetingMutationError = ErrorType<void>
+    export type EndMeetingMutationVariables = {meetingId: string}
+
+    /**
+ * @summary Post End
+ */
+export const useEndMeeting = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endMeeting>>, TError,EndMeetingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endMeeting>>,
+        TError,
+        EndMeetingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndMeetingMutationOptions(options), queryClient);
+    }
+
 export const getExtractUrl = (meetingId: string,) => {
 
 

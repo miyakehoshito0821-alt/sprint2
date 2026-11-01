@@ -2380,6 +2380,42 @@
         "summary": "Get Meeting"
       }
     },
+    "/api/v1/meetings/{meetingId}/end": {
+      "post": {
+        "description": "API-10 (Scope 2): cannot be undone; an ended meeting answers 200 unchanged (Q27).",
+        "operationId": "endMeeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          }
+        },
+        "summary": "Post End"
+      }
+    },
     "/api/v1/meetings/{meetingId}/extractions": {
       "post": {
         "operationId": "extract",
