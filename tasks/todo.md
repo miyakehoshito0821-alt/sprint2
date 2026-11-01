@@ -702,7 +702,7 @@
 
 **状況（2026-11-01）:** PR #37 で PR #34 を本番に出し、デプロイの TC-SMOKE-1〜4 がすべて ok（2026-10-31）。本番で S-07「取り込んで候補の確認へ」から S-08 を経て確定（S-09）まで進めることを、担当 C が手で確かめた。Scope 1 のリリースについて、チーム（担当 A・B・D）の確認が取れた（2026-11-01）。Checkpoint F は完了
 
-### - [ ] Task 38: AI 抽出の呼び先を Anthropic（Claude Haiku 5.5）に変え、本番で有効にする（ADR-008）
+### - [x] Task 38: AI 抽出の呼び先を Anthropic（Claude Haiku 5.5）に変え、本番で有効にする（ADR-008）
 
 **Description:** 02 §6 #5 の許可（2026-10-31）と利用者の決定（2026-11-01）により、AI 抽出（API-17）の呼び先を OpenAI（`gpt-6-luna`）から Anthropic の Claude API（`claude-haiku-5-5`）に変える。設計の書き戻しは `docs/anthropic-switch`（ADR-008）。backend の SDK を `anthropic` にし、Terraform の変数・SSM の名前を変え、担当 B が本番でキーを登録して有効にする。
 
@@ -711,17 +711,19 @@
 - [x] 依存が `openai` から `anthropic==2.3.0` に替わり、`uv.lock` に残る。01 §6「選定した版」に書いた
 - [x] 環境変数は `ANTHROPIC_API_KEY`（`app/config.py`・`.env.example`・`try_extract`）。ExtractionResult と API-17 の契約（`openapi.json`）は変わらない
 - [x] Terraform: `anthropic_api_key_registered`、SSM `/salt-sprint2/prod/anthropic-api-key`、タスク定義の `secrets` の `ANTHROPIC_API_KEY`。`infrastructure/README.md`「Turn on AI extraction」に手順
-- [ ] 担当 B: `dev` → `main` で本番に出したあと、06 §11「AI 抽出を有効にする手順」で SSM に登録し、`anthropic_api_key_registered = true` で apply する。tfvars のイメージタグを、そのとき動いている SHA に合わせる
-- [ ] システム管理者が S-13 で有効にし、架空のサンプルで API-17 が 200 を返す（115秒以内）
+- [x] 担当 B: task 38 だけを `hotfix/anthropic-client`（PR #46）で `main` に出し（Deploy 41269080610、TC-SMOKE-1〜4 ok）、06 §11「AI 抽出を有効にする手順」で SSM `/salt-sprint2/prod/anthropic-api-key` に登録した。tfvars のイメージタグを `0bfb682` に、`anthropic_api_key_registered = true` にして apply した（タスク定義 `salt-sprint2-prod-app:7`、2026-11-01）。Scope 2 は Checkpoint G のまま
+- [x] システム管理者が S-13 で有効にし、架空のサンプルで API-17 が 200 を返す（115秒以内）（本番、2026-11-01、担当 B が確認）
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest`（320 passed、2026-11-01）。ruff・mypy・`app.export_openapi` の差分なし
 - [x] `terraform fmt -check`・`terraform validate`
-- [ ] Manual check: 担当 B が手元で `ANTHROPIC_API_KEY=... uv run python -m app.ai.try_extract` を架空のサンプル1件で流す
+- [x] Manual check: 担当 B が手元で `ANTHROPIC_API_KEY=... uv run python -m app.ai.try_extract` を架空のサンプル1件で流す（`プロダクト定例_2026-09-22.txt`、15.9秒、12件。画面の S-07 → S-08 も確認。2026-11-01）
 
 **Dependencies:** Checkpoint F、`docs/anthropic-switch` のマージ
 
 **Design references:** ADR-008, 02 §6 #5, 05 §5・§5.1・API-17, 06 §4・§11, 07 N-03・TC-07-AI
+
+**完了（2026-11-01）:** 本番で AI 抽出（Claude API、`claude-haiku-5-5`）が使える状態になった。本番は HTTP のままなので、扱うのは `docs/samples/` の架空のサンプルだけ（02 §6 #5 の条件）。TC-07-AI（12件の評価）は未実施
 
 **Files likely touched:** `backend/app/ai/client.py`, `backend/app/ai/prompt.py`, `backend/app/config.py`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/`, `infrastructure/*.tf`, `infrastructure/README.md`, `.env.example`
 
