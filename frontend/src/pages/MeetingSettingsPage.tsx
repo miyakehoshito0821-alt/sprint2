@@ -22,8 +22,10 @@ export function MeetingSettingsPage() {
   const meeting = useGetMeeting(meetingId, { query: { enabled: allowed, retry: false } });
   const end = useEndMeeting();
   const [confirming, setConfirming] = useState(false);
-  // 05 API-10: E-FORBIDDEN shows E-STATE-FORBIDDEN, anything else E-STATE-ERROR, like reading S-06
-  const failed = meeting.error ?? end.error;
+  // 05 §0.6: E-FORBIDDEN from API-10 or API-09 shows E-STATE-FORBIDDEN; any other API-10 failure
+  // E-STATE-ERROR, like reading S-06 (an API-09 failure stays in E-PARTICIPANTS-ERROR)
+  const [denied, setDenied] = useState<unknown>(null);
+  const failed = meeting.error ?? end.error ?? denied;
 
   const submitEnd = () =>
     end.mutate(
@@ -57,7 +59,7 @@ export function MeetingSettingsPage() {
               <Typography data-id="S-06.E-02" variant="h2" sx={{ mb: 1 }}>
                 参加者
               </Typography>
-              <ParticipantEditor key={meeting.data.meeting.id} screen="S-06" meeting={meeting.data.meeting} />
+              <ParticipantEditor key={meeting.data.meeting.id} screen="S-06" meeting={meeting.data.meeting} onForbidden={setDenied} />
             </Paper>
             <Paper sx={{ p: 3, borderColor: 'secondary.main' }}>
               <Typography data-id="S-06.E-03" variant="h2" sx={{ mb: 1 }}>

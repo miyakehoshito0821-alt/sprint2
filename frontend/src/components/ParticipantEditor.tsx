@@ -2,7 +2,7 @@
 import { Alert, Box, Button, Checkbox, FormControlLabel, FormGroup, Stack, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { stateErrorMessage } from '../api/errors';
+import { isForbidden, stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useListUsers, useUpdateParticipants } from '../api/generated/endpoints';
 import type { UserRef } from '../api/generated/model';
@@ -25,7 +25,18 @@ function participantErrors(error: unknown): string[] {
   return [stateErrorMessage];
 }
 
-export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string; meeting: { id: string; participants: UserRef[] }; onSaved?: () => void }) {
+/** `onForbidden`: API-09 answered E-FORBIDDEN, so the page shows its 権限なし state (05 §0.6). */
+export function ParticipantEditor({
+  screen,
+  meeting,
+  onSaved,
+  onForbidden,
+}: {
+  screen: string;
+  meeting: { id: string; participants: UserRef[] };
+  onSaved?: () => void;
+  onForbidden?: (error: unknown) => void;
+}) {
   const queryClient = useQueryClient();
   const users = useListUsers().data?.users ?? [];
   const current = meeting.participants.map((p) => p.id);
@@ -40,6 +51,9 @@ export function ParticipantEditor({ screen, meeting, onSaved }: { screen: string
         onSuccess: () => {
           void queryClient.invalidateQueries();
           onSaved?.();
+        },
+        onError: (error) => {
+          if (isForbidden(error)) onForbidden?.(error);
         },
       },
     );
