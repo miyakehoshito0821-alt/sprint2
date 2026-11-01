@@ -1,18 +1,18 @@
-"""F-17 利用者管理: the list for administrators, adding a user, switching a user active or
-inactive, their roles and their call names (05 API-27〜API-29, API-31, API-32; 04 T-01, T-02).
-Nothing about meetings' contents is read (05 §0.3)."""
+"""F-17 利用者管理 and F-23 パスワード再発行: the list for administrators, adding a user, switching
+a user active or inactive, their roles, a new temporary password and their call names (05 API-27〜
+API-32; 04 T-01, T-02, T-03). Nothing about meetings' contents is read (05 §0.3)."""
 
 import datetime
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
-from app.models import User, UserCallName
+from app.models import AuthSession, User, UserCallName
 from app.schemas.users import AddUser
 from app.security.passwords import hash_password
 from app.security.temporary_password import generate
@@ -72,6 +72,30 @@ def add_user(session: Session, body: AddUser, now: datetime.datetime) -> tuple[U
     )
     session.commit()
     return user, temporary_password
+
+
+def reissue_password(session: Session, user_id: uuid.UUID, now: datetime.datetime) -> str:
+    """API-30 steps 2–5: a new temporary password for an active user, to be changed at the next
+    login; the old password stops working and every login state of the user is revoked (R-23-1,
+    Q6). Returns the password, kept only as a hash (R-23-2)."""
+    target = session.get(User, user_id)
+    if target is None:
+        raise ApiError(404, "E-NOT-FOUND", "no such user")
+    if not target.is_active:
+        raise ApiError(409, "E-USER-INACTIVE", "the user is inactive")  # R-23-3
+    temporary_password = generate()
+    target.password_hash = hash_password(temporary_password)
+    target.must_change_password = True
+    target.failed_login_count = 0
+    target.locked_until = None
+    target.updated_at = now
+    session.execute(
+        update(AuthSession)
+        .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    session.commit()
+    return temporary_password
 
 
 def _locked_target(session: Session, user_id: uuid.UUID) -> tuple[User, set[uuid.UUID]]:

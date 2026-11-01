@@ -1,5 +1,5 @@
-// F-01 ログイン・ログアウト on the generated client (07 TC-01-03, TC-01-04, TC-01-06, TC-01-09 FE,
-// TC-SC-06). The API is MSW; addresses and passwords are fictional.
+// F-01 ログイン・ログアウト on the generated client (07 TC-01-03, TC-01-04, TC-01-06, TC-01-09 FE, and
+// S-01.E-07 in Scope 2). The API is MSW; addresses and passwords are fictional.
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
@@ -15,13 +15,12 @@ async function submit(email = 'sato.kenta@example.com', password = 'test-only-pa
 }
 
 describe('S-01', () => {
-  it('starts empty and shows the Scope 1 guidance (03 S-01, TC-SC-06)', () => {
+  it('starts empty and points to the reissue (03 S-01.E-07 in Scope 2, F-23)', () => {
     renderApp('/login');
 
     expect(screen.getByLabelText(/メールアドレス/)).toHaveValue('');
     expect(screen.getByLabelText(/パスワード/)).toHaveValue('');
-    expect(screen.getByText('パスワードを忘れたときは、システム管理者に相談してください。')).toBeInTheDocument();
-    expect(screen.queryByText(/再発行/)).not.toBeInTheDocument();
+    expect(document.querySelector('[data-id="S-01.E-07"]')?.textContent).toBe('パスワードを忘れたときは、システム管理者に仮パスワードの再発行を依頼してください。');
   });
 
   it('logs in with API-01 and opens S-03 as that user', async () => {

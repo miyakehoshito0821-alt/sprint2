@@ -979,17 +979,23 @@
 **Description:** API-30（仮パスワードの再発行。古いパスワードとログイン状態をすべて無効にする）を作り、S-11 に E-08「再発行」と E-20・E-21（仮パスワードの表示）を出す。S-01 の E-07 を Scope 2 の文言（仮パスワードの再発行を依頼）にする。
 
 **Acceptance criteria:**
-- [ ] TC-23-01〜03 と TC-U-18 が通る
-- [ ] 無効の利用者の行では E-08 が押せず、API-30 は 409 `E-USER-INACTIVE` で password_hash を変えない（AC-23-3）
-- [ ] 仮パスワードは API-30 の応答でだけ返り、ログに出ない（N-08、R-23-2）
-- [ ] TC-SC-06 と、TC-SC-02 の再発行の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-30 の部分も同じ
+- [x] TC-23-01〜03 と TC-U-18 が通る
+- [x] 無効の利用者の行では E-08 が押せず、API-30 は 409 `E-USER-INACTIVE` で password_hash を変えない（AC-23-3）
+- [x] 仮パスワードは API-30 の応答でだけ返り、ログに出ない（N-08、R-23-2）
+- [x] TC-SC-06 と、TC-SC-02 の再発行の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-30 の部分も同じ
 - [ ] TC-V-01（E-07 の文言）と TC-V-11（再発行）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k "admin_user or password"` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k "admin_user or password"` と `cd frontend && npm test`
 - [ ] Manual check: 担当 C が手元で J-04-4 の「ログインできないという相談に対応する」を通す
 
 **Dependencies:** Task 33
+
+**状況（2026-11-01）:** 実装とテストはできた（ブランチ `feature/reissue`）。
+  - BE: API-30（05 の手順 1〜5 のとおり。有効な利用者だけ、仮パスワードは 05 §0.2 の生成で応答にだけ返し、DB にはハッシュだけ。変更を必須にし、失敗回数とロックを戻し、T-03 の行をすべて失効）。TC-23-01〜03 と、TC-17-12 の API-30 の部分・CSRF を `tests/integration/test_admin_users.py` に足した。仮パスワードがログに出ないことも TC-23-01 で確かめる。TC-U-18 は task 33 で済み。BE 422 件
+  - FE: S-11 に E-08「仮パスワードを再発行」（無効の行では押せない。送信中も押せない）。仮パスワードは追加と同じ E-20・E-21 で一度だけ表示。E-USER-INACTIVE・E-NOT-FOUND は E-02 に E-STATE-ERROR の文言を出して一覧を読み直す。S-01 の E-07 を Scope 2 の文言（03 S-01）にした。FE 186 件（3回続けて緑）
+  - TC-SC-02 の再発行の部分、TC-SC-06、TC-SC-07 の API-30 の部分を外した（07 §0.5）。TC-SC-02 はこれで無くなった。TC-SC-06 は S-01 の Scope 2 の文言を確かめるテストに置き換えた
+  - 残りは、見た目の一致（TC-V-01 の E-07 の文言、TC-V-11 の再発行）の2名の判定と、担当 C の手動の確認（J-04-4）
 
 **Design references:** F-23, R-23-1〜R-23-3, AC-23-1〜AC-23-3, API-30, T-01, T-03, 05 §0.2, S-01（E-07）, S-11（E-08, E-20, E-21）, TC-23-01〜03, TC-U-18, TC-SC-02, TC-SC-06, TC-SC-07, TC-V-01, TC-V-11
 

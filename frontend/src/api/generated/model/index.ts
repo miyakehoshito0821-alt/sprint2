@@ -56,6 +56,7 @@ export * from './myTodoProgress';
 export * from './myTodosResponse';
 export * from './participantsUpdate';
 export * from './passwordChange';
+export * from './passwordReissued';
 export * from './rolesUpdate';
 export * from './saveCandidates';
 export * from './searchParams';

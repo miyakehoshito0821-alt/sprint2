@@ -1,6 +1,6 @@
 """API-27 利用者の追加, API-28 利用者の有効・無効, API-29 役割の付け外し,
-API-31 会議での呼ばれ方の変更, API-32 管理用の利用者一覧 (docs/design/05-api-ipo.md).
-API-30 (仮パスワードの再発行) comes with task 34."""
+API-30 仮パスワードの再発行, API-31 会議での呼ばれ方の変更, API-32 管理用の利用者一覧
+(docs/design/05-api-ipo.md)."""
 
 import uuid
 from typing import Annotated, Any
@@ -142,6 +142,30 @@ def put_roles(
     """API-29 (Scope 2)"""
     user = service.set_roles(session, user_id, body.is_pm, body.is_admin, clock())
     return AdminUserResponse(user=admin_user(session, user))
+
+
+class PasswordReissued(ApiModel):
+    temporary_password: str
+
+
+@router.post(
+    "/users/{userId}/temporary-password",
+    operation_id="reissuePassword",
+    dependencies=[Depends(require_csrf_header)],
+    responses={
+        **FORBIDDEN,
+        404: {"description": "E-NOT-FOUND"},
+        409: {"description": "E-USER-INACTIVE"},
+    },
+)
+def post_temporary_password(
+    user_id: UserId,
+    _: Annotated[User, Depends(admin)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> PasswordReissued:
+    """API-30 (Scope 2): the temporary password is in this answer only (S-11.E-21)."""
+    return PasswordReissued(temporary_password=service.reissue_password(session, user_id, clock()))
 
 
 @router.put(

@@ -1,4 +1,4 @@
-// S-01 ログイン (F-01)
+// S-01 ログイン (F-01). E-07 points to the reissue of a temporary password (F-23, Scope 2).
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -59,7 +59,7 @@ export function LoginPage() {
             ログイン
           </Button>
           <Typography data-id="S-01.E-07" variant="body2" sx={{ color: 'text.secondary' }}>
-            パスワードを忘れたときは、システム管理者に相談してください。
+            パスワードを忘れたときは、システム管理者に仮パスワードの再発行を依頼してください。
           </Typography>
         </Stack>
       </Paper>
