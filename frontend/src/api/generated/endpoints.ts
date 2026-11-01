@@ -31,6 +31,7 @@ import type {
   AiExtractionSetting,
   AiExtractionUpdate,
   ConfirmSession,
+  CreateSession,
   ExclusionsResponse,
   ExtractRequest,
   ExtractionResponse,
@@ -1677,6 +1678,96 @@ export function useListSessions<TData = Awaited<ReturnType<typeof listSessions>>
 
 
 
+export const getCreateSessionUrl = (meetingId: string,) => {
+
+
+
+
+  return `/api/v1/meetings/${meetingId}/sessions`
+}
+
+/**
+ * API-14 (Scope 2): the draft that S-08 then fills in (F-19).
+ * @summary Post Session
+ */
+export const createSession = async (meetingId: string,
+    createSessionBody: CreateSession, options?: Parameters<typeof customFetch>[1]): Promise<SessionCreated> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SessionCreated>(getCreateSessionUrl(meetingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createSessionBody)
+  }
+);}
+
+
+
+
+
+export const getCreateSessionMutationKey = () => ['createSession'] as const;
+
+export const getCreateSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,CreateSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,CreateSessionMutationVariables, TContext> => {
+
+const mutationKey = getCreateSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSession>>, CreateSessionMutationVariables> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  createSession(meetingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createSession>>>
+    export type CreateSessionMutationBody = CreateSession
+    export type CreateSessionMutationError = ErrorType<void>
+    export type CreateSessionMutationVariables = {meetingId: string;data: CreateSession}
+
+    /**
+ * @summary Post Session
+ */
+export const useCreateSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,CreateSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSession>>,
+        TError,
+        CreateSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSessionMutationOptions(options), queryClient);
+    }
+
 export const getConfirmSessionUrl = (meetingId: string,) => {
 
 
@@ -1764,6 +1855,81 @@ export const useConfirmSession = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getConfirmSessionMutationOptions(options), queryClient);
+    }
+
+export const getDeleteDraftUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/v1/sessions/${sessionId}`
+}
+
+/**
+ * API-19 (Scope 2)
+ * @summary Delete Session
+ */
+export const deleteDraft = async (sessionId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteDraftUrl(sessionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteDraftMutationKey = () => ['deleteDraft'] as const;
+
+export const getDeleteDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDraft>>, TError,DeleteDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteDraft>>, TError,DeleteDraftMutationVariables, TContext> => {
+
+const mutationKey = getDeleteDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDraft>>, DeleteDraftMutationVariables> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  deleteDraft(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteDraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDraft>>>
+
+    export type DeleteDraftMutationError = ErrorType<void>
+    export type DeleteDraftMutationVariables = {sessionId: string}
+
+    /**
+ * @summary Delete Session
+ */
+export const useDeleteDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDraft>>, TError,DeleteDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteDraft>>,
+        TError,
+        DeleteDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteDraftMutationOptions(options), queryClient);
     }
 
 export const getGetSessionUrl = (sessionId: string,) => {

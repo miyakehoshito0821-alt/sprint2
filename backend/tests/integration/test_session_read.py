@@ -1,6 +1,6 @@
 """API-12, API-13, API-21, API-23 against the database (07 TC-04-01・02・05 on these operations,
-TC-06-09, TC-10-04, TC-11-02 and TC-11-08 on the reads, TC-SC-08 on API-13). Sessions are
-confirmed through API-20.
+TC-06-09, TC-10-04, TC-11-02 and TC-11-08 on the reads). Sessions are confirmed through API-20;
+drafts and their reads are in test_drafts.py.
 """
 
 import datetime
@@ -82,11 +82,12 @@ def test_sessions_newest_first(as_: As, seed: SeedBase, clock: Clock) -> None:
         "status": "confirmed",
         "confirmedBy": ref(seed, "U1", "田中 大輔"),
         "confirmedAt": "2026-10-19T01:00:00Z",
+        "createdBy": ref(seed, "U1", "田中 大輔"),
     }
 
 
 def test_session_detail(as_: As, seed: SeedBase, clock: Clock) -> None:
-    # TC-11-02, the API-13 part (R-11-2); TC-SC-08: no rawText or candidates in Scope 1
+    # TC-11-02, the API-13 part (R-11-2). A confirmed session has no saved candidates (04 T-09)
     clock.now = datetime.datetime(2026, 10, 20, 5, 0, tzinfo=datetime.UTC)
     u = seed.users
     client = as_("U8")
@@ -111,6 +112,8 @@ def test_session_detail(as_: As, seed: SeedBase, clock: Clock) -> None:
         ],
         "confirmedBy": ref(seed, "U8", "高橋 彩"),
         "confirmedAt": "2026-10-20T05:00:00Z",
+        "rawText": "田中: 今日の議題は…",
+        "candidates": [],
     }
 
 

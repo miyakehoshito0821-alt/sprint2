@@ -4,18 +4,21 @@
  * 議事録タスク抽出アシスタント API
  * OpenAPI spec version: 1
  */
+import type { CandidateOut } from './candidateOut';
 import type { SessionDetailStatus } from './sessionDetailStatus';
 import type { UserRef } from './userRef';
 
 /**
- * API-13. rawText and candidates are Scope 2 (05 §0.1, TC-SC-08).
+ * API-13. candidates is empty once the session is confirmed.
  */
 export interface SessionDetail {
+  candidates: CandidateOut[];
   confirmedAt: string | null;
   confirmedBy: UserRef | null;
   heldOn: string;
   id: string;
   meetingId: string;
   participants: UserRef[];
+  rawText: string;
   status: SessionDetailStatus;
 }

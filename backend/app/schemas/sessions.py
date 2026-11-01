@@ -1,4 +1,4 @@
-"""Request bodies for the session operations (05 §3 CandidateIn, API-17, API-20).
+"""Request bodies for the session operations (05 §3 CandidateIn, API-14, API-17, API-20).
 
 Pydantic checks the shape of the body: types and formats, lengths, counts and repeats. The rules
 that depend on whether a candidate is excluded, or on the meeting's participants, are checked by
@@ -59,13 +59,19 @@ def _ids_do_not_repeat(candidates: list[CandidateIn]) -> list[CandidateIn]:
     return candidates
 
 
-class ConfirmSession(ApiModel):
-    """API-20. The order of `candidates` becomes the items' position."""
+class CreateSession(ApiModel):
+    """API-14: the 開催日, participants and 原文 taken in on S-07 (Scope 2)."""
 
     session_id: uuid.UUID
     held_on: HeldOn
     participant_ids: Annotated[list[uuid.UUID], Field(max_length=50), AfterValidator(_no_repeats)]
     raw_text: RawText
+
+
+# API-20 takes API-14's fields and the candidates.
+class ConfirmSession(CreateSession):
+    """API-20. The order of `candidates` becomes the items' position."""
+
     candidates: Annotated[
         list[CandidateIn],
         Field(max_length=300),

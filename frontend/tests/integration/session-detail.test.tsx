@@ -37,6 +37,8 @@ const session: SessionDetail = {
   participants: [takahashi, tanaka],
   confirmedBy: takahashi,
   confirmedAt: '2026-10-20T05:00:00Z',
+  rawText: '田中: 今日の議題は…',
+  candidates: [],
 };
 
 const item = (n: number, patch: Partial<Item>): Item => ({
@@ -139,7 +141,7 @@ describe('S-09', () => {
 });
 
 describe('S-05 開催回', () => {
-  const confirmed: SessionSummary = { id: A, heldOn: '2026-10-20', status: 'confirmed', confirmedBy: takahashi, confirmedAt: '2026-10-20T05:00:00Z' };
+  const confirmed: SessionSummary = { id: A, heldOn: '2026-10-20', status: 'confirmed', confirmedBy: takahashi, confirmedAt: '2026-10-20T05:00:00Z', createdBy: takahashi };
 
   it('shows the meeting from API-07 and lists the confirmed sessions; a row opens S-09', async () => {
     given({ sessions: [confirmed, { ...confirmed, id: 'older', heldOn: '2026-10-13', confirmedBy: tanaka, confirmedAt: '2026-10-13T06:30:00Z' }] });

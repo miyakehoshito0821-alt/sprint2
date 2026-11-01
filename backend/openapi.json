@@ -268,6 +268,105 @@
         "title": "CandidateIn",
         "type": "object"
       },
+      "CandidateOut": {
+        "description": "05 §3: CandidateIn and who excluded it (04 T-09).",
+        "properties": {
+          "aiAssigneeUnconfirmed": {
+            "title": "Aiassigneeunconfirmed",
+            "type": "boolean"
+          },
+          "aiDueUnconfirmed": {
+            "title": "Aidueunconfirmed",
+            "type": "boolean"
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigneeid"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueon"
+          },
+          "excludedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excludedat"
+          },
+          "excludedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "todo",
+              "open"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "ai",
+              "manual"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "content",
+          "assigneeId",
+          "dueOn",
+          "aiAssigneeUnconfirmed",
+          "aiDueUnconfirmed",
+          "source",
+          "excludedAt",
+          "excludedBy"
+        ],
+        "title": "CandidateOut",
+        "type": "object"
+      },
       "ConfirmSession": {
         "description": "API-20. The order of `candidates` becomes the items' position.",
         "properties": {
@@ -312,6 +411,43 @@
           "candidates"
         ],
         "title": "ConfirmSession",
+        "type": "object"
+      },
+      "CreateSession": {
+        "description": "API-14: the 開催日, participants and 原文 taken in on S-07 (Scope 2).",
+        "properties": {
+          "heldOn": {
+            "format": "date",
+            "title": "Heldon",
+            "type": "string"
+          },
+          "participantIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Participantids",
+            "type": "array"
+          },
+          "rawText": {
+            "maxLength": 50000,
+            "title": "Rawtext",
+            "type": "string"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "title": "Sessionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "heldOn",
+          "participantIds",
+          "rawText"
+        ],
+        "title": "CreateSession",
         "type": "object"
       },
       "Exclusion": {
@@ -1151,8 +1287,15 @@
         "type": "object"
       },
       "SessionDetail": {
-        "description": "API-13. rawText and candidates are Scope 2 (05 §0.1, TC-SC-08).",
+        "description": "API-13. candidates is empty once the session is confirmed.",
         "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
           "confirmedAt": {
             "anyOf": [
               {
@@ -1197,6 +1340,10 @@
             "title": "Participants",
             "type": "array"
           },
+          "rawText": {
+            "title": "Rawtext",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "draft",
@@ -1213,7 +1360,9 @@
           "status",
           "participants",
           "confirmedBy",
-          "confirmedAt"
+          "confirmedAt",
+          "rawText",
+          "candidates"
         ],
         "title": "SessionDetail",
         "type": "object"
@@ -1251,7 +1400,7 @@
         "type": "object"
       },
       "SessionSummary": {
-        "description": "API-12. createdBy is Scope 2 (05 §0.1).",
+        "description": "API-12",
         "properties": {
           "confirmedAt": {
             "anyOf": [
@@ -1274,6 +1423,9 @@
                 "type": "null"
               }
             ]
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserRef"
           },
           "heldOn": {
             "format": "date",
@@ -1299,7 +1451,8 @@
           "heldOn",
           "status",
           "confirmedBy",
-          "confirmedAt"
+          "confirmedAt",
+          "createdBy"
         ],
         "title": "SessionSummary",
         "type": "object"
@@ -1931,6 +2084,53 @@
           }
         },
         "summary": "Get Sessions"
+      },
+      "post": {
+        "description": "API-14 (Scope 2): the draft that S-08 then fills in (F-19).",
+        "operationId": "createSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meetingId",
+            "required": true,
+            "schema": {
+              "title": "Meetingid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-MEETING-ENDED, E-ALREADY-CREATED"
+          }
+        },
+        "summary": "Post Session"
       }
     },
     "/api/v1/meetings/{meetingId}/sessions/confirmed": {
@@ -1982,6 +2182,36 @@
       }
     },
     "/api/v1/sessions/{sessionId}": {
+      "delete": {
+        "description": "API-19 (Scope 2)",
+        "operationId": "deleteDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "title": "Sessionid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-SESSION-CONFIRMED"
+          }
+        },
+        "summary": "Delete Session"
+      },
       "get": {
         "operationId": "getSession",
         "parameters": [
