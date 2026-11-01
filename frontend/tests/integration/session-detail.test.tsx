@@ -1,5 +1,5 @@
-// S-09 開催回の詳細 and the S-05 開催回 tab on the generated client (07 FE rows of TC-06-06,
-// TC-11-02, TC-11-06, TC-SC-05; J-03-3〜J-03-5 from S-05 to S-09). The API is MSW; people and
+// S-09 開催回の詳細 and the S-05 開催回 tab on the generated client (07 FE rows of TC-04-03,
+// TC-06-06, TC-11-02, TC-11-06; J-03-3〜J-03-5 from S-05 to S-09). The API is MSW; people and
 // meetings are SEED-BASE.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -330,13 +330,27 @@ describe('S-05 開催回', () => {
     expect(screen.getByText('終了した会議には、新しい開催回を作れません。')).toBeInTheDocument();
   });
 
-  it('shows 権限なし to a non-participant (API-07 403)', async () => {
-    given();
-    server.use(http.get(`*/api/v1/meetings/${m1.id}`, () => apiError(403, 'E-FORBIDDEN')));
-    renderApp(`/meetings/${m1.id}?tab=sessions`, real);
+  // TC-04-03 (AC-04-2): S-05's URL opened directly by a non-participant, API-07 answering 403. The
+  // URL with no tab is S-05 as App.tsx routes /meetings/:meetingId; the 開催回 tab is kept too
+  it.each([`/meetings/${m1.id}`, `/meetings/${m1.id}?tab=sessions`])(
+    'shows 権限なし to a non-participant (API-07 403, TC-04-03): %s',
+    async (path) => {
+      given();
+      server.use(http.get(`*/api/v1/meetings/${m1.id}`, () => apiError(403, 'E-FORBIDDEN')));
+      renderApp(path, real);
 
-    expect(await screen.findByText('表示できません')).toBeInTheDocument();
-  });
+      expect(await screen.findByText('表示できません')).toBeInTheDocument();
+      const frame = document.querySelector('[data-id="S-05.E-STATE-FORBIDDEN"]');
+      expect(frame).not.toBeNull();
+      // 03 S-05 の状態表「権限なし」
+      expect(within(frame as HTMLElement).getByText('表示できません')).toBeInTheDocument();
+      expect(
+        within(frame as HTMLElement).getByText(
+          'この会議の参加者ではないため、議事録・ToDo・原文は表示できません。参加が必要な場合は、会議の PM に参加者への追加を依頼してください。',
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 });
 
 it('goes from S-05 through S-07 and S-08 to S-09 (J-03-3〜J-03-5)', async () => {
