@@ -367,6 +367,28 @@
         "title": "CandidateOut",
         "type": "object"
       },
+      "CandidatesSaved": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "title": "Savedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidates",
+          "savedAt"
+        ],
+        "title": "CandidatesSaved",
+        "type": "object"
+      },
       "ConfirmSession": {
         "description": "API-20. The order of `candidates` becomes the items' position.",
         "properties": {
@@ -1270,6 +1292,24 @@
           "newPassword"
         ],
         "title": "PasswordChange",
+        "type": "object"
+      },
+      "SaveCandidates": {
+        "description": "API-18: every candidate of the draft. Their order becomes the position (04 T-09).",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateIn"
+            },
+            "maxItems": 300,
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "title": "SaveCandidates",
         "type": "object"
       },
       "SessionCreated": {
@@ -2244,6 +2284,55 @@
           }
         },
         "summary": "Get Session Detail"
+      }
+    },
+    "/api/v1/sessions/{sessionId}/candidates": {
+      "put": {
+        "description": "API-18 (Scope 2): 下書き保存 (S-08.E-43).",
+        "operationId": "saveCandidates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "title": "Sessionid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCandidates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatesSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-SESSION-CONFIRMED"
+          }
+        },
+        "summary": "Put Candidates"
       }
     },
     "/api/v1/sessions/{sessionId}/excluded-candidates": {

@@ -1,4 +1,5 @@
-"""API-12 開催回の一覧, API-13 開催回の取得, API-14 開催回の作成（下書き）, API-19 下書きの削除,
+"""API-12 開催回の一覧, API-13 開催回の取得, API-14 開催回の作成（下書き）, API-18 候補の保存,
+API-19 下書きの削除,
 API-20 開催回を作って確定, API-21 外した候補の一覧, API-23 開催回の項目の一覧
 (docs/design/05-api-ipo.md)."""
 
@@ -16,7 +17,7 @@ from app.clock import Clock, get_clock
 from app.db import get_session
 from app.models import Candidate, Meeting, MeetingSession, User
 from app.schemas.base import ApiModel, UtcDatetime
-from app.schemas.sessions import ConfirmSession, CreateSession, Kind
+from app.schemas.sessions import ConfirmSession, CreateSession, Kind, SaveCandidates
 from app.services import confirm, drafts
 from app.services import meetings as meetings_service
 from app.services import sessions as service
@@ -280,3 +281,29 @@ def delete_session(
     """API-19 (Scope 2)"""
     drafts.delete_draft(session, found)
     return Response(status_code=204)
+
+
+class CandidatesSaved(ApiModel):
+    candidates: list[CandidateOut]
+    saved_at: UtcDatetime
+
+
+@router.put(
+    "/sessions/{sessionId}/candidates",
+    operation_id="saveCandidates",
+    dependencies=[Depends(require_csrf_header)],
+    responses={**FORBIDDEN, 409: {"description": "E-SESSION-CONFIRMED"}},
+)
+def put_candidates(
+    body: SaveCandidates,
+    found: Annotated[MeetingSession, Depends(participant_session)],
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> CandidatesSaved:
+    """API-18 (Scope 2): 下書き保存 (S-08.E-43)."""
+    draft = drafts.save_candidates(session, user, found, body.candidates, clock())
+    return CandidatesSaved(
+        candidates=candidates_out(session, list(service.candidates(session, draft.id))),
+        saved_at=draft.updated_at,
+    )

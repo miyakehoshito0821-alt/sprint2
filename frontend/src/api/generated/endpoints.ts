@@ -30,6 +30,7 @@ import type {
   AdminUsersResponse,
   AiExtractionSetting,
   AiExtractionUpdate,
+  CandidatesSaved,
   ConfirmSession,
   CreateSession,
   ExclusionsResponse,
@@ -48,6 +49,7 @@ import type {
   MyTodosResponse,
   ParticipantsUpdate,
   PasswordChange,
+  SaveCandidates,
   SessionCreated,
   SessionResponse,
   SessionsResponse,
@@ -2032,6 +2034,96 @@ export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TE
 
 
 
+
+export const getSaveCandidatesUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/v1/sessions/${sessionId}/candidates`
+}
+
+/**
+ * API-18 (Scope 2): 下書き保存 (S-08.E-43).
+ * @summary Put Candidates
+ */
+export const saveCandidates = async (sessionId: string,
+    saveCandidatesBody: SaveCandidates, options?: Parameters<typeof customFetch>[1]): Promise<CandidatesSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CandidatesSaved>(getSaveCandidatesUrl(sessionId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveCandidatesBody)
+  }
+);}
+
+
+
+
+
+export const getSaveCandidatesMutationKey = () => ['saveCandidates'] as const;
+
+export const getSaveCandidatesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCandidates>>, TError,SaveCandidatesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveCandidates>>, TError,SaveCandidatesMutationVariables, TContext> => {
+
+const mutationKey = getSaveCandidatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveCandidates>>, SaveCandidatesMutationVariables> = (props) => {
+          const {sessionId,data} = props ?? {};
+
+          return  saveCandidates(sessionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveCandidatesMutationResult = NonNullable<Awaited<ReturnType<typeof saveCandidates>>>
+    export type SaveCandidatesMutationBody = SaveCandidates
+    export type SaveCandidatesMutationError = ErrorType<void>
+    export type SaveCandidatesMutationVariables = {sessionId: string;data: SaveCandidates}
+
+    /**
+ * @summary Put Candidates
+ */
+export const useSaveCandidates = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCandidates>>, TError,SaveCandidatesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveCandidates>>,
+        TError,
+        SaveCandidatesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveCandidatesMutationOptions(options), queryClient);
+    }
 
 export const getListExclusionsUrl = (sessionId: string,) => {
 

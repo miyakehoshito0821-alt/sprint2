@@ -1,9 +1,9 @@
 """Scope 1 publishes no Scope 2 operation (07 TC-SC-07, 05 §0.1): the OpenAPI the frontend's client
-is generated from has none of API-10, 18, 26, 27, 29, 30, 31 and 33, nor their paths.
+is generated from has none of API-10, 26, 27, 29, 30, 31 and 33, nor their paths.
 
 07 §0.5: each Scope 2 task takes its feature's part out of here, and its own TC- rows check that
-the feature is there. Taken out so far: API-14 and API-19 (task 28, F-19), API-12's createdBy and
-API-13's rawText and candidates (task 28).
+the feature is there. Taken out so far: API-14, API-18 and API-19 (task 28, F-19), API-12's
+createdBy and API-13's rawText and candidates (task 28).
 """
 
 from app.main import app
@@ -11,7 +11,6 @@ from app.main import app
 # 05 §1: operationId and method / path of the Scope 2 operations
 SCOPE_2 = {
     "endMeeting": ("post", "/api/v1/meetings/{meetingId}/end"),
-    "saveCandidates": ("put", "/api/v1/sessions/{sessionId}/candidates"),
     "search": ("get", "/api/v1/search"),
     "addUser": ("post", "/api/v1/admin/users"),
     "toggleRole": ("put", "/api/v1/admin/users/{userId}/roles"),

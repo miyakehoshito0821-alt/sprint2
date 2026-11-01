@@ -1,4 +1,4 @@
-"""Request bodies for the session operations (05 §3 CandidateIn, API-14, API-17, API-20).
+"""Request bodies for the session operations (05 §3 CandidateIn, API-14, API-17, API-18, API-20).
 
 Pydantic checks the shape of the body: types and formats, lengths, counts and repeats. The rules
 that depend on whether a candidate is excluded, or on the meeting's participants, are checked by
@@ -84,3 +84,13 @@ class ExtractRequest(ApiModel):
 
     held_on: HeldOn
     raw_text: RawText
+
+
+class SaveCandidates(ApiModel):
+    """API-18: every candidate of the draft. Their order becomes the position (04 T-09)."""
+
+    candidates: Annotated[
+        list[CandidateIn],
+        Field(max_length=300),
+        AfterValidator(_ids_do_not_repeat),
+    ]

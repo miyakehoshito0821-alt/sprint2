@@ -25,7 +25,7 @@ from app.schemas.sessions import CandidateIn, ConfirmSession
 EXCLUDED_AT_LEEWAY = datetime.timedelta(minutes=5)
 
 
-def _error(n: int, field: str, rule: str) -> dict[str, Any]:
+def candidate_error(n: int, field: str, rule: str) -> dict[str, Any]:
     return {"field": f"candidates[{n}].{field}", "rule": rule, "index": n}
 
 
@@ -39,31 +39,31 @@ def candidate_errors(
         if c.excluded_at is not None:
             # An excluded candidate is only recorded (T-11); its other fields do not matter.
             if c.excluded_at >= now + EXCLUDED_AT_LEEWAY:
-                errors.append(_error(n, "excludedAt", "range"))
+                errors.append(candidate_error(n, "excludedAt", "range"))
             continue
         if not c.content:
-            errors.append(_error(n, "content", "required"))  # R-11-4
+            errors.append(candidate_error(n, "content", "required"))  # R-11-4
         if c.kind == "todo":
             if c.assignee_id is None:
-                errors.append(_error(n, "assigneeId", "required"))  # R-11-3, R-11-5
+                errors.append(candidate_error(n, "assigneeId", "required"))  # R-11-3, R-11-5
             elif c.assignee_id not in members:
-                errors.append(_error(n, "assigneeId", "not_participant"))  # R-10-7
+                errors.append(candidate_error(n, "assigneeId", "not_participant"))  # R-10-7
             elif not members[c.assignee_id]:
-                errors.append(_error(n, "assigneeId", "inactive_user"))
+                errors.append(candidate_error(n, "assigneeId", "inactive_user"))
         else:
             if c.assignee_id is not None:
-                errors.append(_error(n, "assigneeId", "not_applicable"))
+                errors.append(candidate_error(n, "assigneeId", "not_applicable"))
             if c.due_on is not None:
-                errors.append(_error(n, "dueOn", "not_applicable"))
+                errors.append(candidate_error(n, "dueOn", "not_applicable"))
         # R-11-6: an AI estimate left unconfirmed blocks the confirmation.
         if c.ai_assignee_unconfirmed:
-            errors.append(_error(n, "aiAssigneeUnconfirmed", "ai_estimate_unconfirmed"))
+            errors.append(candidate_error(n, "aiAssigneeUnconfirmed", "ai_estimate_unconfirmed"))
         if c.ai_due_unconfirmed:
-            errors.append(_error(n, "aiDueUnconfirmed", "ai_estimate_unconfirmed"))
+            errors.append(candidate_error(n, "aiDueUnconfirmed", "ai_estimate_unconfirmed"))
     return errors
 
 
-def _members(session: Session, meeting_id: uuid.UUID) -> dict[uuid.UUID, bool]:
+def members(session: Session, meeting_id: uuid.UUID) -> dict[uuid.UUID, bool]:
     rows = session.execute(
         select(User.id, User.is_active)
         .join(MeetingParticipant, MeetingParticipant.user_id == User.id)
@@ -115,11 +115,11 @@ def confirm_session(
         details = [{"field": "sessionId", "rule": "exists"}]
         raise ApiError(409, "E-ALREADY-CREATED", "the session already exists", details)
 
-    members = _members(session, meeting_id)
+    members_by_id = members(session, meeting_id)
     errors: list[dict[str, Any]] = []
-    if any(i not in members for i in body.participant_ids):
+    if any(i not in members_by_id for i in body.participant_ids):
         errors.append({"field": "participantIds", "rule": "not_participant"})  # R-06-2
-    errors += candidate_errors(body.candidates, members, now)
+    errors += candidate_errors(body.candidates, members_by_id, now)
     if errors:
         raise ApiError(400, "E-VALIDATION", "request validation failed", errors)
 

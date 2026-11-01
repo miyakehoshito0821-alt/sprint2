@@ -1,16 +1,27 @@
-"""F-19 下書き (Scope 2): create a draft session, delete it (05 API-14, API-19; 04 T-07, T-08,
-T-09)."""
+"""F-19 下書き (Scope 2): create a draft session, save its candidates, delete it (05 API-14,
+API-18, API-19; 04 T-07, T-08, T-09)."""
 
 import datetime
 import uuid
+from collections.abc import Mapping, Sequence
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
-from app.models import Meeting, MeetingParticipant, MeetingSession, SessionParticipant, User
-from app.schemas.sessions import CreateSession
+from app.models import (
+    Candidate,
+    Meeting,
+    MeetingParticipant,
+    MeetingSession,
+    SessionParticipant,
+    User,
+)
+from app.schemas.sessions import CandidateIn, CreateSession
+from app.services.confirm import EXCLUDED_AT_LEEWAY, candidate_error
+from app.services.confirm import members as meeting_members
 
 
 def session_confirmed() -> ApiError:
@@ -74,3 +85,115 @@ def delete_draft(session: Session, draft: MeetingSession) -> None:
         raise session_confirmed()
     session.delete(draft)
     session.commit()
+
+
+def draft_candidate_errors(
+    candidates: Sequence[CandidateIn], members: Mapping[uuid.UUID, bool], now: datetime.datetime
+) -> list[dict[str, Any]]:
+    """05 API-18 step 3 for the candidates of a draft. Unlike a confirmation, a draft may keep a
+    blank content, a ToDo without an assignee and the AI marks (04 T-09); what T-09's constraints
+    refuse is reported instead of failing in the database."""
+    errors = []
+    for n, c in enumerate(candidates):
+        if c.kind != "todo":
+            for field, value in (
+                ("assigneeId", c.assignee_id is not None),
+                ("dueOn", c.due_on is not None),
+                ("aiAssigneeUnconfirmed", c.ai_assignee_unconfirmed),
+                ("aiDueUnconfirmed", c.ai_due_unconfirmed),
+            ):
+                if value:
+                    errors.append(candidate_error(n, field, "not_applicable"))
+        else:
+            if c.assignee_id is not None and c.assignee_id not in members:
+                errors.append(candidate_error(n, "assigneeId", "not_participant"))
+            elif c.assignee_id is not None and not members[c.assignee_id]:
+                errors.append(candidate_error(n, "assigneeId", "inactive_user"))
+            # A mark says the value is the AI's estimate, so there must be a value (04 T-09).
+            if c.ai_assignee_unconfirmed and c.assignee_id is None:
+                errors.append(candidate_error(n, "aiAssigneeUnconfirmed", "not_applicable"))
+            if c.ai_due_unconfirmed and c.due_on is None:
+                errors.append(candidate_error(n, "aiDueUnconfirmed", "not_applicable"))
+        if c.excluded_at is not None and c.excluded_at >= now + EXCLUDED_AT_LEEWAY:
+            errors.append(candidate_error(n, "excludedAt", "range"))
+    return errors
+
+
+def lock_draft(session: Session, draft: MeetingSession) -> MeetingSession:
+    """T-07 row lock, so a save and a confirmation of the same draft run one at a time
+    (05 API-33 step 2); the status is read again under the lock."""
+    locked = session.scalars(
+        select(MeetingSession)
+        .where(MeetingSession.id == draft.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
+    if locked.status == "confirmed":
+        raise session_confirmed()
+    return locked
+
+
+def exclusions(
+    session: Session,
+    draft_id: uuid.UUID,
+    candidates: Sequence[CandidateIn],
+    user: User,
+) -> list[tuple[uuid.UUID | None, datetime.datetime | None]]:
+    """05 API-18 step 4 (04 T-09 外した印): a candidate already excluded in the saved draft keeps
+    who excluded it and when; a newly excluded one is the user's, at the excludedAt sent."""
+    saved = {
+        c.id: (c.excluded_by, c.excluded_at)
+        for c in session.scalars(select(Candidate).where(Candidate.session_id == draft_id))
+        if c.excluded_by is not None
+    }
+    result: list[tuple[uuid.UUID | None, datetime.datetime | None]] = []
+    for c in candidates:
+        if c.excluded_at is None:
+            result.append((None, None))
+        elif c.id in saved:
+            result.append(saved[c.id])
+        else:
+            result.append((user.id, c.excluded_at))
+    return result
+
+
+def save_candidates(
+    session: Session,
+    user: User,
+    draft: MeetingSession,
+    candidates: Sequence[CandidateIn],
+    now: datetime.datetime,
+) -> MeetingSession:
+    """05 API-18 steps 2–5: replace the draft's candidates with the ones sent."""
+    draft = lock_draft(session, draft)
+    errors = draft_candidate_errors(candidates, meeting_members(session, draft.meeting_id), now)
+    if errors:
+        raise ApiError(400, "E-VALIDATION", "request validation failed", errors)
+
+    excluded = exclusions(session, draft.id, candidates, user)
+    session.execute(delete(Candidate).where(Candidate.session_id == draft.id))
+    session.add_all(
+        Candidate(
+            id=c.id,
+            session_id=draft.id,
+            kind=c.kind,
+            content=c.content,
+            assignee_id=c.assignee_id,
+            due_on=c.due_on,
+            ai_assignee_unconfirmed=c.ai_assignee_unconfirmed,
+            ai_due_unconfirmed=c.ai_due_unconfirmed,
+            source=c.source,
+            excluded_by=excluded_by,
+            excluded_at=excluded_at,
+            position=position,
+            created_at=now,
+            updated_at=now,
+        )
+        for position, (c, (excluded_by, excluded_at)) in enumerate(
+            zip(candidates, excluded, strict=True)
+        )
+    )
+    draft.updated_by = user.id
+    draft.updated_at = now
+    session.commit()
+    return draft

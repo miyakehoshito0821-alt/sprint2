@@ -118,3 +118,11 @@ def create_draft(
         else:
             body[key] = value
     return client.post(f"/api/v1/meetings/{meeting_id}/sessions", json=body, headers=FETCH)
+
+
+def save_candidates(
+    client: TestClient, session_id: Any, candidates: list[dict[str, Any]]
+) -> httpx2.Response:
+    """API-18"""
+    url = f"/api/v1/sessions/{session_id}/candidates"
+    return client.put(url, json={"candidates": candidates}, headers=FETCH)
