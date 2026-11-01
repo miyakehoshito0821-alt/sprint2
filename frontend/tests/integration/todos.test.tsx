@@ -1,5 +1,6 @@
 // S-03 自分の ToDo, S-05's 確認 and タスク状況 tabs, S-09's ToDo list and S-14 on the generated
-// client (07 FE rows of TC-12-01・03・05・06, TC-13-04, TC-14-03・04, TC-15-02・06, TC-16-01, TC-SC-03).
+// client (07 FE rows of TC-12-01・03・05・06, TC-13-04, TC-14-03・04, TC-15-02・06, TC-16-01, TC-SC-03's
+// filter part, and F-26's badge and E-13).
 // The API is MSW; people and meetings are SEED-BASE; today is 2026-10-19.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,6 +33,7 @@ const item = (n: number, patch: Partial<Item>): Item => ({
   progress: 'todo',
   resolved: null,
   isOverdue: false,
+  carryoverCount: 0,
   position: n,
   updatedBy: megumi,
   updatedAt: '2026-10-06T05:00:00Z',
@@ -67,6 +69,16 @@ describe('S-03', () => {
       http.get(`*/api/v1/meetings/${m1.id}`, () => HttpResponse.json({ meeting: m1 })),
     );
   }
+
+  it('shows 持ち越し n 回 on a carried-over ToDo only (F-26, 03 E-TASK-CARRYOVER)', async () => {
+    given([[{ ...overdue, carryoverCount: 1 }, today]]);
+    renderApp('/todos', { s03: <MyTodosPage /> });
+
+    await screen.findByText('見積もり');
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-id="S-03.E-TASK-ROW"]')];
+    expect(rows[0].querySelector('[data-id="S-03.E-TASK-CARRYOVER"]')?.textContent).toBe('持ち越し 1 回');
+    expect(rows[1].querySelector('[data-id="S-03.E-TASK-CARRYOVER"]')).toBeNull();
+  });
 
   it('lists my open ToDo items with the meeting and counts the overdue ones (TC-13-04 FE)', async () => {
     given([[overdue, today]]);
@@ -196,7 +208,7 @@ describe('S-14', () => {
 });
 
 describe('S-05 確認・タスク状況', () => {
-  const x = item(1, { content: 'X（10-06 の回から）', dueOn: '2026-10-18', isOverdue: true });
+  const x = item(1, { content: 'X（10-06 の回から）', dueOn: '2026-10-18', isOverdue: true, carryoverCount: 2 });
   const y = item(2, { content: '済んだ ToDo', progress: 'done', originHeldOn: '2026-10-13' });
   const z = item(3, { content: 'Z', assignee: misaki, originHeldOn: '2026-10-13' });
   const open = item(4, { kind: 'open', content: '通知の文面', assignee: null, progress: null, resolved: false, originHeldOn: '2026-10-13' });
@@ -212,18 +224,20 @@ describe('S-05 確認・タスク状況', () => {
     );
   }
 
-  it('lists only open ToDo items and unresolved open items, with their origin and no carry-over (TC-15-02, TC-15-06 FE, TC-SC-03)', async () => {
+  it('lists only open ToDo items and unresolved open items, with their origin and carry-over (TC-15-02, TC-15-06 FE, F-26)', async () => {
     given();
     renderApp(`/meetings/${m1.id}`, { s05: <MeetingPage /> });
 
     await screen.findByText('X（10-06 の回から）');
     const figures = document.querySelector('[data-id="S-05.E-10"]')!;
-    expect(figures.textContent).toBe('2未完了の ToDo1うち期限切れ1未解決の未決事項前回: 10/13（火） の開催回まで');
+    expect(figures.textContent).toBe('2未完了の ToDo1うち期限切れ1うち持ち越し中1未解決の未決事項前回: 10/13（火） の開催回まで');
     expect(screen.queryByText('済んだ ToDo')).not.toBeInTheDocument();
     expect(screen.queryByText('解決済みの未決')).not.toBeInTheDocument();
     expect(screen.getAllByText('10/6（火） の開催回から')[0]).toBeInTheDocument();
     expect(screen.getByText('中村 美咲（無効）')).toBeInTheDocument();
-    expect(screen.queryByText(/持ち越し/)).not.toBeInTheDocument();
+    // E-TASK-CARRYOVER only from 1 up: X has it, Z (0) does not
+    const badges = [...document.querySelectorAll('[data-id="S-05.TAB-REVIEW.E-TASK-CARRYOVER"]')].map((b) => b.textContent);
+    expect(badges).toEqual(['持ち越し 2 回']);
     const opens = document.querySelector<HTMLElement>('[data-id="S-05.E-17"]')!;
     expect(within(opens).getByText('10/13（火） の開催回から')).toBeInTheDocument();
   });

@@ -1,6 +1,5 @@
 """API-22 会議体の項目の一覧, API-24 自分の ToDo の一覧, API-25 項目の更新, and the Item shape of
-05 §3 that they share with API-23. carryoverCount (F-26) is Scope 2 and is added then (05 §0.1).
-"""
+05 §3 that they share with API-23 (carryoverCount is F-26's, Scope 2)."""
 
 import datetime
 import uuid
@@ -43,6 +42,7 @@ class Item(ApiModel):
     progress: Progress | None
     resolved: bool | None
     is_overdue: bool
+    carryover_count: int
     position: int
     updated_by: UserRef
     updated_at: UtcDatetime
@@ -73,6 +73,7 @@ def items_out(session: Session, rows: Sequence[ItemRow], now: datetime.datetime)
             progress=r.progress,
             resolved=r.resolved,
             is_overdue=is_overdue(r, today),
+            carryover_count=r.carryover_count,
             position=r.position,
             updated_by=UserRef.of(users[r.updated_by]),
             updated_at=r.updated_at,

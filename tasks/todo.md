@@ -881,17 +881,25 @@
 **Description:** 持ち越し回数の加算（R-26-1〜R-26-6）は Scope 1 の確定（API-20、task 17）で行なっている。この task では、API-22・API-24 の Item に `carryoverCount` を足し、API-22 の ToDo の並びを「同じ期限の中は持ち越し回数の多い順、次に元の開催回の古い順」にする（05 API-22 の Process 3、R-15-7 の Scope 2）。S-03・S-05 に持ち越しバッジ（E-TASK-CARRYOVER）を、S-05 の確認タブに E-13「うち持ち越し中」を出す。
 
 **Acceptance criteria:**
-- [ ] TC-26-01〜07 が通る（TC-26-06 は task 28 で通す）
-- [ ] API-22 の並びが 05 の Scope 2 の規則になる（並びの単体テスト `test_ordering.py` に Scope 2 の場合を足す）
-- [ ] 持ち越しバッジが n ≥ 1 のときだけ「持ち越し n 回」で出る。S-05 の確認タブの数字の帯が4つになる
-- [ ] TC-SC-03（「うち持ち越し中」・持ち越しバッジの部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [x] TC-26-01〜07 が通る（TC-26-06 は task 28 で通す）
+- [x] API-22 の並びが 05 の Scope 2 の規則になる（並びの単体テスト `test_ordering.py` に Scope 2 の場合を足す）
+- [x] 持ち越しバッジが n ≥ 1 のときだけ「持ち越し n 回」で出る。S-05 の確認タブの数字の帯が4つになる
+- [x] TC-SC-03（「うち持ち越し中」・持ち越しバッジの部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
 - [ ] TC-V-03・TC-V-05 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest -k "carryover or ordering or item"` と `cd frontend && npm test`
+- [x] Tests pass: `cd backend && uv run pytest -k "carryover or ordering or item"` と `cd frontend && npm test`
 - [ ] Manual check: 担当 C が手元で J-02-2 の「持ち越しを確かめる」を通す
 
 **Dependencies:** Checkpoint F（TC-26-06 だけ Task 28）
+
+**状況（2026-11-01）:** 実装とテストはできた（ブランチ `feature/carryover`）。
+  - BE: 05 §3 の Item に `carryoverCount` を足した（API-22・23・24・25 で同じ）。API-22 の ToDo は、同じ期限の中を持ち越し回数の多い順、次に元の開催回の古い順、次に position の順（05 API-22 の手順 3、R-15-7 の Scope 2、G-3a。`meeting_todo_order`）。API-24（自分の ToDo）の並びは R-13-2 のままで変えていない。持ち越しの加算は Scope 1 の確定（API-20）と API-33 で動いているので、TC-26-01〜07 はそのまま通る。BE 376 件
+  - FE: 共通の ToDo の表（S-03・S-05 の2つのタブ・S-09）に E-TASK-CARRYOVER「持ち越し n 回」（amber の枠線、n が 1 以上のとき）。S-05 の確認タブに E-13「うち持ち越し中」（数字の帯が4つ）。FE 166 件、E2E 5件が緑
+  - TC-SC-03 の持ち越しの部分と、TC-SC-08 の carryoverCount の部分を外した（07 §0.5）
+  - **TC-15-07** は外さず、F-26 を実装するこの task で Scope 2 の並びに合わせて書き換えた（テストと 07 の TC-15-07 の行・§1 のカバレッジ表）。同じデータで、P（持ち越し1回）→ 10-06 → Q の順。02 の AC-15-7 は「Scope 1 で」の基準なので残した。2026-11-01 利用者が判断
+  - S-08 の結合テストの最初の1件（S-07 から S-08 までを通す）が、並列で流すと 5 秒を超えることがあったので、ほかの流れを通すテストと同じ `LONG_FLOW_MS`（15 秒）にした（task 25 と同じ扱い）
+  - 残りは、見た目の一致（TC-V-03・TC-V-05）の2名の判定と、担当 C の手動の確認（J-02-2）
 
 **Design references:** F-26, R-26-1〜R-26-6, AC-26-1〜AC-26-6, R-15-7, API-22, API-24, T-10.carryover_count, S-03, S-05（E-13, E-TASK-CARRYOVER）, TC-26-01〜07, TC-SC-03, TC-V-03, TC-V-05
 

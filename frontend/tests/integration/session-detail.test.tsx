@@ -53,6 +53,7 @@ const item = (n: number, patch: Partial<Item>): Item => ({
   progress: null,
   resolved: null,
   isOverdue: false,
+  carryoverCount: 0,
   position: n,
   updatedBy: takahashi,
   updatedAt: '2026-10-20T05:00:00Z',

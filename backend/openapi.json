@@ -673,6 +673,10 @@
               }
             ]
           },
+          "carryoverCount": {
+            "title": "Carryovercount",
+            "type": "integer"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -774,6 +778,7 @@
           "progress",
           "resolved",
           "isOverdue",
+          "carryoverCount",
           "position",
           "updatedBy",
           "updatedAt"
@@ -1148,6 +1153,10 @@
               }
             ]
           },
+          "carryoverCount": {
+            "title": "Carryovercount",
+            "type": "integer"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -1253,6 +1262,7 @@
           "progress",
           "resolved",
           "isOverdue",
+          "carryoverCount",
           "position",
           "updatedBy",
           "updatedAt",

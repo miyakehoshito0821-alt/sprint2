@@ -161,7 +161,8 @@ describe('S-08', () => {
     expect(screen.getByRole('button', { name: '下書き保存' })).toBeEnabled();
     // Nothing changed since the draft was created (E-42 only with unsaved changes)
     expect(screen.queryByText('未保存の変更があります')).not.toBeInTheDocument();
-  });
+    // The first case of the file walks S-07 → S-08 while the screens load for the first time
+  }, LONG_FLOW_MS);
 
   it('confirms hand-entered candidates with API-33 and opens S-09 (TC-06-01, TC-09-01 FE)', async () => {
     const { created, sent } = given();

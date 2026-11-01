@@ -19,9 +19,17 @@ Origin = tuple[datetime.date, datetime.datetime, uuid.UUID]
 
 
 def todo_order(due_on: datetime.date | None, origin: Origin, position: int) -> tuple[Any, ...]:
-    """R-13-2, R-15-7 (Scope 1), Q25: by due date, no due date last; the same due date by the
-    origin session, oldest first, then by position."""
+    """R-13-2, Q25 (API-24): by due date, no due date last; the same due date by the origin
+    session, oldest first, then by position."""
     return (due_on is None, due_on or datetime.date.max, origin, position)
+
+
+def meeting_todo_order(
+    due_on: datetime.date | None, carryover_count: int, origin: Origin, position: int
+) -> tuple[Any, ...]:
+    """R-15-7 (Scope 2), 05 API-22 step 3 (F-26): as todo_order, but within the same due date the
+    most carried over first, then by the origin session, oldest first, then by position."""
+    return (due_on is None, due_on or datetime.date.max, -carryover_count, origin, position)
 
 
 def open_order(origin: Origin, position: int) -> tuple[Any, ...]:
@@ -52,7 +60,7 @@ def meeting_items(session: Session, meeting_id: uuid.UUID) -> MeetingItems:
     ]
     todos = sorted(
         (r for r in rows if r[0].kind == "todo"),
-        key=lambda r: todo_order(r[0].due_on, r[1], r[0].position),
+        key=lambda r: meeting_todo_order(r[0].due_on, r[0].carryover_count, r[1], r[0].position),
     )
     opens = sorted(
         (r for r in rows if r[0].kind == "open"), key=lambda r: open_order(r[1], r[0].position)
