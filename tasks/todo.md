@@ -708,49 +708,269 @@
 
 > Scope 2 の task は、Scope 1 のリリースのあとで、todo.md の詳細を書き足してから着手する（この版では、範囲と設計の ID だけを決めている）。各 task は、BE（OpenAPI に Scope 2 の操作・項目を足す）と FE（03 の「Scope による違い」の Scope 2 側を出す）を含む。
 
-### - [ ] Task 28: F-19 下書きの途中保存・再開・削除
-- **Acceptance:** TC-19-* と TC-U-10 が通る。API-14・18・19・33 と T-09 が 04・05 のとおり
-- **Design references:** F-19, API-14, API-18, API-19, API-33, T-09, S-05, S-07, S-08
-- **Dependencies:** Checkpoint F
+**詳細を書き足した（2026-11-01）。** Scope 2 の共通の進め方:
+
+- **画面の正**: Scope 2 の要素は、凍結したモック（タグ `mock-agreed`）にすでにある。task 25 で外した S-10 の画面（`SearchPage.tsx`）と NAV.E-03 も、`mock-agreed` から戻す。見た目のコードは新しく作らず、モックのものを実 API につなぐ（03 §3）
+- **契約が先**: Scope 1 と同じく、BE で `backend/openapi.json` に Scope 2 の操作・項目を足してコミットし、FE は `npm run api:generate` の生成クライアントを使う（05 §0.1。Scope 2 の操作・項目は、それを実装する task で足す）
+- **マイグレーション**: Scope 2 で足すテーブルは T-09 だけ（task 28 の `0004`）。ほかの task はマイグレーションを足さない。T-05.ended_at・T-10.carryover_count・T-02 は Scope 1 で作ってある
+- **TC-SC**: Scope 1 で「Scope 2 が出ないこと」を確かめている TC-SC-01〜08 は、Scope 2 の task ごとに、その機能の部分が成り立たなくなる。その部分の扱いは、着手の前に利用者に確認する（下の「着手の前に確かめること」#1）
+- **見た目の一致**: 画面を変えた task は、完了のときに 07 §4b の該当の TC-V の Scope 2 の状態を `mock-agreed` と並べ、2名で判定する（Scope 1 では担当 A・担当 D が判定した）
+- **担当の分け方**: 実装は task ごとに進め、手元での手動の確認（J- の Scope 2 の手順）は担当 C（利用者）が行なう。本番へのリリース（`dev` → `main`）のデプロイの承認と本番での運用は担当 B。04・05 の判断が要るものは担当 D、L1〜L3 との食い違いは担当 A に回す
+
+**着手の前に確かめること（未決。回答があるまで、該当する task は始めない）:**
+
+1. TC-SC-01〜08 のうち、Scope 2 で成り立たなくなる部分を、どう扱うか。07 §0.5 は「Scope 1 の実装で」流すとしか書いていない（Scope 2 の実装後の扱いが決まっていない）。テストを消す・弱める変更になるので、利用者が決める（関係する task: 28〜35 すべて）
+2. API-20（開催回を作って確定。Scope 1）を Scope 2 で残すか。Scope 2 では S-07 で下書きを作り（API-14）、S-08 は API-33 で確定するため、API-20 を呼ぶ画面がなくなる。05 にはその扱いが書かれていない。TC-26-01〜05・07 と TC-E2E-03 は API-20 を通している。05 の判断なので担当 D に確認する（関係する task: 28）
+3. task 29（F-18 AI 抽出の再実行）を担当 B が受け持つか。F-07 の実装は担当 B と決めている（2026-10-31）。F-18 は API-17 をそのまま使い、変わるのは S-08 の画面だけ（関係する task: 29）
+
+---
+
+### - [ ] Task 28: F-19 下書きの途中保存・再開・削除（BE）
+
+**Description:** T-09 candidates のマイグレーション（`0004`）と、API-14（下書きの開催回の作成）・API-18（候補の保存）・API-19（下書きの削除）・API-33（下書きの確定）を作る。API-12 に下書きの行と `createdBy` を、API-13 に `rawText` と下書きの `candidates` を足す（Scope 2 の項目）。API-33 の確定は、API-20 の検証・持ち越しの加算・T-10・T-11 の書き込みを共通にして使い、同じトランザクションで T-09 を消す。
+
+**Acceptance criteria:**
+- [ ] `alembic upgrade head` で T-09 が 04 のとおり（列・型・CHECK・UNIQUE・FK の CASCADE / RESTRICT）にでき、`downgrade` で戻せる（ローカルだけ）
+- [ ] TC-19-01〜06 と TC-U-10 が通る。TC-26-06 が通る
+- [ ] API-14・18・19・33 のエラーが 05 のとおり（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED・E-FORBIDDEN・E-VALIDATION の rule）。§2.30 のエラー網羅表の該当の行が通る
+- [ ] 外した候補の excluded_by・excluded_at が、保存をまたいで保存した人・時刻のまま残る（04 T-09 の遷移、TC-19-02）
+- [ ] 下書きの ToDo が API-22・API-24 に出ない（TC-19-05）
+- [ ] `backend/openapi.json` に API-14・18・19・33 と、API-12・13 の Scope 2 の項目が載る
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest`
+- [ ] Manual check: `psql` で `\d candidates` を 04 T-09 と見比べる
+
+**Dependencies:** Checkpoint F。着手の前に「着手の前に確かめること」#1・#2
+
+**Design references:** F-19, R-19-1〜R-19-3, AC-19-1〜AC-19-4, AC-26-6, API-12, API-13, API-14, API-18, API-19, API-33, T-07, T-08, T-09, 04 Q24, 05 §0.8, TC-19-01〜06, TC-26-06, TC-U-10
+
+**Files likely touched:** `backend/alembic/versions/0004_candidates_table.py`, `backend/app/models/sessions.py`, `backend/app/api/sessions.py`, `backend/app/services/sessions.py`, `backend/app/services/confirm.py`, `backend/tests/integration/test_drafts.py`, `backend/openapi.json`
+
+**Estimated scope:** L（BE と FE を分けても大きい。ファイルが多くなるなら、API-14・19 と API-18・33 の2つに分ける）
+
+---
+
+### - [ ] Task 28b: F-19 下書きの途中保存・再開・削除（FE）
+
+**Description:** S-07 の E-08「取り込む」を API-14 で下書きを作る形に変え、S-08 に E-41（保存した時刻）・E-43「下書き保存」（API-18）を出し、確定を API-33 にする。S-08 の表示で API-13 から保存した候補を読み、下書きを再開できるようにする。S-05「開催回」タブに下書きの行・E-32（下書きの再開）・E-33（下書きの削除。API-19）を出す。
+
+**Acceptance criteria:**
+- [ ] 下書きとして保存し、画面を閉じて開き直すと、入力した内容が残っている（AC-19-1。TC-19-01 の E2E の行）
+- [ ] S-05 の下書き行を押すと S-08 が開き、確定済みの行は S-09 が開く（S-05.E-31）
+- [ ] 03 の S-07・S-08・S-05 の Scope 2 の要素が出る。API-14・18・19・33 のエラーが 05 の「画面での扱い」のとおりに出る
+- [ ] TC-SC-03（下書きの削除の部分）・TC-SC-04（「下書き保存」の部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [ ] TC-E2E-03 が、下書きを作る流れで通る
+- [ ] TC-V-05（開催回タブ）・TC-V-07・TC-V-08 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd frontend && npm test` と `cd e2e && npx playwright test e2e/j03.spec.ts`
+- [ ] Manual check: 担当 C が手元で J-03-3〜J-03-5 を、下書き保存・再開・削除を含めて通す
+
+**Dependencies:** Task 28
+
+**Design references:** F-19, S-05（E-31〜E-33）, S-07（E-08）, S-08（E-41, E-43, E-44）, API-12, API-13, API-14, API-18, API-19, API-33, TC-19-01, TC-SC-03, TC-SC-04, TC-E2E-03, TC-V-05, TC-V-07, TC-V-08, モック `mock-agreed` の S-05・S-07・S-08
+
+**Files likely touched:** `frontend/src/pages/NewSessionPage.tsx`, `frontend/src/pages/ReviewSessionPage.tsx`, `frontend/src/pages/MeetingPage.tsx`（開催回タブ）, `frontend/tests/integration/review-session.test.tsx`, `frontend/tests/integration/new-session.test.tsx`, `e2e/j03.spec.ts`
+
+**Estimated scope:** M
+
+---
 
 ### - [ ] Task 29: F-18 AI 抽出の再実行
-- **Acceptance:** TC-18-* が通る。S-08 の「もう一度抽出する」
-- **Design references:** F-18, API-17, S-08
-- **Dependencies:** Task 28
+
+**Description:** S-08 に E-07「もう一度抽出する」・E-50（確認のダイアログ）・E-51（再抽出する）を出す。再抽出は API-17 をそのまま呼び、source が ai の候補だけを新しい結果に置き換え、手で追加した候補（source が manual）を残す（R-18-1）。BE の変更は無い（API-17 は Scope 1 で作ってあり、再実行も同じ操作）。
+
+**Acceptance criteria:**
+- [ ] TC-18-01〜03 が通る
+- [ ] 確定した開催回（S-09）からは再抽出できない（AC-18-3）
+- [ ] 再抽出の結果は、下書き保存（API-18）で保存できる（task 28b と合わせて）
+- [ ] TC-SC-04（「もう一度抽出する」の部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [ ] TC-V-08 の Scope 2 の状態（E-50 の確認）が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元（AI 抽出が無効）で、E-07 が出ないか押せないことを確かめる。AI 抽出が有効の状態での手動の確認（TC-07-AI の再抽出）は、02 §6 #5 の許可が出るまで行なわない
+
+**Dependencies:** Task 28b。着手の前に「着手の前に確かめること」#3
+
+**Design references:** F-18, R-18-1〜R-18-3, AC-18-1〜AC-18-3, API-17, S-08（E-07, E-50, E-51）, T-09.source, TC-18-01〜03, TC-SC-04, TC-V-08
+
+**Files likely touched:** `frontend/src/pages/ReviewSessionPage.tsx`, `frontend/tests/integration/review-session.test.tsx`
+
+**Estimated scope:** S
+
+---
 
 ### - [ ] Task 30: F-20・F-22 確定後の内容修正と原文の閲覧
-- **Acceptance:** TC-20-*・TC-22-* が通る。API-25 の content、API-13 の rawText
-- **Design references:** F-20, F-22, API-13, API-25, S-09, S-14
-- **Dependencies:** Checkpoint F
+
+**Description:** API-25 で content を受け付ける（Scope 1 の `not_editable` をやめる。R-20-4 で空は `required`）。S-09 に E-12〜E-14（内容の修正と最終更新）と E-40・E-41（原文。API-13 の `rawText`）を出し、S-14 で内容の修正（E-02）と E-06（最終更新）を出す。API-13 の `rawText` は task 28 で足すので、この task では画面に出す。
+
+**Acceptance criteria:**
+- [ ] TC-20-01〜03、TC-22-01・02 が通る
+- [ ] 内容を変えると、最終更新者・更新日時が変わる。同じ値の更新では変わらない（05 §0.8）
+- [ ] TC-SC-05 と、TC-SC-08 の `rawText` の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [ ] TC-V-09・TC-V-14 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest -k item` と `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元で J-01-4 の「原文を読む」と、J-02-6 の手順を通す
+
+**Dependencies:** Task 28（API-13 の `rawText`）
+
+**Design references:** F-20, R-20-1〜R-20-4, AC-20-1〜AC-20-3, F-22, R-22-1, AC-22-1, AC-22-2, API-13, API-25, S-09（E-12〜E-14, E-40, E-41）, S-14（E-02, E-06）, TC-20-01〜03, TC-22-01, TC-22-02, TC-SC-05, TC-SC-08, TC-V-09, TC-V-14
+
+**Files likely touched:** `backend/app/api/items.py`, `backend/app/services/items.py`, `backend/tests/integration/test_items.py`, `backend/openapi.json`, `frontend/src/pages/SessionDetailPage.tsx`, `frontend/src/components/TodoDialog.tsx`, `frontend/tests/integration/session-detail.test.tsx`
+
+**Estimated scope:** M
+
+---
 
 ### - [ ] Task 31: F-26 持ち越し回数の表示
-- **Acceptance:** TC-26-* が通る。S-03・S-05 の持ち越しバッジと件数
-- **Design references:** F-26, API-22, API-24, S-03, S-05
-- **Dependencies:** Checkpoint F
+
+**Description:** 持ち越し回数の加算（R-26-1〜R-26-6）は Scope 1 の確定（API-20、task 17）で行なっている。この task では、API-22・API-24 の Item に `carryoverCount` を足し、API-22 の ToDo の並びを「同じ期限の中は持ち越し回数の多い順、次に元の開催回の古い順」にする（05 API-22 の Process 3、R-15-7 の Scope 2）。S-03・S-05 に持ち越しバッジ（E-TASK-CARRYOVER）を、S-05 の確認タブに E-13「うち持ち越し中」を出す。
+
+**Acceptance criteria:**
+- [ ] TC-26-01〜07 が通る（TC-26-06 は task 28 で通す）
+- [ ] API-22 の並びが 05 の Scope 2 の規則になる（並びの単体テスト `test_ordering.py` に Scope 2 の場合を足す）
+- [ ] 持ち越しバッジが n ≥ 1 のときだけ「持ち越し n 回」で出る。S-05 の確認タブの数字の帯が4つになる
+- [ ] TC-SC-03（「うち持ち越し中」・持ち越しバッジの部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [ ] TC-V-03・TC-V-05 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest -k "carryover or ordering or item"` と `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元で J-02-2 の「持ち越しを確かめる」を通す
+
+**Dependencies:** Checkpoint F（TC-26-06 だけ Task 28）
+
+**Design references:** F-26, R-26-1〜R-26-6, AC-26-1〜AC-26-6, R-15-7, API-22, API-24, T-10.carryover_count, S-03, S-05（E-13, E-TASK-CARRYOVER）, TC-26-01〜07, TC-SC-03, TC-V-03, TC-V-05
+
+**Files likely touched:** `backend/app/services/items.py`, `backend/tests/unit/test_ordering.py`, `backend/tests/integration/test_items.py`, `backend/openapi.json`, `frontend/src/components/TodoTable.tsx`, `frontend/src/pages/MeetingPage.tsx`（確認タブ）
+
+**Estimated scope:** M
+
+---
 
 ### - [ ] Task 32: F-21・F-25 検索と絞り込み
-- **Acceptance:** TC-21-*・TC-25-* が通る。API-26 の200件の上限と S-10.E-08
-- **Design references:** F-21, F-25, API-26, S-05, S-10
-- **Dependencies:** Checkpoint F
+
+**Description:** API-26（検索。最大200件と `truncated`）を作る。task 25 で外した S-10 の画面・ルート `/search`・NAV.E-03「検索」を `mock-agreed` から戻し、API-26 につなぐ。S-05 のタスク状況タブに E-20〜E-22（担当者・進捗の絞り込み。画面の中で絞る。API は呼ばない — R-25-1）を出す。
+
+**Acceptance criteria:**
+- [ ] TC-21-01〜06、TC-25-01〜03 が通る
+- [ ] キーワードの `%`・`_`・`\` がエスケープされ、文字として探される（05 API-26 の Process 3）
+- [ ] 結果から、その開催回の S-09 に移れる（AC-21-3）
+- [ ] TC-SC-01 と、TC-SC-03 の絞り込みの部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-26 の部分も同じ
+- [ ] TC-V-10 と、TC-V-05（タスク状況タブ）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest -k search` と `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元で J-01-4・J-02-5・J-02-6 を通す
+
+**Dependencies:** Checkpoint F
+
+**Design references:** F-21, R-21-1, R-21-2, AC-21-1〜AC-21-3, F-25, R-25-1, R-25-2, AC-25-1〜AC-25-3, API-26, S-05（E-20〜E-22）, S-10（E-01〜E-08）, NAV.E-03, TC-21-01〜06, TC-25-01〜03, TC-SC-01, TC-SC-03, TC-SC-07, TC-V-05, TC-V-10, モック `mock-agreed` の `SearchPage.tsx`
+
+**Files likely touched:** `backend/app/api/search.py`, `backend/app/services/search.py`, `backend/tests/integration/test_search.py`, `backend/openapi.json`, `frontend/src/pages/SearchPage.tsx`, `frontend/src/App.tsx`（ルート）, `frontend/src/components/AppLayout.tsx`（NAV.E-03）, `frontend/src/pages/MeetingPage.tsx`（タスク状況タブ）, `frontend/tests/integration/search.test.tsx`
+
+**Estimated scope:** M（ファイルが多いので、BE と FE を分けてもよい）
+
+---
 
 ### - [ ] Task 33: F-17 利用者の追加・役割・呼ばれ方
-- **Acceptance:** TC-17-* の Scope 2 の行と TC-U-14 が通る
-- **Design references:** F-17, API-27, API-29, API-31, API-32, T-02, S-11
-- **Dependencies:** Checkpoint F
+
+**Description:** API-27（利用者の追加。仮パスワードを1回だけ返す）、API-29（役割の付け外し。最後の管理者の保護）、API-31（会議での呼ばれ方の置き換え）を作り、API-32 に `callNames` を足す。S-11 の Scope 2 の要素（E-01・E-10〜E-14 の追加のダイアログ、E-05・E-06 の切り替え、E-09・E-15・E-30〜E-32 の呼ばれ方、E-20・E-21 の仮パスワードの表示。E-10 の説明のとおり、追加のときも一度だけ表示する）を出す。仮パスワードの生成（05 §0.2）は、task 10 の FN-02 と同じものを使う。
+
+**Acceptance criteria:**
+- [ ] TC-17-* の Scope 2 の行（TC-17-01・03・05・10・11、TC-17-06・12 の API-27・29・31 の部分）と TC-U-14 が通る
+- [ ] 仮パスワードは API-27 の応答でだけ返り、ログに出ない（N-08、R-23-2）
+- [ ] 変えた呼ばれ方がその後の AI 抽出の担当者の推定に使われ、確定済みの担当者は変わらない（AC-17-10。TC-17-11 は AI の偽物で確かめる）
+- [ ] TC-SC-02 と、TC-SC-08 の `callNames` の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-27・29・31 の部分も同じ
+- [ ] TC-V-11 の Scope 2 の状態（追加）が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest -k admin_user` と `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元で J-04-3 の「人の出入り」を通す（追加した利用者が仮パスワードでログインし、パスワード変更を求められる）
+
+**Dependencies:** Checkpoint F
+
+**Design references:** F-17（追加・役割・呼ばれ方）, R-17-2〜R-17-7, AC-17-1, AC-17-3, AC-17-9, AC-17-10, API-27, API-29, API-31, API-32, T-01, T-02, 05 §0.2, S-11, TC-17-01, TC-17-03, TC-17-05, TC-17-06, TC-17-10〜12, TC-U-14, TC-SC-02, TC-SC-07, TC-SC-08, TC-V-11
+
+**Files likely touched:** `backend/app/api/admin_users.py`, `backend/app/services/admin_users.py`, `backend/tests/integration/test_admin_users.py`, `backend/openapi.json`, `frontend/src/pages/AdminPages.tsx`（S-11）, `frontend/tests/integration/admin-users.test.tsx`
+
+**Estimated scope:** M
+
+---
 
 ### - [ ] Task 34: F-23 仮パスワードの再発行
-- **Acceptance:** TC-23-* と TC-U-18 が通る
-- **Design references:** F-23, API-30, S-11
-- **Dependencies:** Task 33
+
+**Description:** API-30（仮パスワードの再発行。古いパスワードとログイン状態をすべて無効にする）を作り、S-11 に E-08「再発行」と E-20・E-21（仮パスワードの表示）を出す。S-01 の E-07 を Scope 2 の文言（仮パスワードの再発行を依頼）にする。
+
+**Acceptance criteria:**
+- [ ] TC-23-01〜03 と TC-U-18 が通る
+- [ ] 無効の利用者の行では E-08 が押せず、API-30 は 409 `E-USER-INACTIVE` で password_hash を変えない（AC-23-3）
+- [ ] 仮パスワードは API-30 の応答でだけ返り、ログに出ない（N-08、R-23-2）
+- [ ] TC-SC-06 と、TC-SC-02 の再発行の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う。TC-SC-07 の API-30 の部分も同じ
+- [ ] TC-V-01（E-07 の文言）と TC-V-11（再発行）の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest -k "admin_user or password"` と `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元で J-04-4 の「ログインできないという相談に対応する」を通す
+
+**Dependencies:** Task 33
+
+**Design references:** F-23, R-23-1〜R-23-3, AC-23-1〜AC-23-3, API-30, T-01, T-03, 05 §0.2, S-01（E-07）, S-11（E-08, E-20, E-21）, TC-23-01〜03, TC-U-18, TC-SC-02, TC-SC-06, TC-SC-07, TC-V-01, TC-V-11
+
+**Files likely touched:** `backend/app/api/admin_users.py`, `backend/app/services/admin_users.py`, `backend/tests/integration/test_admin_users.py`, `backend/openapi.json`, `frontend/src/pages/AdminPages.tsx`（S-11）, `frontend/src/pages/LoginPage.tsx`（E-07）
+
+**Estimated scope:** S
+
+---
 
 ### - [ ] Task 35: F-24 会議体の終了
-- **Acceptance:** TC-24-* が通る
-- **Design references:** F-24, API-10, S-06
-- **Dependencies:** Checkpoint F
+
+**Description:** API-10（会議体の終了。取り消せない。終了済みなら 200 で何も変えない）を作る。S-06 に E-03〜E-07（会議の終了）を、S-04 に E-03（終了バッジ）と E-11（終了した会議の一覧）を出し、S-12 の E-02 の状態の列に「終了」を出す。終了した会議体での開催回の作成・確定の拒否（E-MEETING-ENDED）は、API-14・17・20・33 にすでにある（Scope 1 では終了した会議体が無いため、起きなかっただけ）。
+
+**Acceptance criteria:**
+- [ ] TC-24-01〜04 が通る
+- [ ] 終了した会議体でも、閲覧と残っている ToDo の更新ができ、未完了の ToDo は自分の ToDo 一覧に残る（R-24-2、R-24-3）
+- [ ] S-07・S-08 で E-MEETING-ENDED の文言「終了した会議には開催回を作れません。」が 05 のとおりに出る
+- [ ] TC-SC-07 の API-10 の部分を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [ ] TC-V-04・TC-V-06・TC-V-12 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
+
+**Verification:**
+- [ ] Tests pass: `cd backend && uv run pytest -k meeting` と `cd frontend && npm test`
+- [ ] Manual check: 担当 C が手元で J-04-3 の「会議体の終了」を通す
+
+**Dependencies:** Checkpoint F（S-07 の E-MEETING-ENDED の確かめは Task 28b のあと）
+
+**Design references:** F-24, R-24-1〜R-24-3, AC-24-1〜AC-24-3, API-10, API-06, API-11, T-05.ended_at / ended_by, S-04（E-03, E-11）, S-06（E-03〜E-07）, S-12（E-02）, TC-24-01〜04, TC-SC-07, TC-V-04, TC-V-06, TC-V-12
+
+**Files likely touched:** `backend/app/api/meetings.py`, `backend/app/services/meetings.py`, `backend/tests/integration/test_meetings.py`, `backend/openapi.json`, `frontend/src/pages/MeetingSettingsPage.tsx`（S-06）, `frontend/src/pages/MeetingsPage.tsx`（S-04）, `frontend/src/pages/AdminPages.tsx`（S-12）
+
+**Estimated scope:** M
+
+---
+
+### 進める順番（Scope 2）
+
+```
+Checkpoint F ─┬─ task 28（BE）─ task 28b（FE）─ task 29
+              │        └──────── task 30（rawText を使う）
+              ├─ task 31（TC-26-06 だけ task 28 のあと）
+              ├─ task 32
+              ├─ task 33 ─ task 34
+              └─ task 35
+```
+
+- マイグレーションを足すのは task 28 だけなので、Alembic の版の鎖は分かれない
+- `backend/openapi.json` はすべての BE の task が書き換える。並行するときは、先にマージした task の `openapi.json` に合わせて生成し直す
+- task 28 が最大で、S-07・S-08 の流れ（TC-E2E-03）を変える。先に進め、ほかの task の画面の変更とぶつかりにくくする
 
 ### Checkpoint G: Scope 2 のリリース
 - [ ] Scope 2 の TC-（E2E と見た目の一致の Scope 2 の行を含む）がすべて緑
-- [ ] 本番で TC-SMOKE-1〜4
+- [ ] 担当 C が、手元で J-01〜J-04 の Scope 2 の手順を通す
+- [ ] 担当 B の承認で `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
+- [ ] チームに確認してから Scope 3 に進む
 
 ---
 
