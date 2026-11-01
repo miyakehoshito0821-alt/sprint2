@@ -8,11 +8,12 @@ import type { SessionSummaryStatus } from './sessionSummaryStatus';
 import type { UserRef } from './userRef';
 
 /**
- * API-12. createdBy is Scope 2 (05 §0.1).
+ * API-12
  */
 export interface SessionSummary {
   confirmedAt: string | null;
   confirmedBy: UserRef | null;
+  createdBy: UserRef;
   heldOn: string;
   id: string;
   status: SessionSummaryStatus;
