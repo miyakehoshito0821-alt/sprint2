@@ -6,7 +6,7 @@ import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import { useState } from 'react';
 import { isAdmin, useMe } from '../api/session';
 import { useQueryClient } from '@tanstack/react-query';
-import { stateErrorMessage } from '../api/errors';
+import { isForbidden, stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { useAddUser, useAdminListMeetings, useAdminListUsers, useGetAiEnabled, useReissuePassword, useSetAiEnabled, useSetUserActive, useToggleRole, useUpdateCallNames } from '../api/generated/endpoints';
 import type { AdminMeeting, AdminUser } from '../api/generated/model';
@@ -64,6 +64,9 @@ export function AdminUsersPage() {
   const [editingCall, setEditingCall] = useState<AdminUser | null>(null);
   const [editCall, setEditCall] = useState('');
   const [issued, setIssued] = useState<{ name: string; password: string } | null>(null);
+  // 05 §0.6: a write answered E-FORBIDDEN (the role was taken away since the page opened) shows
+  // the page's 権限なし state, and the dialogs close
+  const writeDenied = [active.error, role.error, add.error, saveCall.error, reissue.error].find(isForbidden);
   // E-NOT-FOUND and the rest: the list may be out of date, so it is read again (05 API-28〜31)
   const reload = () => void queryClient.invalidateQueries();
   const onListError = (isRole: boolean) => (error: unknown) => setFailed({ error, role: isRole });
@@ -111,6 +114,9 @@ export function AdminUsersPage() {
           setCallNames('');
           reload();
         },
+        onError: (e) => {
+          if (isForbidden(e)) setAdding(false);
+        },
       },
     );
   };
@@ -129,6 +135,7 @@ export function AdminUsersPage() {
           reload();
         },
         onError: (e) => {
+          if (isForbidden(e)) setEditingCall(null);
           if (e instanceof ApiError && e.code === 'E-NOT-FOUND') {
             setEditingCall(null);
             setFailed({ error: e, role: false });
@@ -153,7 +160,7 @@ export function AdminUsersPage() {
           )
         }
       />
-      <StateFrame screen="S-11" loading={isAdmin(me) && users.isLoading} error={isAdmin(me) ? users.error : forbidden} empty={null}>
+      <StateFrame screen="S-11" loading={isAdmin(me) && users.isLoading} error={isAdmin(me) ? (writeDenied ?? users.error) : forbidden} empty={null}>
         {failed && (
           <Alert data-id="S-11.E-02" severity="error" sx={{ mb: 2 }}>
             {listError(failed.error, failed.role)}
@@ -276,6 +283,8 @@ export function AdminMeetingsPage() {
   const meetings = useAdminListMeetings({ query: { enabled: isAdmin(me), retry: false } });
   const [editing, setEditing] = useState<AdminMeeting | null>(null);
   const [saved, setSaved] = useState(false);
+  // 05 §0.6: API-09 answered E-FORBIDDEN → the page's 権限なし state
+  const [denied, setDenied] = useState<unknown>(null);
   const edit = (meeting: AdminMeeting | null) => {
     setSaved(false);
     setEditing(meeting);
@@ -293,7 +302,7 @@ export function AdminMeetingsPage() {
       <StateFrame
         screen="S-12"
         loading={isAdmin(me) && meetings.isLoading}
-        error={isAdmin(me) ? meetings.error : forbidden}
+        error={isAdmin(me) ? (denied ?? meetings.error) : forbidden}
         isEmpty={meetings.data?.meetings.length === 0}
         empty={<EmptyNote title="会議はまだありません" body="会議は「会議」メニューの「新しい会議」から作れます。" />}
       >
@@ -335,6 +344,10 @@ export function AdminMeetingsPage() {
             <ParticipantEditor
               screen="S-12"
               meeting={editing}
+              onForbidden={(error) => {
+                setEditing(null);
+                setDenied(error);
+              }}
               onSaved={() => {
                 setEditing(null);
                 setSaved(true);
@@ -365,13 +378,17 @@ export function AdminAiPage() {
           queryClient.setQueryData(setting.queryKey, data);
           setAsking(false);
         },
+        onError: (e) => {
+          if (isForbidden(e)) setAsking(false);
+        },
       },
     );
 
   return (
     <>
       <PageHeader screen="S-13" title="AI 抽出" />
-      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? setting.error : forbidden} empty={null}>
+      {/* 05 §0.6: API-16 answered E-FORBIDDEN → 権限なし; any other failure E-STATE-ERROR */}
+      <StateFrame screen="S-13" loading={isAdmin(me) && setting.isLoading} error={isAdmin(me) ? ((isForbidden(save.error) ? save.error : null) ?? setting.error) : forbidden} empty={null}>
         {save.isSuccess && (
           <Alert data-id="S-13.E-STATE-SUCCESS" severity="success" sx={{ mb: 2, maxWidth: 640 }}>
             設定を保存しました。
