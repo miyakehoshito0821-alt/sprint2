@@ -7,13 +7,13 @@
 import type { ItemUpdateProgress } from './itemUpdateProgress';
 
 /**
- * API-25: only the fields sent are changed. A Scope 2 field (content) is not documented but
- * is answered with not_editable, so extra keys are kept for the check.
+ * API-25: only the fields sent are changed. content (F-20) is trimmed, 1〜2,000 characters
+ * (R-20-4).
  */
 export interface ItemUpdate {
   assigneeId?: string | null;
+  content?: string | null;
   dueOn?: string | null;
   progress?: ItemUpdateProgress;
   resolved?: boolean | null;
-  [key: string]: unknown;
- }
+}

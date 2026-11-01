@@ -103,11 +103,12 @@ def item_for_participant(session: Session, raw_id: str, user: User) -> Item:
 
 # 05 API-25: which fields apply to which kind. content is Scope 2 (not_editable in Scope 1).
 APPLICABLE = {
-    "todo": {"assignee_id", "due_on", "progress"},
-    "open": {"resolved"},
-    "decision": set[str](),
+    "todo": {"content", "assignee_id", "due_on", "progress"},
+    "open": {"content", "resolved"},
+    "decision": {"content"},
 }
 FIELD_NAMES = {
+    "content": "content",
     "assignee_id": "assigneeId",
     "due_on": "dueOn",
     "progress": "progress",
@@ -116,19 +117,19 @@ FIELD_NAMES = {
 
 
 def update_errors(
-    item: Item, changes: dict[str, Any], scope_2_fields: set[str], members: dict[uuid.UUID, bool]
+    item: Item, changes: dict[str, Any], members: dict[uuid.UUID, bool]
 ) -> list[dict[str, Any]]:
     """API-25 step 2. `members` maps each participant of the item's meeting to whether they are
-    active; `scope_2_fields` are the fields sent that Scope 1 does not take (content)."""
-    if not changes and not scope_2_fields:
+    active. The content's length and blankness are checked by the body (app/api/items.py)."""
+    if not changes:
         return [{"field": "", "rule": "empty_update"}]
-    errors: list[dict[str, Any]] = [
-        {"field": "content", "rule": "not_editable"} for _ in scope_2_fields
-    ]
+    errors: list[dict[str, Any]] = []
     for name, value in changes.items():
         field = FIELD_NAMES[name]
         if name not in APPLICABLE[item.kind]:
             errors.append({"field": field, "rule": "not_applicable"})
+        elif value is None and name == "content":
+            errors.append({"field": field, "rule": "required"})  # R-20-4
         elif value is None and name in ("progress", "resolved"):
             errors.append({"field": field, "rule": "format"})  # these are never empty
         elif name == "assignee_id":
@@ -147,7 +148,6 @@ def update_item(
     user: User,
     item: Item,
     changes: dict[str, Any],
-    scope_2_fields: set[str],
     now: datetime.datetime,
 ) -> Item:
     """API-25 steps 2–4 (the caller has checked that the user takes part). Allowed in an ended
@@ -159,7 +159,7 @@ def update_item(
             .where(MeetingParticipant.meeting_id == item.meeting_id)
         ).all()
     )
-    errors = update_errors(item, changes, scope_2_fields, members)
+    errors = update_errors(item, changes, members)
     if errors:
         raise ApiError(400, "E-VALIDATION", "request validation failed", errors)
     # Step 3 (Q27): the same values change nothing, not even the last update.
