@@ -1,13 +1,17 @@
-"""Calls OpenAI to extract candidates (05 §5, §5.1). Used by API-17 (task 18).
+"""Calls the Anthropic Claude API to extract candidates (05 §5, §5.1, ADR-008). Used by API-17
+(task 18).
 
 Outcomes:
 - ExtractionResult on success
-- AiDisabled when no API key is set (05 §0.6 E-AI-DISABLED; the key is not registered until
-  02 §6 #5 allows sending raw text, 06 §4)
+- AiDisabled when no API key is set (05 §0.6 E-AI-DISABLED; production registers the key only
+  through 06 §11's steps)
 - AiTimeout when the call does not finish within 115 seconds (E-AI-TIMEOUT)
-- AiFailed for every other failure: SDK errors, a refusal, an incomplete output, or an output
-  that is missing or fails validation (E-AI-FAILED)
-No retries: the user tries again from the screen (05 §5.1).
+- AiFailed for every other failure: SDK errors, a stop reason other than end_turn (a refusal or a
+  cut-off output, which may not match the schema), or an output that is missing or fails
+  validation (E-AI-FAILED)
+No retries: the user tries again from the screen (05 §5.1). The SDK retries twice by default, so
+the client is built with max_retries=0.
+https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 """
 
 import datetime
@@ -15,15 +19,18 @@ import functools
 from collections.abc import Callable
 from typing import Any
 
-import openai
+import anthropic
 from pydantic import ValidationError
 
-from app.ai.prompt import build_input
+from app.ai.prompt import INSTRUCTIONS, build_user_message
 from app.ai.schema import ExtractionResult
 from app.config import get_settings
 
-MODEL = "gpt-6-luna"
+MODEL = "claude-haiku-5-5"
 TIMEOUT_SECONDS = 115
+# Room for up to 300 candidates (API-17 step 7) and the model's thinking, while staying a
+# non-streaming request.
+MAX_TOKENS = 16000
 
 
 # Takes the meeting date and the raw text; tests replace it through `get_extractor`.
@@ -42,15 +49,6 @@ class AiFailed(Exception):
     pass
 
 
-def _has_refusal(response: Any) -> bool:
-    return any(
-        part.type == "refusal"
-        for output in response.output
-        if output.type == "message"
-        for part in output.content
-    )
-
-
 def extract_candidates(
     held_on: datetime.date,
     raw_text: str,
@@ -58,36 +56,35 @@ def extract_candidates(
     api_key: str = "",
     client: Any = None,
 ) -> ExtractionResult:
-    """`client` replaces the OpenAI client in tests; anything with `responses.parse(**kwargs)`."""
+    """`client` replaces the Anthropic client in tests; anything with `messages.parse(**kwargs)`."""
     if client is None:
         if not api_key:
-            raise AiDisabled("OPENAI_API_KEY is not set")
-        client = openai.OpenAI(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=0)
+            raise AiDisabled("ANTHROPIC_API_KEY is not set")
+        client = anthropic.Anthropic(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=0)
     try:
-        response = client.responses.parse(
+        response = client.messages.parse(
             model=MODEL,
-            input=build_input(held_on, raw_text),
-            text_format=ExtractionResult,
-            store=False,
+            max_tokens=MAX_TOKENS,
+            system=INSTRUCTIONS,
+            messages=[{"role": "user", "content": build_user_message(held_on, raw_text)}],
+            output_format=ExtractionResult,
         )
-    except openai.APITimeoutError as exc:
+    except anthropic.APITimeoutError as exc:
         raise AiTimeout("the AI service did not answer in time") from exc
-    except (openai.APIError, ValidationError) as exc:
+    except (anthropic.APIError, ValidationError) as exc:
         raise AiFailed(type(exc).__name__) from exc
-    if response.status != "completed":
-        raise AiFailed(f"response status {response.status}")
-    if _has_refusal(response):
-        raise AiFailed("the model refused")
-    parsed = response.output_parsed
+    if response.stop_reason != "end_turn":
+        raise AiFailed(f"stop reason {response.stop_reason}")
+    parsed = response.parsed_output
     if not isinstance(parsed, ExtractionResult):
         raise AiFailed("no parsed output")
     return parsed
 
 
 def get_extractor() -> Extractor | None:
-    """FastAPI dependency: the extraction call, or None when OPENAI_API_KEY is not set
+    """FastAPI dependency: the extraction call, or None when ANTHROPIC_API_KEY is not set
     (05 API-17 step 3)."""
-    api_key = get_settings().openai_api_key
+    api_key = get_settings().anthropic_api_key
     if not api_key:
         return None
     return functools.partial(extract_candidates, api_key=api_key)

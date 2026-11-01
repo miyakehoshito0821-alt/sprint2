@@ -12,13 +12,13 @@ SAMPLE = "../docs/samples/プロダクト定例_2026-09-22.txt"
 
 @pytest.fixture(autouse=True)
 def no_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     get_settings.cache_clear()
 
 
 def test_without_a_key_it_reports_and_stops(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([SAMPLE, "2026-09-22"]) == 2
-    assert "OPENAI_API_KEY" in capsys.readouterr().err
+    assert "ANTHROPIC_API_KEY" in capsys.readouterr().err
 
 
 def test_only_files_under_docs_samples_are_accepted(
