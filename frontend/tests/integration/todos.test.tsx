@@ -1,6 +1,6 @@
 // S-03 自分の ToDo, S-05's 確認 and タスク状況 tabs, S-09's ToDo list and S-14 on the generated
-// client (07 FE rows of TC-12-01・03・05・06, TC-13-04, TC-14-03・04, TC-15-02・06, TC-16-01, TC-SC-03's
-// filter part, and F-26's badge and E-13).
+// client (07 FE rows of TC-12-01・03・05・06, TC-13-04, TC-14-03・04, TC-15-02・06, TC-16-01,
+// TC-25-01・02, and F-26's badge and E-13).
 // The API is MSW; people and meetings are SEED-BASE; today is 2026-10-19.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -263,16 +263,50 @@ describe('S-05 確認・タスク状況', () => {
     expect(await screen.findByText('次の会議で確認することはありません')).toBeInTheDocument();
   });
 
-  it('shows every ToDo in タスク状況, done included, with no filters in Scope 1 (TC-14-03, TC-14-04 FE, TC-SC-03)', async () => {
+  const statusRows = () => [...document.querySelectorAll<HTMLElement>('[data-id="S-05.TAB-STATUS.E-TASK-ROW"]')].map((r) => r.querySelector('div')?.textContent);
+
+  it('shows every ToDo in タスク状況, done included, before any filter (TC-14-03, TC-14-04 FE)', async () => {
     given();
     renderApp(`/meetings/${m1.id}?tab=status`, { s05: <MeetingPage /> });
 
     await screen.findByText('済んだ ToDo');
     const rows = [...document.querySelectorAll<HTMLElement>('[data-id="S-05.TAB-STATUS.E-TASK-ROW"]')];
-    expect(rows.map((r) => r.querySelector('div')?.textContent)).toEqual(['X（10-06 の回から）', 'Z', '済んだ ToDo']);
+    expect(statusRows()).toEqual(['X（10-06 の回から）', 'Z', '済んだ ToDo']);
     expect(within(rows[0]).getByText('期限切れ')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: '担当者' })).not.toBeInTheDocument();
-    expect(document.querySelector('[data-id="S-05.E-20"]')).toBeNull();
+    // E-20 with its two filters, nothing chosen yet (as in the mock, 「すべて」 is the empty choice)
+    const filters = document.querySelector<HTMLElement>('[data-id="S-05.E-20"]')!;
+    expect(within(filters).getByRole('combobox', { name: '担当者' })).toBeInTheDocument();
+    expect(within(filters).getByRole('combobox', { name: '進捗' })).toBeInTheDocument();
+  });
+
+  it('narrows タスク状況 to one assignee (TC-25-01, R-25-1), the inactive one marked', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}?tab=status`, { s05: <MeetingPage /> });
+    const user = userEvent.setup();
+    await screen.findByText('済んだ ToDo');
+
+    await user.click(screen.getByRole('combobox', { name: '担当者' }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(options).toEqual(['すべて', ...m1.participants.map((u) => (u.isActive ? u.name : `${u.name}（無効）`))]);
+    await user.click(screen.getByRole('option', { name: '中村 美咲（無効）' }));
+
+    expect(statusRows()).toEqual(['Z']);
+  });
+
+  it('narrows タスク状況 to 完了 (TC-25-02), and says when nothing is left', async () => {
+    given();
+    renderApp(`/meetings/${m1.id}?tab=status`, { s05: <MeetingPage /> });
+    const user = userEvent.setup();
+    await screen.findByText('済んだ ToDo');
+
+    const filters = document.querySelector<HTMLElement>('[data-id="S-05.E-20"]')!;
+    await user.click(within(filters).getByRole('combobox', { name: '進捗' }));
+    await user.click(await screen.findByRole('option', { name: '完了' }));
+    expect(statusRows()).toEqual(['済んだ ToDo']);
+
+    await user.click(screen.getByRole('combobox', { name: '担当者' }));
+    await user.click(await screen.findByRole('option', { name: '中村 美咲（無効）' }));
+    expect(screen.getByText('条件に合う ToDo はありません')).toBeInTheDocument();
   });
 });
 
