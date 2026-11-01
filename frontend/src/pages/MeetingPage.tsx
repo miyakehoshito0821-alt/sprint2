@@ -1,6 +1,6 @@
 // S-05 会議体: tabs 次回会議前の確認 (F-15, F-16) / タスク状況 (F-14, F-25) / 開催回 (F-06, F-19)
 // API-07 for the frame, API-22 for 確認 and タスク状況 (API-25 for changes), API-12 for 開催回.
-import { Alert, Box, Button, Chip, IconButton, List, ListItem, ListItemText, Paper, Stack, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, IconButton, List, ListItem, ListItemText, MenuItem, Paper, Stack, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
@@ -10,13 +10,13 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isForbidden, stateErrorMessage } from '../api/errors';
 import { ApiError } from '../api/fetcher';
 import { getListSessionsQueryKey, useDeleteDraft, useGetMeeting, useListMeetingItems, useListSessions, useUpdateItem } from '../api/generated/endpoints';
-import type { MeetingItemsResponse } from '../api/generated/model';
+import type { Item, MeetingItemsResponse, UserRef } from '../api/generated/model';
 import { formatDateTime } from '../lib/datetime';
 import { isAdmin, isPm, useMe } from '../api/session';
 import { PageHeader } from '../components/AppLayout';
 import { EmptyNote, StateFrame } from '../components/StateFrame';
 import { TodoTable } from '../components/TodoTable';
-import { formatDate } from '../components/labels';
+import { formatDate, progressLabel } from '../components/labels';
 
 type TabKey = 'review' | 'status' | 'sessions';
 
@@ -125,11 +125,35 @@ function ReviewTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok
   );
 }
 
-/** S-05.TAB-STATUS (F-14): every ToDo, done included (R-14-2). Scope 1 has no filters (E-20〜E-22, F-25). */
-function StatusTab({ data, onSaved }: { data: MeetingItemsResponse; onSaved: (ok: boolean) => void }) {
+type Progress = NonNullable<Item['progress']>;
+
+/** S-05.TAB-STATUS (F-14): every ToDo, done included (R-14-2), narrowed in the screen by
+ *  assignee and progress (E-20〜E-22, F-25, R-25-1; API-22 is not called again). */
+function StatusTab({ data, participants, onSaved }: { data: MeetingItemsResponse; participants: UserRef[]; onSaved: (ok: boolean) => void }) {
+  const [assignee, setAssignee] = useState('');
+  const [progress, setProgress] = useState<Progress | ''>('');
+  const todos = data.todos.filter((t) => (!assignee || t.assignee?.id === assignee) && (!progress || t.progress === progress));
   return (
     <Stack spacing={2} data-f="F-14">
-      {data.todos.length === 0 ? <EmptyNote title="条件に合う ToDo はありません" body="絞り込みの条件を変えてください。" /> : <TodoTable screen="S-05.TAB-STATUS" items={data.todos} onProgressSaved={onSaved} />}
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} data-id="S-05.E-20" data-f="F-25">
+        <TextField data-id="S-05.E-21" select label="担当者" value={assignee} onChange={(e) => setAssignee(e.target.value)} sx={{ minWidth: 200 }}>
+          <MenuItem value="">すべて</MenuItem>
+          {participants.map((u) => (
+            <MenuItem key={u.id} value={u.id}>
+              {u.isActive ? u.name : `${u.name}（無効）`}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField data-id="S-05.E-22" select label="進捗" value={progress} onChange={(e) => setProgress(e.target.value as Progress | '')} sx={{ minWidth: 160 }}>
+          <MenuItem value="">すべて</MenuItem>
+          {(Object.keys(progressLabel) as Progress[]).map((p) => (
+            <MenuItem key={p} value={p}>
+              {progressLabel[p]}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Stack>
+      {todos.length === 0 ? <EmptyNote title="条件に合う ToDo はありません" body="絞り込みの条件を変えてください。" /> : <TodoTable screen="S-05.TAB-STATUS" items={todos} onProgressSaved={onSaved} />}
     </Stack>
   );
 }
@@ -258,7 +282,7 @@ export function MeetingPage() {
             <Tab data-id="S-05.E-05" value="sessions" label="開催回" />
           </Tabs>
           {tab === 'review' && <ItemsTab meetingId={meeting.id}>{(data, onSaved) => <ReviewTab data={data} onSaved={onSaved} />}</ItemsTab>}
-          {tab === 'status' && <ItemsTab meetingId={meeting.id}>{(data, onSaved) => <StatusTab data={data} onSaved={onSaved} />}</ItemsTab>}
+          {tab === 'status' && <ItemsTab meetingId={meeting.id}>{(data, onSaved) => <StatusTab data={data} participants={meeting.participants} onSaved={onSaved} />}</ItemsTab>}
           {tab === 'sessions' && <SessionsTab meetingId={meeting.id} ended={meeting.endedAt !== null} />}
         </>
       )}

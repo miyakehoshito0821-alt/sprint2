@@ -12,6 +12,7 @@ import { MyTodosPage } from './pages/MyTodosPage';
 import { NewSessionPage } from './pages/NewSessionPage';
 import { PasswordPage } from './pages/PasswordPage';
 import { ReviewSessionPage } from './pages/ReviewSessionPage';
+import { SearchPage } from './pages/SearchPage';
 import { SessionDetailPage } from './pages/SessionDetailPage';
 import { theme } from './theme/theme';
 
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
           { path: '/meetings/:meetingId/sessions/new', element: <NewSessionPage /> }, // S-07
           { path: '/meetings/:meetingId/sessions/:sessionId/review', element: <ReviewSessionPage /> }, // S-08
           { path: '/meetings/:meetingId/sessions/:sessionId', element: <SessionDetailPage /> }, // S-09
+          { path: '/search', element: <SearchPage /> }, // S-10
           { path: '/admin/users', element: <AdminUsersPage /> }, // S-11
           { path: '/admin/meetings', element: <AdminMeetingsPage /> }, // S-12
           { path: '/admin/ai', element: <AdminAiPage /> }, // S-13

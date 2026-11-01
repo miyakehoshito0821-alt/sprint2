@@ -1,8 +1,9 @@
-// Common frame: navigation (F-13 / meetings / admin) and the account menu (F-03, F-01 logout).
-// Scope 1 has no 検索 (NAV.E-03, S-10; F-21 is Scope 2, TC-SC-01).
+// Common frame: navigation (F-13 / meetings / 検索 F-21 / admin) and the account menu (F-03, F-01
+// logout).
 import { Alert, AppBar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Toolbar, Typography, useMediaQuery, useTheme } from '@mui/material';
 import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
+import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
@@ -48,6 +49,7 @@ export function AppLayout() {
   const main: NavEntry[] = [
     { id: 'NAV.E-01', label: '自分の ToDo', to: '/todos', icon: <AssignmentTurnedInOutlined />, f: 'F-13' },
     { id: 'NAV.E-02', label: '会議', to: '/meetings', icon: <GroupsOutlined /> },
+    { id: 'NAV.E-03', label: '検索', to: '/search', icon: <SearchOutlined />, f: 'F-21' },
   ];
   const admin: NavEntry[] = [
     { id: 'NAV.E-05', label: '利用者', to: '/admin/users', icon: <PeopleOutlined />, f: 'F-17' },
