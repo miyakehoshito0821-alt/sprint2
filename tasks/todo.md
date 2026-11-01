@@ -700,6 +700,29 @@
 
 **状況（2026-10-31）:** PR #35 で Scope 1（task 23〜27）を本番に出し、デプロイの TC-SMOKE-1〜4 がすべて ok。FN-02 と8名の登録は担当 B が了承（task 10）。ただし、PR #35 の直後に dev に入った PR #34（本番の HTTP では `crypto.randomUUID` が無く、S-07「取り込んで候補の確認へ」が反応しない不具合の修正）は、まだ本番に出ていない。もう一度 `dev` → `main` で出し、本番で S-07 から確定まで進めることを確かめる。そのあとチームの確認が済んだら Scope 2 に進む
 
+### - [ ] Task 38: AI 抽出の呼び先を Anthropic（Claude Haiku 5.5）に変え、本番で有効にする（ADR-008）
+
+**Description:** 02 §6 #5 の許可（2026-10-31）と利用者の決定（2026-11-01）により、AI 抽出（API-17）の呼び先を OpenAI（`gpt-6-luna`）から Anthropic の Claude API（`claude-haiku-5-5`）に変える。設計の書き戻しは `docs/anthropic-switch`（ADR-008）。backend の SDK を `anthropic` にし、Terraform の変数・SSM の名前を変え、担当 B が本番でキーを登録して有効にする。
+
+**Acceptance criteria:**
+- [x] `backend/app/ai/client.py` が `client.messages.parse(model="claude-haiku-5-5", …, output_format=ExtractionResult)` で呼ぶ。`timeout=115`・`max_retries=0`。`stop_reason` が `end_turn` 以外は E-AI-FAILED（05 §5.1）
+- [x] 依存が `openai` から `anthropic==2.3.0` に替わり、`uv.lock` に残る。01 §6「選定した版」に書いた
+- [x] 環境変数は `ANTHROPIC_API_KEY`（`app/config.py`・`.env.example`・`try_extract`）。ExtractionResult と API-17 の契約（`openapi.json`）は変わらない
+- [x] Terraform: `anthropic_api_key_registered`、SSM `/salt-sprint2/prod/anthropic-api-key`、タスク定義の `secrets` の `ANTHROPIC_API_KEY`。`infrastructure/README.md`「Turn on AI extraction」に手順
+- [ ] 担当 B: task 38 だけを `hotfix/anthropic-client` で `main` に出したあと（Scope 2 は Checkpoint G のまま。2026-11-01 利用者の決定）、06 §11「AI 抽出を有効にする手順」で SSM に登録し、`anthropic_api_key_registered = true` で apply する。tfvars のイメージタグを、そのとき動いている SHA に合わせる
+- [ ] システム管理者が S-13 で有効にし、架空のサンプルで API-17 が 200 を返す（115秒以内）
+
+**Verification:**
+- [x] Tests pass: `cd backend && uv run pytest`（320 passed、2026-11-01）。ruff・mypy・`app.export_openapi` の差分なし
+- [x] `terraform fmt -check`・`terraform validate`
+- [ ] Manual check: 担当 B が手元で `ANTHROPIC_API_KEY=... uv run python -m app.ai.try_extract` を架空のサンプル1件で流す
+
+**Dependencies:** Checkpoint F、`docs/anthropic-switch` のマージ
+
+**Design references:** ADR-008, 02 §6 #5, 05 §5・§5.1・API-17, 06 §4・§11, 07 N-03・TC-07-AI
+
+**Files likely touched:** `backend/app/ai/client.py`, `backend/app/ai/prompt.py`, `backend/app/config.py`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/tests/`, `infrastructure/*.tf`, `infrastructure/README.md`, `.env.example`
+
 ---
 
 ## Phase 4: Scope 2
@@ -766,4 +789,4 @@
 
 ### Checkpoint H: 完了
 - [ ] 07 §1 のカバレッジ表の TC- がすべて緑、または手動で判定済み
-- [ ] 手動の TC-07-AI は、02 §6 #5 の許可が出たら行う（出なければ未実施として記録する）
+- [ ] 手動の TC-07-AI を行う（02 §6 #5 は 2026-10-31 に許可。task 38 のあと。架空のサンプルだけ）

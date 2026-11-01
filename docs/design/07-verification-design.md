@@ -26,7 +26,7 @@
 
 - CI（GitHub Actions）の、`dev` への PR ごとのジョブで流す。失敗したらマージできない（06 §5 の CI の検査に足す）
 - ジョブの中で ENV-01 と同じ構成を立てる: PostgreSQL 18 の service container、uvicorn のバックエンド、`vite preview` のフロントエンド（`/api` をバックエンドへ中継）。Playwright の `webServer` で起動する
-- 毎回空の DB にマイグレーションを流し、§0.4 のテストデータを投入する。`OPENAI_API_KEY` は設定しない（AI 抽出は無効のまま）
+- 毎回空の DB にマイグレーションを流し、§0.4 のテストデータを投入する。`ANTHROPIC_API_KEY` は設定しない（AI 抽出は無効のまま）
 - ブラウザは `npx playwright install --with-deps` で入れる。ヘッドレスで実行する
 - 再試行は CI で1回まで（`retries: 1`）。トレースは `retain-on-failure`、スクリーンショットは `only-on-failure`。`playwright-report/` を artifact として残す（出典: https://playwright.dev/docs/test-use-options 、https://playwright.dev/docs/ci-intro ）
 - 本番（ENV-02）には流さない。本番に触るのは疎通確認（TC-SMOKE-1〜4）と、性能の参考計測（TC-N-01 の #2）だけ
@@ -216,7 +216,7 @@ F-26 の回数の表示は Scope 2 だが、回数を数える処理（R-26、05
 |----|---------|------|-----|-------|
 | N-01 | V9 のデータ量（利用者8・会議体10・開催回300・項目3,000、うち ToDo 1,500）を ENV-01 の本番と同じビルドに入れ、Playwright で S-03・S-04・S-05 の3タブを開いて、操作から一覧の表示が終わるまでを5回測る | 各画面の中央値が2秒以内 | TC-N-01 | 1 |
 | N-02 | 50,000文字と50,001文字の原文で S-07 → S-08 → 確定を試す | 50,000 は確定できる。50,001 は S-07 で上限の表示、API-20 は 400 `rawText` `max_length` | TC-N-02（TC-06-03 と同じ手順） | 1 |
-| N-03 | OpenAI の呼び出しを、115秒を超えて待つ偽物に差し替える（結合）。画面は API-17 の応答を130秒以上遅らせる MSW（結合 FE） | バックエンドは 115 秒で 504 `E-AI-TIMEOUT`。画面は 125 秒で時間切れの文言を出し、手動入力に進める | TC-N-03（TC-07-07 と同じ） | 1 |
+| N-03 | Claude API の呼び出しを、115秒を超えて待つ偽物に差し替える（結合）。画面は API-17 の応答を130秒以上遅らせる MSW（結合 FE） | バックエンドは 115 秒で 504 `E-AI-TIMEOUT`。画面は 125 秒で時間切れの文言を出し、手動入力に進める | TC-N-03（TC-07-07 と同じ） | 1 |
 | N-04 | 06 §7 の稼働率の測り方（`HealthyHostCount` が 0 の時間を月ごとに集計） | 月の計画外の停止が約 7.3 時間以内（SLO） | TC-N-04（手動・担当 B・月1回） | 1 |
 | N-05 | RDS の自動バックアップの設定（保持1日）を確かめ、スナップショットから別のインスタンスに復元して、T-01・T-05・T-07・T-10 の件数を元と比べる（06 §6） | 設定が1日で、4表の件数が一致 | TC-N-05（手動・担当 B・演習期間中に1回） | 1 |
 | N-06 | AC-01-1〜AC-01-6, AC-03-1〜AC-03-5 のケース。加えて T-01.password_hash が `$argon2` で始まり、平文と一致しないこと | 該当 TC がすべて合格。password_hash が Argon2 の形式 | TC-N-06（＋TC-01-*, TC-03-*） | 1 |
@@ -324,7 +324,7 @@ Scope 1 では開催回を API-20（確定）で作る。Scope 2 は API-14（�
 
 | TC | 種 | レベル | 対応 | Given | When | Then |
 |----|----|--------|------|-------|------|------|
-| TC-07-01 | 正 | 結合 BE | AC-07-1 / API-17 | T-04 有効、`OPENAI_API_KEY` は偽物、AI を偽物（決定・ToDo・未決を各1件返す） | U1 で API-17（M1、開催日、原文） | 200、`candidates` に kind が decision・todo・open の3件、source はすべて "ai"。DB の行数は変わらない（R-07-7） |
+| TC-07-01 | 正 | 結合 BE | AC-07-1 / API-17 | T-04 有効、`ANTHROPIC_API_KEY` は偽物、AI を偽物（決定・ToDo・未決を各1件返す） | U1 で API-17（M1、開催日、原文） | 200、`candidates` に kind が decision・todo・open の3件、source はすべて "ai"。DB の行数は変わらない（R-07-7） |
 | TC-07-02 | 正 | 結合 FE | AC-07-2 / S-08.E-08 | MSW の API-17 を3秒遅らせる | E-06「AI で抽出する」を押す | 応答まで E-08「抽出しています。最大120秒かかります。…」と進捗バーが出て、その間も「候補を追加」が押せる |
 | TC-07-03 | 正 | 単体 BE | AC-07-3, R-07-2 / §5.3 | assigneeMention「高橋さん」 | 照合 | U8、aiAssigneeUnconfirmed = true |
 | TC-07-04 | 異 | 単体 BE | AC-07-4, R-07-2 | assigneeMention「小林さん」（誰にも当たらない） | 照合 | assigneeId = null、印 false |
@@ -332,7 +332,7 @@ Scope 1 では開催回を API-20（確定）で作る。Scope 2 は API-14（�
 | TC-07-06 | 正 | 単体 BE・結合 FE | AC-07-6, R-07-4 / S-08.E-24, E-27 | BE: 推定が入った候補。FE: MSW の候補 aiAssigneeUnconfirmed・aiDueUnconfirmed = true | BE: 抽出の後処理。FE: S-08 を描く | BE: 両方の印が true。FE: 「AI の推定・未確認」のバッジが担当者と期限に出る |
 | TC-07-07 | 異 | 結合 BE・FE | AC-07-7, R-07-5, R-07-6, N-03 / API-17 E-AI-TIMEOUT | BE: AI を116秒待つ偽物。FE: MSW を130秒遅らせる | API-17 | BE: 115秒で 504 `E-AI-TIMEOUT`、ログに記録。FE: 125秒で「AI 抽出が120秒以内に終わりませんでした（時間切れ）。候補を手で追加して進められます。」、手動入力ができる |
 | TC-07-08 | 異 | 結合 BE・FE | AC-07-7, R-07-6 / API-17 E-AI-FAILED | AI の偽物が (a) 例外 (b) refusal (c) 途中切れ (d) スキーマ違反 | API-17 | (a)〜(d) とも 502 `E-AI-FAILED`。FE は「AI 抽出に失敗しました。もう一度試すか、候補を手で追加して進められます。」 |
-| TC-07-09 | 異 | 結合 BE・FE | AC-07-8, R-07-1 / API-17 E-AI-DISABLED, S-07 E-SEND | (a) T-04 無効 (b) T-04 有効だが `OPENAI_API_KEY` 未設定 | API-17 | (a)(b) とも 409 `E-AI-DISABLED`。FE は S-08.E-06 が押せず、S-07 の E-SEND に無効の文言（「…原文は外部へは送信しません。…」） |
+| TC-07-09 | 異 | 結合 BE・FE | AC-07-8, R-07-1 / API-17 E-AI-DISABLED, S-07 E-SEND | (a) T-04 無効 (b) T-04 有効だが `ANTHROPIC_API_KEY` 未設定 | API-17 | (a)(b) とも 409 `E-AI-DISABLED`。FE は S-08.E-06 が押せず、S-07 の E-SEND に無効の文言（「…原文は外部へは送信しません。…」） |
 | TC-07-10 | 正 | 結合 FE | AC-07-8, R-07-1 / S-07.E-SEND | MSW の API-15 が `enabled: true` | S-07 を開く | E-SEND に有効の文言（外部の AI サービスへ送られる旨） |
 | TC-07-11 | 異 | 単体 BE | AC-07-9 | assigneeMention「佐藤さん」、acceptingSpeaker なし | 照合 | null（U2・U3 の2人に当たる） |
 | TC-07-12 | 異 | 単体 BE | AC-07-10 | assigneeMention (a)「法務の木村さん」(b)「各チーム」(c)「全員」 | 照合 | (a)〜(c) とも null |
@@ -346,14 +346,14 @@ Scope 1 では開催回を API-20（確定）で作る。Scope 2 は API-14（�
 | TC-07-20 | 正 | 単体 BE | 05 §5.3 期限の表 | D = 2026-10-20（火）。(a) `{weekday, 0, mon}` (b) `{month_end, 0}` (c) `{date, 10, 1}` (d) `{date, 2, 30}` | 期限の計算 | (a) null（D より前） (b) 2026-10-31 (c) 2027-10-01 (d) null（存在しない日付） |
 | TC-07-21 | 異 | 結合 BE | 05 API-17 Process 7 | AI の偽物が、内容が空の候補1件と2,500文字の候補1件と301件目を含む結果を返す | API-17 | 空の候補は無く、2,500文字は2,000文字に切られ、件数は300 |
 | TC-07-22 | 異 | 結合 BE | API-17 E-FORBIDDEN, E-VALIDATION | — | (a) U4 で M3 に API-17 (b) rawText 空で API-17 | (a) 403 `E-FORBIDDEN` (b) 400 `{field:"rawText", rule:"required"}` |
-| TC-07-AI | 正 | 手動（評価） | AC-07-1, AC-07-12, R-07-8 / §4.2 | ENV-01、`OPENAI_API_KEY` を設定、T-04 有効 | §4.2 の手順で `docs/samples/` の12件を抽出 | §4.2 の評価表に記録。AC-07-12: 定例 10-20 で「完了にする」候補が0件 |
+| TC-07-AI | 正 | 手動（評価） | AC-07-1, AC-07-12, R-07-8 / §4.2 | ENV-01、`ANTHROPIC_API_KEY` を設定、T-04 有効 | §4.2 の手順で `docs/samples/` の12件を抽出 | §4.2 の評価表に記録。AC-07-12: 定例 10-20 で「完了にする」候補が0件 |
 
 ### 2.8 F-08 AI 抽出の有効・無効の切り替え
 
 | TC | 種 | レベル | 対応 | Given | When | Then |
 |----|----|--------|------|-------|------|------|
 | TC-08-01 | 正 | 結合 BE | AC-08-1, R-08-1 / API-15 / T-04 | マイグレーション直後 | API-15 | `enabled: false` |
-| TC-08-02 | 正 | 結合 BE | AC-08-2 / S-13 / API-16, API-17 | `OPENAI_API_KEY` は偽物、AI は偽物 | U6 で API-16（true）→ API-17 → API-16（false）→ API-17 | 1回目の API-17 は 200、2回目は 409 `E-AI-DISABLED`。T-04.updated_by が U6 |
+| TC-08-02 | 正 | 結合 BE | AC-08-2 / S-13 / API-16, API-17 | `ANTHROPIC_API_KEY` は偽物、AI は偽物 | U6 で API-16（true）→ API-17 → API-16（false）→ API-17 | 1回目の API-17 は 200、2回目は 409 `E-AI-DISABLED`。T-04.updated_by が U6 |
 | TC-08-03 | 異 | 結合 BE | AC-08-3, R-08-2 / API-16 | — | U1（PM）で API-16 | 403 `E-FORBIDDEN`、T-04 は変わらない |
 | TC-08-04 | 正 | 結合 BE | §0.8 | T-04 無効 | U6 で API-16（false） | 200、T-04.updated_at が変わらない |
 | TC-08-05 | 正 | 結合 FE | AC-08-2 / S-13.E-01, E-04, E-05 / API-16 | MSW の API-15 が `enabled: false` | E-01 を押す → E-04 の確認 → E-05「許可を確認済み・有効にする」 | E-04 が出て、E-05 で API-16（`enabled: true`）を1回呼び、「設定を保存しました。」。E-04 で「やめる」なら呼ばない |
@@ -708,7 +708,7 @@ Scope 1 では開催回を API-20（確定）で作る。Scope 2 は API-14（�
 
 | TC | 経路 | 手順 | 実施者 | 頻度 |
 |----|------|------|--------|------|
-| TC-07-AI | J-03-4 | ENV-01 で `OPENAI_API_KEY` を設定し、T-04 を有効にする → `docs/samples/` の原文12件を、それぞれの会議体・開催日で S-07 → S-08「AI で抽出する」→ 候補を `docs/design/sample-data.md` の整理と並べ、評価表（候補の過不足、担当者・期限の推定の当否、「完了にする」候補が0件であること）に記録 → 確定はせず破棄。本番（ENV-02）では行なわない。原文は架空のサンプルだけを使う | 実装した人と別の1名 | プロンプトかモデルを変えたとき、Scope 1 のリリース前 |
+| TC-07-AI | J-03-4 | ENV-01 で `ANTHROPIC_API_KEY` を設定し、T-04 を有効にする → `docs/samples/` の原文12件を、それぞれの会議体・開催日で S-07 → S-08「AI で抽出する」→ 候補を `docs/design/sample-data.md` の整理と並べ、評価表（候補の過不足、担当者・期限の推定の当否、「完了にする」候補が0件であること）に記録 → 確定はせず破棄。本番（ENV-02）では行なわない。原文は架空のサンプルだけを使う | 実装した人と別の1名 | プロンプトかモデルを変えたとき、Scope 1 のリリース前 |
 | TC-N-04 | — | 06 §7 の方法で月の停止時間を集計し、§5 に記録 | 担当 B | 月1回 |
 | TC-N-05 | — | 06 §6「復元の確かめ」の手順 | 担当 B | 演習期間中に1回 |
 | TC-N-11 | J-01〜J-04 | WCAG 2.2 AA の達成基準の一覧で、Scope 1〜3 の主要画面を点検 | 2名 | Scope 3 の実装時 |

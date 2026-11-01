@@ -135,7 +135,7 @@ jobs:
   # 07 §0.2: the journeys J-01〜J-04 end to end on every PR into dev (TC-E2E-01〜04, with the axe
   # check TC-N-10 and the N-01 measurement TC-N-01). The same shape as ENV-01: PostgreSQL 18,
   # uvicorn and `vite preview`, started by Playwright's webServer (e2e/playwright.config.ts) on an
-  # empty database given SEED-BASE. OPENAI_API_KEY is not set: AI extraction stays off.
+  # empty database given SEED-BASE. ANTHROPIC_API_KEY is not set: AI extraction stays off.
   # https://playwright.dev/docs/ci-intro
   e2e:
     name: e2e (Playwright, axe)
