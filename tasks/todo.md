@@ -725,26 +725,34 @@
 
 ---
 
-### - [ ] Task 28: F-19 下書きの途中保存・再開・削除（BE）
+### - [x] Task 28: F-19 下書きの途中保存・再開・削除（BE）
 
 **Description:** T-09 candidates のマイグレーション（`0004`）と、API-14（下書きの開催回の作成）・API-18（候補の保存）・API-19（下書きの削除）・API-33（下書きの確定）を作る。API-12 に下書きの行と `createdBy` を、API-13 に `rawText` と下書きの `candidates` を足す（Scope 2 の項目）。API-33 の確定は、API-20 の検証・持ち越しの加算・T-10・T-11 の書き込みを共通にして使い、同じトランザクションで T-09 を消す。
 
 **Acceptance criteria:**
-- [ ] `alembic upgrade head` で T-09 が 04 のとおり（列・型・CHECK・UNIQUE・FK の CASCADE / RESTRICT）にでき、`downgrade` で戻せる（ローカルだけ）
-- [ ] TC-19-01〜06 と TC-U-10 が通る。TC-26-06 が通る
-- [ ] API-14・18・19・33 のエラーが 05 のとおり（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED・E-FORBIDDEN・E-VALIDATION の rule）。§2.30 のエラー網羅表の該当の行が通る
-- [ ] 外した候補の excluded_by・excluded_at が、保存をまたいで保存した人・時刻のまま残る（04 T-09 の遷移、TC-19-02）
-- [ ] 下書きの ToDo が API-22・API-24 に出ない（TC-19-05）
-- [ ] API-20 は残し、Scope 1 の API-20 のテストがそのまま通る（「着手の前に確かめること」#2）。API-33 は API-20 と同じ検証・書き込みを共通の処理で使う
-- [ ] `backend/openapi.json` に API-14・18・19・33 と、API-12・13 の Scope 2 の項目が載る
+- [x] `alembic upgrade head` で T-09 が 04 のとおり（列・型・CHECK・UNIQUE・FK の CASCADE / RESTRICT）にでき、`downgrade` で戻せる（ローカルだけ）
+- [x] TC-19-01〜06 と TC-U-10 が通る。TC-26-06 が通る
+- [x] API-14・18・19・33 のエラーが 05 のとおり（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED・E-FORBIDDEN・E-VALIDATION の rule）。§2.30 のエラー網羅表の該当の行が通る
+- [x] 外した候補の excluded_by・excluded_at が、保存をまたいで保存した人・時刻のまま残る（04 T-09 の遷移、TC-19-02）
+- [x] 下書きの ToDo が API-22・API-24 に出ない（TC-19-05）
+- [x] API-20 は残し、Scope 1 の API-20 のテストがそのまま通る（「着手の前に確かめること」#2）。API-33 は API-20 と同じ検証・書き込みを共通の処理で使う
+- [x] `backend/openapi.json` に API-14・18・19・33 と、API-12・13 の Scope 2 の項目が載る
 
 **Verification:**
-- [ ] Tests pass: `cd backend && uv run pytest`
-- [ ] Manual check: `psql` で `\d candidates` を 04 T-09 と見比べる
+- [x] Tests pass: `cd backend && uv run pytest`
+- [x] Manual check: `psql` で `\d candidates` を 04 T-09 と見比べる
 
 **Dependencies:** Checkpoint F
 
 **Design references:** F-19, R-19-1〜R-19-3, AC-19-1〜AC-19-4, AC-26-6, API-12, API-13, API-14, API-18, API-19, API-33, T-07, T-08, T-09, 04 Q24, 05 §0.8, TC-19-01〜06, TC-26-06, TC-U-10
+
+**状況（2026-11-01）:** できた。ブランチ `feature/drafts` の4つのコミット（T-09 と `0004`、API-14・19 と API-12・13 の項目、API-18、API-33）。`app/services/drafts.py` が API-14・18・19・33、確定の書き込み（持ち越し・T-10・T-11）は API-20 と共通の `write_confirmation`（`app/services/confirm.py`）。**API-20 の契約・動きは変えていない**（本文の型は API-14 の型を継いだが、OpenAPI の ConfirmSession は同じ。既存のテストはそのまま通る）。TC-19-01〜06、TC-26-06、TC-U-10 と、TC-04-02・06-02・06-03・06-05・06-10・11-06・11-13・19-04・24-01 の API-14・18・19・33 の部分が通る（`tests/integration/test_drafts.py`、`test_schema_sessions.py`）。BE 360 件・FE 135 件が緑。TC-SC-07・08 から、createSession・saveCandidates・deleteDraft・confirmDraft と createdBy・rawText・candidates の確かめを外した（07 §0.5）。FE は生成クライアントを作り直し、S-09 のテストのデータに新しい必須の項目を足しただけ（画面は task 28b）。決めたこと:
+  - API-18 の「印は値があるときだけ true」の rule は 05 に名前が無いので `not_applicable` にした（ToDo 以外の担当者・期限・印と同じ）。**05 は担当 D の領域なので、05 には書き戻していない。担当 D に確認する**
+  - API-18 は T-07 の行を `FOR UPDATE` でロックしてから置き換える（同じ下書きの保存と確定が重ならないように。API-33 の手順 2 と同じ行）
+  - API-14 は、同じ ID が同時に2回送られて行の作成がぶつかったときも E-ALREADY-CREATED にする
+  - API-20 と同じく、本文の形の誤り（型・形式・文字数・件数・重複）は、手順 2〜4（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED）より先に 400 になる（画面からは起きない）
+  - 終了した会議体の確かめ（TC-24-01 の API-14・33 の部分）は、API-10 が task 35 なので、テストで ended_at を直接入れている
+  - E2E（TC-E2E-03）は手元では流していない。S-07・S-08 の流れは task 28b まで変わらないので、CI で確かめる
 
 **Files likely touched:** `backend/alembic/versions/0004_candidates_table.py`, `backend/app/models/sessions.py`, `backend/app/api/sessions.py`, `backend/app/services/sessions.py`, `backend/app/services/confirm.py`, `backend/tests/integration/test_drafts.py`, `backend/openapi.json`
 
@@ -757,18 +765,27 @@
 **Description:** S-07 の E-08「取り込む」を API-14 で下書きを作る形に変え、S-08 に E-41（保存した時刻）・E-43「下書き保存」（API-18）を出し、確定を API-33 にする。S-08 の表示で API-13 から保存した候補を読み、下書きを再開できるようにする。S-05「開催回」タブに下書きの行・E-32（下書きの再開）・E-33（下書きの削除。API-19）を出す。
 
 **Acceptance criteria:**
-- [ ] 下書きとして保存し、画面を閉じて開き直すと、入力した内容が残っている（AC-19-1。TC-19-01 の E2E の行）
-- [ ] S-05 の下書き行を押すと S-08 が開き、確定済みの行は S-09 が開く（S-05.E-31）
-- [ ] 03 の S-07・S-08・S-05 の Scope 2 の要素が出る。API-14・18・19・33 のエラーが 05 の「画面での扱い」のとおりに出る
-- [ ] TC-SC-03（下書きの削除の部分）・TC-SC-04（「下書き保存」の部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
-- [ ] TC-E2E-03 が、下書きを作る流れで通る
+- [x] 下書きとして保存し、画面を閉じて開き直すと、入力した内容が残っている（AC-19-1。TC-19-01 の E2E の行）
+- [x] S-05 の下書き行を押すと S-08 が開き、確定済みの行は S-09 が開く（S-05.E-31）
+- [x] 03 の S-07・S-08・S-05 の Scope 2 の要素が出る。API-14・18・19・33 のエラーが 05 の「画面での扱い」のとおりに出る
+- [x] TC-SC-03（下書きの削除の部分）・TC-SC-04（「下書き保存」の部分）を、「着手の前に確かめること」#1 で決めたとおりに扱う
+- [x] TC-E2E-03 が、下書きを作る流れで通る
 - [ ] TC-V-05（開催回タブ）・TC-V-07・TC-V-08 の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）
 
 **Verification:**
-- [ ] Tests pass: `cd frontend && npm test` と `cd e2e && npx playwright test e2e/j03.spec.ts`
+- [x] Tests pass: `cd frontend && npm test` と `cd e2e && npx playwright test e2e/j03.spec.ts`
 - [ ] Manual check: 担当 C が手元で J-03-3〜J-03-5 を、下書き保存・再開・削除を含めて通す
 
 **Dependencies:** Task 28
+
+**状況（2026-11-01）:** 実装とテストはできた（ブランチ `feature/drafts-ui`）。残りは、見た目の一致（2名）と担当 C の手動の確認の2つで、どちらも人が行なう。
+  - S-07: 「取り込む」で API-14 を呼んで下書きを作り、S-08 へ移る。開催回の ID は画面を開いたときに1回だけ作り、送り直しでも同じ ID を送る（E-ALREADY-CREATED なら、エラーを出さずに S-08 へ）。E-07 に 03 のエラー表の文言を出す。403 は「権限なし」
+  - S-08: 開くたびに API-13 を読み直す（キャッシュを使わない。保存したあとに開き直したとき、古い候補を出さないため）。確定済みなら S-09 へ移す（AC-18-3）。E-43「下書き保存」（API-18）と E-41（保存した時刻。Asia/Tokyo の「14:05」）を出し、確定は API-33。E-42 と離脱の警告（E-60）は、保存していない変更があるときだけ出す（03 の E-42「変更があって未保存のとき」）。E-SESSION-CONFIRMED は S-09 へ。確定のあとは、S-09 と S-05 の一覧を読み直させる
+  - S-05「開催回」タブ: 下書きの行（E-32「下書き（確定前）」、「作成: 氏名。押すと続きから再開します。」）。行を押すと S-08、E-33 で API-19。API-19 の 403・E-SESSION-CONFIRMED は一覧の読み直し、それ以外は E-STATE-ERROR の文言
+  - 下書き保存の失敗は、05 API-18 のとおり S-08.E-40 に E-STATE-ERROR の文言を出す。E-40 の見出しは 03 のとおり「確定できません」のままなので、保存の失敗にも「確定できません」と出る。見た目の一致のときに気になるようなら、03 に戻して決める
+  - TC-SC-03 の下書きの部分（S-05 に下書きの行が無いこと）と TC-SC-04 の「下書き保存」の部分を外した（07 §0.5）。「もう一度抽出する」が無いことの確かめは task 29 まで残す
+  - FE のテストは 157 件（もとは 135 件）。TC-E2E-03 に「下書き保存 → S-05 の下書き行から開き直す」を足し、手元で E2E の5件がすべて通った
+  - 見た目の一致（TC-V-05・07・08）の手で流すスペック（`e2e/visual/`）には、Scope 2 の状態（E-41、下書きの行）をまだ足していない
 
 **Design references:** F-19, S-05（E-31〜E-33）, S-07（E-08）, S-08（E-41, E-43, E-44）, API-12, API-13, API-14, API-18, API-19, API-33, TC-19-01, TC-SC-03, TC-SC-04, TC-E2E-03, TC-V-05, TC-V-07, TC-V-08, モック `mock-agreed` の S-05・S-07・S-08
 

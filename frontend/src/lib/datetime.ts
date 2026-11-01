@@ -14,3 +14,8 @@ export function formatDateTime(iso: string): string {
   const p = Object.fromEntries(parts.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
+
+/** The time of day only, "14:05" (03 S-08.E-41「下書きを保存しました（14:05）」). */
+export function formatTime(iso: string): string {
+  return formatDateTime(iso).slice(11);
+}

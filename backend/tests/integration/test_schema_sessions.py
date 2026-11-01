@@ -1,5 +1,5 @@
-"""T-07, T-08, T-10, T-11 after `alembic upgrade head` (04 §3; 07 §3 TC-U-07, TC-U-08, TC-U-11,
-TC-U-12). Rows are inserted directly, not through the operations."""
+"""T-07, T-08, T-09, T-10, T-11 after `alembic upgrade head` (04 §3; 07 §3 TC-U-07, TC-U-08,
+TC-U-10, TC-U-11, TC-U-12). Rows are inserted directly, not through the operations."""
 
 import uuid
 from typing import Any
@@ -55,7 +55,13 @@ def rejected(db: Connection, insert: Any) -> None:
 
 def test_tables_exist(db: Connection) -> None:
     tables = set(inspect(db).get_table_names())
-    assert {"sessions", "session_participants", "items", "excluded_candidates"} <= tables
+    assert {
+        "sessions",
+        "session_participants",
+        "candidates",
+        "items",
+        "excluded_candidates",
+    } <= tables
 
 
 def test_session_confirmation_pair(db: Connection, seed: SeedBase) -> None:
@@ -117,3 +123,83 @@ def test_confirmed_session_cannot_be_deleted_with_its_items(db: Connection, seed
     s = insert_session(db, seed)
     insert_item(db, seed, s)
     rejected(db, lambda: db.execute(text("DELETE FROM sessions WHERE id = :s"), {"s": s}))
+
+
+def insert_draft(db: Connection, seed: SeedBase) -> uuid.UUID:
+    return insert_session(db, seed, status="draft", confirmed_by=None, confirmed_at=None)
+
+
+def insert_candidate(db: Connection, session_id: uuid.UUID, **values: Any) -> None:
+    row = {
+        "session_id": session_id,
+        "kind": "decision",
+        "content": "候補",
+        "assignee_id": None,
+        "due_on": None,
+        "ai_assignee_unconfirmed": False,
+        "ai_due_unconfirmed": False,
+        "source": "manual",
+        "excluded_by": None,
+        "excluded_at": None,
+        "position": 0,
+    } | values
+    columns = ", ".join(row)
+    params = ", ".join(f":{c}" for c in row)
+    db.execute(text(f"INSERT INTO candidates ({columns}) VALUES ({params})"), row)
+
+
+@pytest.mark.parametrize("kind", ["decision", "open"])
+def test_only_a_todo_candidate_has_an_assignee_or_a_due_date(
+    db: Connection, seed: SeedBase, kind: str
+) -> None:
+    # TC-U-10 (ck_candidates_todo_only): the assignee, the due date and the AI marks are a ToDo's
+    s, u2 = insert_draft(db, seed), seed.users["U2"]
+    rejected(db, lambda: insert_candidate(db, s, kind=kind, assignee_id=u2))
+    rejected(db, lambda: insert_candidate(db, s, kind=kind, due_on="2026-10-30"))
+    rejected(db, lambda: insert_candidate(db, s, kind=kind, ai_due_unconfirmed=True))
+    insert_candidate(db, s, kind=kind)
+
+
+def test_an_ai_mark_needs_the_value_it_marks(db: Connection, seed: SeedBase) -> None:
+    # TC-U-10 (ck_candidates_ai_*): a mark of an estimate needs the value it marks
+    s, u2 = insert_draft(db, seed), seed.users["U2"]
+    rejected(db, lambda: insert_candidate(db, s, kind="todo", ai_assignee_unconfirmed=True))
+    rejected(db, lambda: insert_candidate(db, s, kind="todo", ai_due_unconfirmed=True))
+    insert_candidate(
+        db,
+        s,
+        kind="todo",
+        assignee_id=u2,
+        due_on="2026-10-30",
+        ai_assignee_unconfirmed=True,
+        ai_due_unconfirmed=True,
+    )
+    insert_candidate(db, s, kind="todo", position=1)  # 担当者不明 (04 T-09)
+
+
+def test_candidate_values(db: Connection, seed: SeedBase) -> None:
+    s, u1 = insert_draft(db, seed), seed.users["U1"]
+    rejected(db, lambda: insert_candidate(db, s, kind="task"))
+    rejected(db, lambda: insert_candidate(db, s, source="human"))
+    rejected(db, lambda: insert_candidate(db, s, content="あ" * 2001))
+    rejected(db, lambda: insert_candidate(db, s, position=-1))
+    rejected(db, lambda: insert_candidate(db, s, excluded_by=u1))
+    rejected(db, lambda: insert_candidate(db, s, excluded_at="2026-10-20T05:00:00Z"))
+    insert_candidate(db, s, content="", excluded_by=u1, excluded_at="2026-10-20T05:00:00Z")
+    rejected(db, lambda: insert_candidate(db, s))  # the same position again
+    insert_candidate(db, s, content="あ" * 2000, position=1)
+
+
+def test_deleting_a_draft_deletes_its_candidates_and_participants(
+    db: Connection, seed: SeedBase
+) -> None:
+    # 04 Q24: T-08 and T-09 go with their draft (ON DELETE CASCADE)
+    s = insert_draft(db, seed)
+    insert_candidate(db, s)
+    db.execute(
+        text("INSERT INTO session_participants (session_id, user_id) VALUES (:s, :u)"),
+        {"s": s, "u": seed.users["U1"]},
+    )
+    db.execute(text("DELETE FROM sessions WHERE id = :s"), {"s": s})
+    for table in ("candidates", "session_participants"):
+        assert db.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 0

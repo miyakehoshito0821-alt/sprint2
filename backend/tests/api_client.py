@@ -100,3 +100,37 @@ def confirm(
             body[key] = value
     url = f"/api/v1/meetings/{meeting_id}/sessions/confirmed"
     return client.post(url, json=body, headers=FETCH)
+
+
+def create_draft(
+    client: TestClient, meeting_id: Any, held_on: str = "2026-10-20", **values: Any
+) -> httpx2.Response:
+    """API-14 with a valid body; `values` (camelCase) replace or remove (None) its fields."""
+    body: dict[str, Any] = {
+        "sessionId": str(uuid.uuid4()),
+        "heldOn": held_on,
+        "participantIds": [],
+        "rawText": "田中: 今日の議題は…",
+    }
+    for key, value in values.items():
+        if value is None:
+            body.pop(key)
+        else:
+            body[key] = value
+    return client.post(f"/api/v1/meetings/{meeting_id}/sessions", json=body, headers=FETCH)
+
+
+def save_candidates(
+    client: TestClient, session_id: Any, candidates: list[dict[str, Any]]
+) -> httpx2.Response:
+    """API-18"""
+    url = f"/api/v1/sessions/{session_id}/candidates"
+    return client.put(url, json={"candidates": candidates}, headers=FETCH)
+
+
+def confirm_draft(
+    client: TestClient, session_id: Any, candidates: list[dict[str, Any]]
+) -> httpx2.Response:
+    """API-33"""
+    url = f"/api/v1/sessions/{session_id}/confirm"
+    return client.post(url, json={"candidates": candidates}, headers=FETCH)
