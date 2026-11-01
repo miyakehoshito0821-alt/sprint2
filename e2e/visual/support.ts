@@ -175,7 +175,7 @@ export async function compare(mock: Page, impl: Page, tc: string, state: string,
   writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ tc, state, width, note, missing }, null, 2));
 }
 
-/** Both sides at this width (07 §4b: 1280, and 375 for Scope 3). */
+/** Both sides at this width (07 §4b: 1280; 375 was for Scope 3, dropped by ADR-009). */
 export async function setWidth(mock: Page, impl: Page, width: number) {
   await mock.setViewportSize({ width, height: 800 });
   await impl.setViewportSize({ width, height: 800 });

@@ -1084,22 +1084,24 @@ Checkpoint F ─┬─ task 28（BE）─ task 28b（FE）─ task 29
 - [ ] Scope 2 の TC-（E2E と見た目の一致の Scope 2 の行を含む）がすべて緑
 - [ ] 担当 C が、手元で J-01〜J-04 の Scope 2 の手順を通す
 - [ ] 担当 B の承認で `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
-- [ ] チームに確認してから Scope 3 に進む
+- [x] ~~チームに確認してから Scope 3 に進む~~ → Scope 3 は見送り（2026-11-01、利用者が判断。ADR-009）。このプロジェクトの終点はこの Checkpoint G
 
 ---
 
-## Phase 5: Scope 3
+## Phase 5: Scope 3（見送り。ADR-009）
 
-### - [ ] Task 36: N-12 スマートフォン幅（375px）
+2026-11-01、利用者が Scope 3 をやらないと決めた。task 36・37 は行なわない。
+
+### - [ ] ~~Task 36: N-12 スマートフォン幅（375px）~~（見送り。ADR-009）
 - **Acceptance:** TC-N-12 を2名で確かめる（S-03・S-05・S-14 が横スクロールなしで使える）
 - **Design references:** N-12, 07 §4.2
 - **Dependencies:** Checkpoint F
 
-### - [ ] Task 37: N-13 キーボード操作、N-11 WCAG 2.2 AA の点検
+### - [ ] ~~Task 37: N-13 キーボード操作、N-11 WCAG 2.2 AA の点検~~（見送り。ADR-009）
 - **Acceptance:** TC-N-13・TC-N-11 を2名で確かめ、07 §5 に記録する
 - **Design references:** N-11, N-13, 07 §4.2
 - **Dependencies:** Checkpoint F
 
 ### Checkpoint H: 完了
-- [ ] 07 §1 のカバレッジ表の TC- がすべて緑、または手動で判定済み
+- [ ] 07 §1 のカバレッジ表の TC- がすべて緑、または手動で判定済み（Scope 3 の TC-N-11〜13 と 375px の TC-V は除く。ADR-009）
 - [ ] 手動の TC-07-AI を行う（02 §6 #5 は 2026-10-31 に許可。task 38 のあと。架空のサンプルだけ）

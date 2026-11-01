@@ -1,4 +1,4 @@
-// TC-V-05 S-05 会議 (3 tabs: 初期・空・読込中・エラー・権限なし・成功; 375 is Scope 3).
+// TC-V-05 S-05 会議 (3 tabs: 初期・空・読込中・エラー・権限なし・成功; 375 is Scope 3, dropped: ADR-009).
 // 03 S-05: 成功 is API-25 (確認・タスク状況); the 開催回 tab has no 成功. 権限なし is the whole screen.
 import { reseed } from '../support';
 import { changeFirstProgress, compare, expect, logInBoth, mockState, openMeeting, openTab, test, walkStates } from './support';

@@ -1,6 +1,6 @@
 // TC-V-11 S-11 利用者 (初期・読込中・エラー; 追加・再発行 and their 仮パスワードの表示 are in scope2.spec.ts),
 // TC-V-12 S-12 会議の設定（管理）(初期・読込中・エラー・成功), TC-V-13 S-13 AI 抽出 (無効・有効・
-// 有効化の確認) and TC-V-14 S-14 ToDo の編集 (初期・無効の担当者・エラー; 375 is Scope 3).
+// 有効化の確認) and TC-V-14 S-14 ToDo の編集 (初期・無効の担当者・エラー; 375 is Scope 3, dropped: ADR-009).
 import type { Page } from '@playwright/test';
 import { reseed } from '../support';
 import { compare, expect, implOnly, logInBoth, mockState, navBoth, openMeeting, test, walkStates } from './support';
