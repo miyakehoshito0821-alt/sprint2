@@ -720,7 +720,7 @@
 **着手の前に確かめること（未決。回答があるまで、該当する task は始めない）:**
 
 1. ~~TC-SC-01〜08 のうち、Scope 2 で成り立たなくなる部分を、どう扱うか~~ → **決定（2026-11-01、利用者）**: task ごとに、その機能の TC-SC の部分を外し、同じ task の Scope 2 のケースで「出ること」を確かめる。07 §0.5 に書き戻した。各 task の「TC-SC-0x を、#1 で決めたとおりに扱う」は、この扱いを指す
-2. API-20（開催回を作って確定。Scope 1）を Scope 2 で残すか。Scope 2 では S-07 で下書きを作り（API-14）、S-08 は API-33 で確定するため、API-20 を呼ぶ画面がなくなる。05 にはその扱いが書かれていない。TC-26-01〜05・07 と TC-E2E-03 は API-20 を通している。05 の判断なので担当 D に確認する（関係する task: 28）
+2. ~~API-20（開催回を作って確定。Scope 1）を Scope 2 で残すか~~ → **決定（2026-11-01、利用者）**: 残す。Scope 2 の S-08 からは呼ばれなくなるが、07 §2.6 の読み方どおりで、API-20 を通す 07 のケース（約30件）と既存のテストをそのまま使う。05 の API-20 の Scope の欄に書き戻した。05 は担当 D の領域なので、担当 D に知らせる
 3. task 29（F-18 AI 抽出の再実行）を担当 B が受け持つか。F-07 の実装は担当 B と決めている（2026-10-31）。F-18 は API-17 をそのまま使い、変わるのは S-08 の画面だけ（関係する task: 29）
 
 ---
@@ -735,13 +735,14 @@
 - [ ] API-14・18・19・33 のエラーが 05 のとおり（E-MEETING-ENDED・E-ALREADY-CREATED・E-SESSION-CONFIRMED・E-FORBIDDEN・E-VALIDATION の rule）。§2.30 のエラー網羅表の該当の行が通る
 - [ ] 外した候補の excluded_by・excluded_at が、保存をまたいで保存した人・時刻のまま残る（04 T-09 の遷移、TC-19-02）
 - [ ] 下書きの ToDo が API-22・API-24 に出ない（TC-19-05）
+- [ ] API-20 は残し、Scope 1 の API-20 のテストがそのまま通る（「着手の前に確かめること」#2）。API-33 は API-20 と同じ検証・書き込みを共通の処理で使う
 - [ ] `backend/openapi.json` に API-14・18・19・33 と、API-12・13 の Scope 2 の項目が載る
 
 **Verification:**
 - [ ] Tests pass: `cd backend && uv run pytest`
 - [ ] Manual check: `psql` で `\d candidates` を 04 T-09 と見比べる
 
-**Dependencies:** Checkpoint F。着手の前に「着手の前に確かめること」#1・#2
+**Dependencies:** Checkpoint F
 
 **Design references:** F-19, R-19-1〜R-19-3, AC-19-1〜AC-19-4, AC-26-6, API-12, API-13, API-14, API-18, API-19, API-33, T-07, T-08, T-09, 04 Q24, 05 §0.8, TC-19-01〜06, TC-26-06, TC-U-10
 
