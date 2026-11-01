@@ -1,6 +1,6 @@
-"""API-28 利用者の有効・無効, API-32 管理用の利用者一覧 (docs/design/05-api-ipo.md). The Scope 2
-operations on users (API-27, API-29〜API-31) and API-32's callNames are added with Scope 2
-(05 §0.1)."""
+"""API-27 利用者の追加, API-28 利用者の有効・無効, API-29 役割の付け外し,
+API-31 会議での呼ばれ方の変更, API-32 管理用の利用者一覧 (docs/design/05-api-ipo.md).
+API-30 (仮パスワードの再発行) comes with task 34."""
 
 import uuid
 from typing import Annotated, Any
@@ -13,6 +13,7 @@ from app.clock import Clock, get_clock
 from app.db import get_session
 from app.models import User
 from app.schemas.base import ApiModel
+from app.schemas.users import AddUser, CallNamesUpdate, RolesUpdate
 from app.services import admin_users as service
 
 router = APIRouter(prefix="/api/v1/admin")
@@ -21,7 +22,8 @@ FORBIDDEN: dict[int | str, dict[str, Any]] = {403: {"description": "E-FORBIDDEN"
 
 
 class AdminUser(ApiModel):
-    """mustChangePassword is S-11's 「有効（初回ログイン前）」 (03); added to 05 in task 24."""
+    """mustChangePassword is S-11's 「有効（初回ログイン前）」 (03); added to 05 in task 24.
+    callNames are the user's T-02 rows in the order they were added (S-11.E-09)."""
 
     id: uuid.UUID
     name: str
@@ -30,9 +32,10 @@ class AdminUser(ApiModel):
     is_admin: bool
     is_active: bool
     must_change_password: bool
+    call_names: list[str]
 
     @classmethod
-    def of(cls, user: User) -> AdminUser:
+    def of(cls, user: User, call_names: list[str]) -> AdminUser:
         return cls(
             id=user.id,
             name=user.name,
@@ -41,7 +44,12 @@ class AdminUser(ApiModel):
             is_admin=user.is_admin,
             is_active=user.is_active,
             must_change_password=user.must_change_password,
+            call_names=call_names,
         )
+
+
+def admin_user(session: Session, user: User) -> AdminUser:
+    return AdminUser.of(user, service.call_names_of(session, [user.id]).get(user.id, []))
 
 
 class AdminUsersResponse(ApiModel):
@@ -61,7 +69,9 @@ def get_users(
     _: Annotated[User, Depends(admin)],
     session: Annotated[Session, Depends(get_session)],
 ) -> AdminUsersResponse:
-    return AdminUsersResponse(users=[AdminUser.of(u) for u in service.list_users(session)])
+    users = service.list_users(session)
+    names = service.call_names_of(session, [u.id for u in users])
+    return AdminUsersResponse(users=[AdminUser.of(u, names.get(u.id, [])) for u in users])
 
 
 @router.put(
@@ -82,5 +92,71 @@ def put_active(
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> AdminUserResponse:
     return AdminUserResponse(
-        user=AdminUser.of(service.set_active(session, user_id, body.active, clock()))
+        user=admin_user(session, service.set_active(session, user_id, body.active, clock()))
     )
+
+
+class UserAdded(ApiModel):
+    user: AdminUser
+    temporary_password: str
+
+
+UserId = Annotated[uuid.UUID, Path(alias="userId")]
+
+
+@router.post(
+    "/users",
+    operation_id="addUser",
+    status_code=201,
+    dependencies=[Depends(require_csrf_header)],
+    responses={**FORBIDDEN, 409: {"description": "E-EMAIL-TAKEN"}},
+)
+def post_user(
+    body: AddUser,
+    _: Annotated[User, Depends(admin)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> UserAdded:
+    """API-27 (Scope 2): the temporary password is in this answer only (S-11.E-21)."""
+    user, temporary_password = service.add_user(session, body, clock())
+    return UserAdded(user=admin_user(session, user), temporary_password=temporary_password)
+
+
+@router.put(
+    "/users/{userId}/roles",
+    operation_id="toggleRole",
+    dependencies=[Depends(require_csrf_header)],
+    responses={
+        **FORBIDDEN,
+        404: {"description": "E-NOT-FOUND"},
+        409: {"description": "E-LAST-ADMIN"},
+    },
+)
+def put_roles(
+    user_id: UserId,
+    body: RolesUpdate,
+    _: Annotated[User, Depends(admin)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> AdminUserResponse:
+    """API-29 (Scope 2)"""
+    user = service.set_roles(session, user_id, body.is_pm, body.is_admin, clock())
+    return AdminUserResponse(user=admin_user(session, user))
+
+
+@router.put(
+    "/users/{userId}/call-names",
+    operation_id="updateCallNames",
+    dependencies=[Depends(require_csrf_header)],
+    responses={**FORBIDDEN, 404: {"description": "E-NOT-FOUND"}},
+)
+def put_call_names(
+    user_id: UserId,
+    body: CallNamesUpdate,
+    _: Annotated[User, Depends(admin)],
+    session: Annotated[Session, Depends(get_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> AdminUserResponse:
+    """API-31 (Scope 2)"""
+    user = service.set_call_names(session, user_id, body.call_names, clock())
+    return AdminUserResponse(user=admin_user(session, user))

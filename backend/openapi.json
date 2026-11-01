@@ -14,6 +14,38 @@
         "title": "ActiveUpdate",
         "type": "object"
       },
+      "AddUser": {
+        "description": "API-27",
+        "properties": {
+          "callNames": {
+            "default": [],
+            "items": {
+              "maxLength": 50,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Callnames",
+            "type": "array"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "AddUser",
+        "type": "object"
+      },
       "AdminMeeting": {
         "properties": {
           "endedAt": {
@@ -76,8 +108,15 @@
         "type": "object"
       },
       "AdminUser": {
-        "description": "mustChangePassword is S-11's 「有効（初回ログイン前）」 (03); added to 05 in task 24.",
+        "description": "mustChangePassword is S-11's 「有効（初回ログイン前）」 (03); added to 05 in task 24.\ncallNames are the user's T-02 rows in the order they were added (S-11.E-09).",
         "properties": {
+          "callNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Callnames",
+            "type": "array"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -115,7 +154,8 @@
           "isPm",
           "isAdmin",
           "isActive",
-          "mustChangePassword"
+          "mustChangePassword",
+          "callNames"
         ],
         "title": "AdminUser",
         "type": "object"
@@ -178,6 +218,25 @@
           "enabled"
         ],
         "title": "AiExtractionUpdate",
+        "type": "object"
+      },
+      "CallNamesUpdate": {
+        "description": "API-31: the whole list, which replaces the current one.",
+        "properties": {
+          "callNames": {
+            "items": {
+              "maxLength": 50,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Callnames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "callNames"
+        ],
+        "title": "CallNamesUpdate",
         "type": "object"
       },
       "CandidateIn": {
@@ -1352,6 +1411,25 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "RolesUpdate": {
+        "description": "API-29: the value of both roles; the screen sends the one pressed turned over.",
+        "properties": {
+          "isAdmin": {
+            "title": "Isadmin",
+            "type": "boolean"
+          },
+          "isPm": {
+            "title": "Ispm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isPm",
+          "isAdmin"
+        ],
+        "title": "RolesUpdate",
+        "type": "object"
+      },
       "SaveCandidates": {
         "description": "API-18: every candidate of the draft. Their order becomes the position (04 T-09).",
         "properties": {
@@ -1649,6 +1727,23 @@
         "title": "SessionsResponse",
         "type": "object"
       },
+      "UserAdded": {
+        "properties": {
+          "temporaryPassword": {
+            "title": "Temporarypassword",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AdminUser"
+          }
+        },
+        "required": [
+          "user",
+          "temporaryPassword"
+        ],
+        "title": "UserAdded",
+        "type": "object"
+      },
       "UserRef": {
         "properties": {
           "id": {
@@ -1764,6 +1859,42 @@
           }
         },
         "summary": "Get Users"
+      },
+      "post": {
+        "description": "API-27 (Scope 2): the temporary password is in this answer only (S-11.E-21).",
+        "operationId": "addUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "409": {
+            "description": "E-EMAIL-TAKEN"
+          }
+        },
+        "summary": "Post User"
       }
     },
     "/api/v1/admin/users/{userId}/active": {
@@ -1816,6 +1947,109 @@
           }
         },
         "summary": "Put Active"
+      }
+    },
+    "/api/v1/admin/users/{userId}/call-names": {
+      "put": {
+        "description": "API-31 (Scope 2)",
+        "operationId": "updateCallNames",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallNamesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "404": {
+            "description": "E-NOT-FOUND"
+          }
+        },
+        "summary": "Put Call Names"
+      }
+    },
+    "/api/v1/admin/users/{userId}/roles": {
+      "put": {
+        "description": "API-29 (Scope 2)",
+        "operationId": "toggleRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Userid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "E-VALIDATION"
+          },
+          "403": {
+            "description": "E-FORBIDDEN"
+          },
+          "404": {
+            "description": "E-NOT-FOUND"
+          },
+          "409": {
+            "description": "E-LAST-ADMIN"
+          }
+        },
+        "summary": "Put Roles"
       }
     },
     "/api/v1/auth/login": {

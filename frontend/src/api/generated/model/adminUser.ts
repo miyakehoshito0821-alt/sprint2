@@ -7,8 +7,10 @@
 
 /**
  * mustChangePassword is S-11's 「有効（初回ログイン前）」 (03); added to 05 in task 24.
+ * callNames are the user's T-02 rows in the order they were added (S-11.E-09).
  */
 export interface AdminUser {
+  callNames: string[];
   email: string;
   id: string;
   isActive: boolean;

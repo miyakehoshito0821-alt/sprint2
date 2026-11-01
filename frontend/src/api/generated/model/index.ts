@@ -6,6 +6,7 @@
  */
 
 export * from './activeUpdate';
+export * from './addUser';
 export * from './adminMeeting';
 export * from './adminMeetingsResponse';
 export * from './adminUser';
@@ -13,6 +14,7 @@ export * from './adminUserResponse';
 export * from './adminUsersResponse';
 export * from './aiExtractionSetting';
 export * from './aiExtractionUpdate';
+export * from './callNamesUpdate';
 export * from './candidateIn';
 export * from './candidateInKind';
 export * from './candidateInSource';
@@ -54,6 +56,7 @@ export * from './myTodoProgress';
 export * from './myTodosResponse';
 export * from './participantsUpdate';
 export * from './passwordChange';
+export * from './rolesUpdate';
 export * from './saveCandidates';
 export * from './searchParams';
 export * from './searchResponse';
@@ -68,5 +71,6 @@ export * from './sessionResponse';
 export * from './sessionsResponse';
 export * from './sessionSummary';
 export * from './sessionSummaryStatus';
+export * from './userAdded';
 export * from './userRef';
 export * from './usersResponse';
