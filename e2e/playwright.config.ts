@@ -2,7 +2,7 @@
 // with the axe check (TC-N-10) and the N-01 measurement (TC-N-01).
 // Both servers start here, as on ENV-01: uvicorn on an empty database that is migrated and given
 // SEED-BASE (tests.e2e_seed), and `vite preview` of the production build, which forwards /api to
-// that backend. OPENAI_API_KEY is never set (AI extraction stays off).
+// that backend. ANTHROPIC_API_KEY is never set (AI extraction stays off).
 // https://playwright.dev/docs/test-webserver https://playwright.dev/docs/test-use-options
 // https://playwright.dev/docs/ci-intro https://playwright.dev/docs/test-retries
 import { defineConfig, devices } from '@playwright/test';
@@ -36,7 +36,7 @@ export default defineConfig({
       command: 'uv run python -m tests.e2e_seed --fresh && uv run uvicorn app.main:app --host 127.0.0.1 --port 8001',
       cwd: '../backend',
       url: `${BACKEND_URL}/api/health`,
-      env: env({ ...backendEnv(), OPENAI_API_KEY: '' }),
+      env: env({ ...backendEnv(), ANTHROPIC_API_KEY: '' }),
       reuseExistingServer: false,
       timeout: 120_000,
     },
