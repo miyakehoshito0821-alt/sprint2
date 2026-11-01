@@ -5,6 +5,7 @@ The passwords are fictional test values kept only in this file (N-08).
 import datetime
 import logging
 import uuid
+from collections.abc import Iterator
 from typing import Any
 
 import httpx2
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Row, text
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.oneoff.initial_users import register_initial_users
 from app.oneoff.inputs import InitialUsersInput
 from tests.api_client import FETCH, NOW, Clock, set_password
@@ -200,6 +202,34 @@ def test_logout_revokes_and_the_old_cookie_no_longer_works(
     after = client.get("/api/v1/me")
     assert after.status_code == 401
     assert after.json()["error"]["code"] == "E-UNAUTHORIZED"
+
+
+@pytest.fixture(params=[True, False], ids=["secure", "not-secure"])
+def cookie_secure(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[bool]:
+    """COOKIE_SECURE for one test. The cached settings are read again on the way in and on the
+    way out, so the value never reaches another test."""
+    with monkeypatch.context() as patched:
+        patched.setenv("COOKIE_SECURE", str(request.param).lower())
+        get_settings.cache_clear()
+        yield request.param
+    get_settings.cache_clear()
+
+
+def test_cookie_secure_follows_the_setting(
+    client: TestClient, u2: uuid.UUID, cookie_secure: bool
+) -> None:
+    # TC-C-05 (05 §0.2): Secure on the cookie API-01 sets, and on the one logout (API-02) clears,
+    # follows COOKIE_SECURE; a browser may keep a Secure cookie that a clearing without it names
+    assert get_settings().cookie_secure is cookie_secure
+
+    set_cookie = login(client).headers["set-cookie"]
+    cleared = client.post("/api/v1/auth/logout", headers=FETCH).headers["set-cookie"]
+
+    assert set_cookie.startswith("session=") and cleared.startswith("session=")
+    assert ("Secure" in set_cookie) is cookie_secure
+    assert ("Secure" in cleared) is cookie_secure
 
 
 def test_logout_without_a_valid_cookie_is_still_204(client: TestClient) -> None:

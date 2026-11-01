@@ -7,6 +7,7 @@ A small app is built here with the same handlers and dependencies the real route
 import datetime
 import json
 import logging
+import re
 import uuid
 from pathlib import Path
 from typing import Annotated
@@ -129,6 +130,35 @@ def test_write_without_csrf_header_is_rejected_before_the_body_is_read(client: T
     assert response.json() == {
         "error": {"code": "E-CSRF", "message": "missing X-Requested-With header", "details": []}
     }
+
+
+def test_every_write_of_the_real_app_needs_the_csrf_header() -> None:
+    # TC-C-03, for every route (05 §0.4): the check is attached route by route, so one left out
+    # would only show here. The writes come from the committed openapi.json, which CI checks is
+    # what the app exports (the app's cached schema could carry a route another test added);
+    # without the header each is refused before the login check, and with it by something else
+    from app.main import app
+
+    spec = json.loads((Path(__file__).parents[2] / "openapi.json").read_text(encoding="utf-8"))
+    writes = [
+        (method.upper(), re.sub(r"\{[^}]+\}", str(uuid.uuid4()), path))
+        for path, item in spec["paths"].items()
+        for method in item
+        if method in ("post", "put", "patch", "delete")
+    ]
+    assert len(writes) == 19  # 05 §1: every POST, PUT, PATCH and DELETE
+
+    with TestClient(app, raise_server_exceptions=False) as real:
+        for method, url in writes:
+            refused = real.request(method, url, json={})
+            assert (method, url, refused.status_code) == (method, url, 403)
+            assert refused.json()["error"]["code"] == "E-CSRF", (method, url)
+            allowed = real.request(method, url, json={}, headers=CSRF)
+            # some answer with no body (logout's 204); only a 403 can carry E-CSRF
+            assert allowed.status_code != 403 or allowed.json()["error"]["code"] != "E-CSRF", (
+                method,
+                url,
+            )
 
 
 def test_api_error_uses_the_common_shape(client: TestClient) -> None:
