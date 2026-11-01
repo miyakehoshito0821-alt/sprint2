@@ -486,7 +486,7 @@ def test_open_items_by_origin_then_position(as_: As, seed: SeedBase) -> None:
 @pytest.mark.parametrize("who", ["U4", "U6"])
 def test_non_participant_gets_403(as_: As, db: Connection, seed: SeedBase, who: str) -> None:
     # TC-04-02 (U4) and TC-04-05 / TC-05-06 (U6) on API-22 and API-25; missing or malformed IDs
-    # get the same answer
+    # get the same answer. R-20-1: the content too is edited only by the meeting's participants
     confirm(as_("U1"), seed.meetings["M3"], [todo(seed.users["U2"], "X")])
     x = item_id(db, "X")
     client = as_(who)
@@ -494,16 +494,23 @@ def test_non_participant_gets_403(as_: As, db: Connection, seed: SeedBase, who: 
     answers = [
         client.get(f"/api/v1/meetings/{seed.meetings['M3']}/items"),
         patch(client, x, progress="done"),
+        patch(client, x, content="参加者でない人が直した内容"),
         patch(client, str(uuid.uuid4()), progress="done"),
         patch(client, "not-a-uuid", progress="done"),
         client.get(f"/api/v1/meetings/{uuid.uuid4()}/items"),
     ]
 
-    assert [a.json() for a in answers] == [FORBIDDEN] * 5
-    assert db.execute(text("SELECT progress FROM items")).scalar_one() == "todo"
+    assert [a.json() for a in answers] == [FORBIDDEN] * 6
+    row = db.execute(text("SELECT progress, content FROM items")).one()
+    assert tuple(row) == ("todo", "X")
 
 
-def test_update_needs_the_csrf_header(as_: As, db: Connection, seed: SeedBase) -> None:
+@pytest.mark.parametrize("body", [{"progress": "done"}, {"content": "CSRF なしで直した内容"}])
+def test_update_needs_the_csrf_header(
+    as_: As, db: Connection, seed: SeedBase, body: dict[str, Any]
+) -> None:
     confirm(as_("U1"), seed.meetings["M1"], [todo(seed.users["U2"], "X")])
-    response = as_("U1").patch(f"/api/v1/items/{item_id(db, 'X')}", json={"progress": "done"})
+    response = as_("U1").patch(f"/api/v1/items/{item_id(db, 'X')}", json=body)
     assert response.json()["error"]["code"] == "E-CSRF"
+    row = db.execute(text("SELECT progress, content FROM items")).one()
+    assert tuple(row) == ("todo", "X")
