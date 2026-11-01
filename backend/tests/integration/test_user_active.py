@@ -1,5 +1,6 @@
-"""API-28 and API-32 against the database (07 TC-17-02・04・06・07・08・09・12, the Scope 1 rows;
-TC-SC-08's API-32 part). U6 is the only system administrator in SEED-BASE (07 §0.4).
+"""API-28 and API-32 against the database (07 TC-17-02・04・06・07・08・09・12, the Scope 1 rows).
+API-27, 29 and 31 are in test_admin_users.py. U6 is the only system administrator in SEED-BASE
+(07 §0.4).
 Passwords are fictional test values (N-08)."""
 
 import uuid
@@ -28,8 +29,8 @@ def is_active(db: Connection, user_id: uuid.UUID) -> bool:
 
 
 def test_admin_lists_every_user(as_: As, db: Connection, seed: SeedBase) -> None:
-    # API-32: by name, inactive included; TC-SC-08: no callNames in Scope 1. mustChangePassword
-    # is S-11's 「有効（初回ログイン前）」
+    # API-32: by name, inactive included, with the call names in the order they were added
+    # (Scope 2, S-11.E-09). mustChangePassword is S-11's 「有効（初回ログイン前）」
     db.execute(text("UPDATE users SET is_active = false WHERE id = :u"), {"u": seed.users["U7"]})
     db.execute(
         text("UPDATE users SET must_change_password = true WHERE id = :u"),
@@ -49,7 +50,9 @@ def test_admin_lists_every_user(as_: As, db: Connection, seed: SeedBase) -> None
         "isAdmin": True,
         "isActive": True,
         "mustChangePassword": False,
+        "callNames": ["伊藤さん"],
     }
+    assert by_name["田中 大輔"]["callNames"] == ["田中さん", "大輔さん"]
     assert by_name["中村 美咲"]["isActive"] is False
     assert by_name["高橋 彩"]["mustChangePassword"] is True
     assert by_name["田中 大輔"]["isPm"] is True

@@ -25,11 +25,13 @@ import type {
 
 import type {
   ActiveUpdate,
+  AddUser,
   AdminMeetingsResponse,
   AdminUserResponse,
   AdminUsersResponse,
   AiExtractionSetting,
   AiExtractionUpdate,
+  CallNamesUpdate,
   CandidatesSaved,
   ConfirmDraft,
   ConfirmSession,
@@ -50,12 +52,14 @@ import type {
   MyTodosResponse,
   ParticipantsUpdate,
   PasswordChange,
+  RolesUpdate,
   SaveCandidates,
   SearchParams,
   SearchResponse,
   SessionCreated,
   SessionResponse,
   SessionsResponse,
+  UserAdded,
   UsersResponse
 } from './model';
 
@@ -383,6 +387,95 @@ export function useAdminListUsers<TData = Awaited<ReturnType<typeof adminListUse
 
 
 
+export const getAddUserUrl = () => {
+
+
+
+
+  return `/api/v1/admin/users`
+}
+
+/**
+ * API-27 (Scope 2): the temporary password is in this answer only (S-11.E-21).
+ * @summary Post User
+ */
+export const addUser = async (addUserBody: AddUser, options?: Parameters<typeof customFetch>[1]): Promise<UserAdded> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<UserAdded>(getAddUserUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(addUserBody)
+  }
+);}
+
+
+
+
+
+export const getAddUserMutationKey = () => ['addUser'] as const;
+
+export const getAddUserMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addUser>>, TError,AddUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addUser>>, TError,AddUserMutationVariables, TContext> => {
+
+const mutationKey = getAddUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addUser>>, AddUserMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddUserMutationResult = NonNullable<Awaited<ReturnType<typeof addUser>>>
+    export type AddUserMutationBody = AddUser
+    export type AddUserMutationError = ErrorType<void>
+    export type AddUserMutationVariables = {data: AddUser}
+
+    /**
+ * @summary Post User
+ */
+export const useAddUser = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addUser>>, TError,AddUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addUser>>,
+        TError,
+        AddUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddUserMutationOptions(options), queryClient);
+    }
+
 export const getSetUserActiveUrl = (userId: string,) => {
 
 
@@ -470,6 +563,186 @@ export const useSetUserActive = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSetUserActiveMutationOptions(options), queryClient);
+    }
+
+export const getUpdateCallNamesUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/call-names`
+}
+
+/**
+ * API-31 (Scope 2)
+ * @summary Put Call Names
+ */
+export const updateCallNames = async (userId: string,
+    callNamesUpdate: CallNamesUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminUserResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminUserResponse>(getUpdateCallNamesUrl(userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(callNamesUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCallNamesMutationKey = () => ['updateCallNames'] as const;
+
+export const getUpdateCallNamesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCallNames>>, TError,UpdateCallNamesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCallNames>>, TError,UpdateCallNamesMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCallNamesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCallNames>>, UpdateCallNamesMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateCallNames(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCallNamesMutationResult = NonNullable<Awaited<ReturnType<typeof updateCallNames>>>
+    export type UpdateCallNamesMutationBody = CallNamesUpdate
+    export type UpdateCallNamesMutationError = ErrorType<void>
+    export type UpdateCallNamesMutationVariables = {userId: string;data: CallNamesUpdate}
+
+    /**
+ * @summary Put Call Names
+ */
+export const useUpdateCallNames = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCallNames>>, TError,UpdateCallNamesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCallNames>>,
+        TError,
+        UpdateCallNamesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCallNamesMutationOptions(options), queryClient);
+    }
+
+export const getToggleRoleUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${userId}/roles`
+}
+
+/**
+ * API-29 (Scope 2)
+ * @summary Put Roles
+ */
+export const toggleRole = async (userId: string,
+    rolesUpdate: RolesUpdate, options?: Parameters<typeof customFetch>[1]): Promise<AdminUserResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminUserResponse>(getToggleRoleUrl(userId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rolesUpdate)
+  }
+);}
+
+
+
+
+
+export const getToggleRoleMutationKey = () => ['toggleRole'] as const;
+
+export const getToggleRoleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleRole>>, TError,ToggleRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof toggleRole>>, TError,ToggleRoleMutationVariables, TContext> => {
+
+const mutationKey = getToggleRoleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toggleRole>>, ToggleRoleMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  toggleRole(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ToggleRoleMutationResult = NonNullable<Awaited<ReturnType<typeof toggleRole>>>
+    export type ToggleRoleMutationBody = RolesUpdate
+    export type ToggleRoleMutationError = ErrorType<void>
+    export type ToggleRoleMutationVariables = {userId: string;data: RolesUpdate}
+
+    /**
+ * @summary Put Roles
+ */
+export const useToggleRole = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleRole>>, TError,ToggleRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof toggleRole>>,
+        TError,
+        ToggleRoleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getToggleRoleMutationOptions(options), queryClient);
     }
 
 export const getLoginUrl = () => {
