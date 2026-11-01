@@ -34,6 +34,16 @@ export function reseed(...flags: string[]) {
   });
 }
 
+/** Rows in the e2e database (backend/tests/e2e_rows.py): sessions by status, other tables as a count. */
+export function rows(...tables: string[]): Record<string, unknown> {
+  const out = execFileSync('uv', ['run', 'python', '-m', 'tests.e2e_rows', ...tables], {
+    cwd: '../backend',
+    env: { ...process.env, ...backendEnv() },
+    encoding: 'utf-8',
+  });
+  return JSON.parse(out) as Record<string, unknown>;
+}
+
 /** S-01 → S-03 (J-01-2 #1). */
 export async function logIn(page: Page, user: keyof typeof users) {
   await page.goto('/login');
