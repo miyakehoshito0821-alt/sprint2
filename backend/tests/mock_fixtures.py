@@ -6,7 +6,8 @@ change of the design index §5 (tag mock-agreed plus G-6..G-8, AC-07-11's i14); 
 fictional (docs/samples/, docs/design/sample-data.md). Dates are as in the mock, whose 「今日」 is
 TODAY; tests.e2e_seed --mock moves every date by (today in Asia/Tokyo - TODAY) days, so what is
 overdue stays the same.
-The draft session s8 and its candidates are left out: drafts (T-09) are Scope 2.
+The draft session s8 and its candidates (T-09, Scope 2) are in DRAFTS and CANDIDATES; the mock
+gives the draft no time, so it is taken as made at 16:00 on its day.
 
 USERS:      (id, name, email, role, must_change_password, call names)
 SESSIONS:   (id, meeting, held_on, seq, participants, raw text file key, confirmed_by, confirmed_at)
@@ -15,6 +16,8 @@ ITEMS:      ("d", id, session, meeting, content, updated_by, updated_at)
             ("t", id, session, meeting, content, assignee, due_on, progress, carryover, updated_by,
              updated_at)
 EXCLUSIONS: (session, content, excluded_by, excluded_at)
+DRAFTS:     (id, meeting, held_on, participants, raw text file key, created_by, created_at)
+CANDIDATES: (session, kind, content, assignee, due_on, AI's assignee, AI's due date), in order
 """
 
 from typing import Any
@@ -38,6 +41,7 @@ RAW_TEXT_FILES = {
     "zentai0924": "全体会_2026-09-24.txt",
     "kokuchi0925": "通知告知打ち合わせ_2026-09-25.txt",
     "kokuchi1008": "通知告知打ち合わせ_2026-10-08.txt",
+    "kokuchi1015": "通知告知打ち合わせ_2026-10-15.txt",
 }
 
 USERS = [
@@ -485,5 +489,40 @@ EXCLUSIONS = [
         "告知ページの原稿を出す（通知告知打ち合わせの ToDo と同じため）",
         "u4",
         "2026-10-13 12:10",
+    ),
+]
+
+# 通知告知 10/15 is a draft: extracted, not yet confirmed (fixtures.ts s8, draftCandidates).
+DRAFTS = [
+    ("s8", "m3", "2026-10-15", "kokuchi", "kokuchi1015", "u2", "2026-10-15 16:00"),
+]
+CANDIDATES = [
+    (
+        "s8",
+        "todo",
+        "告知文の文言を確認する（「再送」など技術用語はなるべく使わない）",
+        "u1",
+        None,
+        True,
+        False,
+    ),
+    (
+        "s8",
+        "todo",
+        "先方が見たいという再送ログの範囲を、山本さんに確認する",
+        "u2",
+        None,
+        True,
+        False,
+    ),
+    ("s8", "todo", "先方向けの案内メールを送る", "u8", "2026-10-20", True, True),
+    (
+        "s8",
+        "open",
+        "先方だけ通知の設定を個別に変えられるようにするか（田中さんが持ち帰り）",
+        None,
+        None,
+        False,
+        False,
     ),
 ]

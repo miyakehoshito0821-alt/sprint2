@@ -269,6 +269,39 @@ def _mock(connection: Connection, password_hash: str, now: datetime.datetime) ->
             updated_at=at(updated_at),
             **values,
         )
+    for key, meeting, held_on, group, raw, by, created_at in mock_fixtures.DRAFTS:
+        with open(
+            os.path.join(SAMPLES, mock_fixtures.RAW_TEXT_FILES[raw]), encoding="utf-8"
+        ) as file:
+            raw_text = file.read()
+        ids[key] = insert(
+            "sessions",
+            meeting_id=ids[meeting],
+            held_on=day(held_on),
+            status="draft",
+            raw_text=raw_text,
+            created_by=ids[by],
+            created_at=at(created_at),
+            updated_by=ids[by],
+            updated_at=at(created_at),
+        ).id
+        for user in mock_fixtures.PARTICIPANTS[group]:
+            insert("session_participants", session_id=ids[key], user_id=ids[user])
+    for position, (key, kind, content, assignee, due_on, ai_assignee, ai_due) in enumerate(
+        mock_fixtures.CANDIDATES
+    ):
+        insert(
+            "candidates",
+            session_id=ids[key],
+            kind=kind,
+            content=content,
+            assignee_id=None if assignee is None else ids[assignee],
+            due_on=day(due_on),
+            ai_assignee_unconfirmed=ai_assignee,
+            ai_due_unconfirmed=ai_due,
+            source="ai",
+            position=position,
+        )
     for session_key, content, by, excluded_at in mock_fixtures.EXCLUSIONS:
         insert(
             "excluded_candidates",

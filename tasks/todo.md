@@ -1036,6 +1036,35 @@
 
 ---
 
+### - [ ] Task 39: 見た目の一致（Scope 2）
+
+**Description:** task 27 の Scope 2 版。07 §4b の手順で、モック（78ae841）と実装の Scope 2 の画面・状態を並べて撮り、2名で判定する。task 28b〜35 の「TC-V-* の Scope 2 の状態が `mock-agreed` と一致する（2名で判定）」をまとめて受け持つ。
+
+**Acceptance criteria:**
+- [x] Scope 2 で実装に入った要素を、比較から外していた一覧（`e2e/visual/support.ts` の `scope1Omitted`）を外す。モックにあって実装に無い data-id は、すべて判定の対象として出す
+- [x] Scope 2 でしか出ない状態を撮る（`e2e/visual/scope2.spec.ts`）
+- [ ] TC-V-* の Scope 2 の状態を2名で判定し、すべて一致（差分があれば直すか、凍結後の変更として記録する）
+- [ ] 判定の結果を 07 §5 に記録する
+
+**Verification:**
+- [x] `cd e2e && npx playwright test -c playwright.visual.config.ts` が 24 件とも通り、`visual/out/index.html` ができる
+- [ ] Manual check: `visual/out/index.html` を2名で判定
+
+**Dependencies:** Task 28b〜35
+
+**Design references:** 07 §4b, TC-V-*, ADR-002
+
+**Files likely touched:** `e2e/visual/*.ts`, `backend/tests/mock_fixtures.py`, `backend/tests/e2e_seed.py`, `docs/design/07-verification-design.md`（§5 の記録）
+
+**Estimated scope:** S
+
+**状況（2026-11-01）:** 撮る仕組みはできた（ブランチ `feature/visual-scope2`）。2名の判定は未着手。
+  - 撮ったのは 85 組（1280）。Scope 1 の 64 組の撮り直しに加えて、Scope 2 でしか出ない状態を `scope2.spec.ts` で足した: TC-V-04 終了した会議、TC-V-05 開催回の下書き・終了した会議・タスク状況の絞り込み、TC-V-06 終了の確認・終了済み、TC-V-08 下書きの再開・下書き保存・再抽出の確認、TC-V-09 内容の修正・原文、TC-V-10 初期・空・読込中・エラー・件数の上限、TC-V-11 追加のダイアログ・仮パスワードの表示（追加・再発行）・呼ばれ方の変更、TC-V-12 終了。Scope 2 で足した要素（NAV の検索、持ち越しバッジ、S-05 の絞り込み、S-06 の会議の終了、S-11 の列とボタン、S-14 の内容、S-01.E-07 の文言）は、既存の状態の撮り直しに入っている
+  - `--mock` のシードに、モックの下書き s8（通知告知 10/15。候補4件）を足した。モックに作成時刻が無いので開催日の 16:00 にした
+  - 実装に無い data-id は、Scope 1 で判定済みの4件（S-03.E-01 の読込中・エラー、S-05 の空の E-STATE-EMPTY）だけ
+  - モックで出せない状態は実装だけを撮った: TC-V-10 の件数の上限（API-26 の truncated を true にした応答）。TC-V-08 の再抽出の確認は、実装に API キーが無いので、API-17 の応答をモックの見本と同じ5件に差し替えて撮った
+  - 既存の `changeFirstProgress`（TC-V-05 タスク状況の成功）が、Scope 2 の絞り込み E-22（同じ「進捗」の選択欄）を押していたので、表の中の進捗に限った
+
 ### 進める順番（Scope 2）
 
 ```
@@ -1055,22 +1084,24 @@ Checkpoint F ─┬─ task 28（BE）─ task 28b（FE）─ task 29
 - [ ] Scope 2 の TC-（E2E と見た目の一致の Scope 2 の行を含む）がすべて緑
 - [ ] 担当 C が、手元で J-01〜J-04 の Scope 2 の手順を通す
 - [ ] 担当 B の承認で `dev` → `main` で本番に出し、TC-SMOKE-1〜4 が通る
-- [ ] チームに確認してから Scope 3 に進む
+- [x] ~~チームに確認してから Scope 3 に進む~~ → Scope 3 は見送り（2026-11-01、利用者が判断。ADR-009）。このプロジェクトの終点はこの Checkpoint G
 
 ---
 
-## Phase 5: Scope 3
+## Phase 5: Scope 3（見送り。ADR-009）
 
-### - [ ] Task 36: N-12 スマートフォン幅（375px）
+2026-11-01、利用者が Scope 3 をやらないと決めた。task 36・37 は行なわない。
+
+### - [ ] ~~Task 36: N-12 スマートフォン幅（375px）~~（見送り。ADR-009）
 - **Acceptance:** TC-N-12 を2名で確かめる（S-03・S-05・S-14 が横スクロールなしで使える）
 - **Design references:** N-12, 07 §4.2
 - **Dependencies:** Checkpoint F
 
-### - [ ] Task 37: N-13 キーボード操作、N-11 WCAG 2.2 AA の点検
+### - [ ] ~~Task 37: N-13 キーボード操作、N-11 WCAG 2.2 AA の点検~~（見送り。ADR-009）
 - **Acceptance:** TC-N-13・TC-N-11 を2名で確かめ、07 §5 に記録する
 - **Design references:** N-11, N-13, 07 §4.2
 - **Dependencies:** Checkpoint F
 
 ### Checkpoint H: 完了
-- [ ] 07 §1 のカバレッジ表の TC- がすべて緑、または手動で判定済み
+- [ ] 07 §1 のカバレッジ表の TC- がすべて緑、または手動で判定済み（Scope 3 の TC-N-11〜13 と 375px の TC-V は除く。ADR-009）
 - [ ] 手動の TC-07-AI を行う（02 §6 #5 は 2026-10-31 に許可。task 38 のあと。架空のサンプルだけ）

@@ -154,19 +154,6 @@ const dataIds = (page: Page) =>
     ...new Set([...document.querySelectorAll('[data-id]')].filter((e) => !e.closest('[data-review-aid]')).map((e) => e.getAttribute('data-id')!)),
   ]);
 
-/** Elements 03 leaves out of Scope 1 (each screen's 「Scope による違い」): not a mismatch. */
-const scope1Omitted: [RegExp, string][] = [
-  [/^NAV\.E-03$/, '03 NAV: 検索は Scope 2'],
-  [/E-TASK-CARRYOVER$/, '03 S-05: 持ち越しバッジは Scope 2（F-26）'],
-  [/^S-05\.E-13$/, '03 S-05: うち持ち越し中は Scope 2（F-26）'],
-  [/^S-05\.E-2[0-2]$/, '03 S-05: タスク状況の絞り込みは Scope 2（F-25）'],
-  [/^S-06\.E-0[3-7]$/, '03 S-06: 会議の終了は Scope 2（F-24）'],
-  [/^S-08\.E-(07|41|43|50|51)$/, '03 S-08: 再抽出・下書きは Scope 2（F-18・F-19）'],
-  [/^S-09\.E-(1[2-4]|4[01])$/, '03 S-09: 内容の修正・原文は Scope 2（F-20・F-22）'],
-  [/^S-11\.E-(0[189]|1[0-5]|2[01]|3[0-2])$/, '03 S-11: 追加・呼ばれ方・再発行は Scope 2'],
-  [/^S-14\.E-06$/, '03 S-14: 最終更新は Scope 2'],
-];
-
 /**
  * Save the pair for one row of 07 §4b: out/<tc>/<name>.mock.png and .impl.png, plus the data-id
  * values the mock shows and the implementation lacks (07 §4b: the data-id must be in the DOM).
@@ -183,13 +170,12 @@ export async function compare(mock: Page, impl: Page, tc: string, state: string,
   await impl.screenshot({ path: path.join(dir, `${name}.impl.png`), fullPage: true, animations: 'disabled' });
   await hide.evaluate((style) => style.remove());
   const implIds = new Set(await dataIds(impl));
-  const absent = (await dataIds(mock)).filter((id) => !implIds.has(id));
-  const omitted = absent.flatMap((id) => scope1Omitted.filter(([re]) => re.test(id)).map(([, why]) => `${id}（${why}）`));
-  const missing = absent.filter((id) => !scope1Omitted.some(([re]) => re.test(id)));
-  writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ tc, state, width, note, missing, omitted }, null, 2));
+  // Scope 2 is built: every data-id of the mock is expected (03's 「Scope による違い」 no longer apply).
+  const missing = (await dataIds(mock)).filter((id) => !implIds.has(id));
+  writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ tc, state, width, note, missing }, null, 2));
 }
 
-/** Both sides at this width (07 §4b: 1280, and 375 for Scope 3). */
+/** Both sides at this width (07 §4b: 1280; 375 was for Scope 3, dropped by ADR-009). */
 export async function setWidth(mock: Page, impl: Page, width: number) {
   await mock.setViewportSize({ width, height: 800 });
   await impl.setViewportSize({ width, height: 800 });
@@ -213,9 +199,10 @@ export async function openTab(mock: Page, impl: Page, name: string) {
   await impl.waitForLoadState('networkidle');
 }
 
-/** The implementation changes the first ToDo's progress (F-12), to a value it does not have yet. */
+/** The implementation changes the first ToDo's progress (F-12), to a value it does not have yet.
+ *  Only the table's: S-05's filter E-22 (Scope 2) is a 進捗 combobox too. */
 export async function changeFirstProgress(impl: Page) {
-  const select = impl.getByRole('combobox', { name: '進捗' }).first();
+  const select = impl.getByRole('table').getByRole('combobox', { name: '進捗' }).first();
   const now = (await select.textContent())?.trim();
   await select.click();
   await impl.getByRole('option', { name: now === '未着手' ? '進行中' : '未着手' }).click();

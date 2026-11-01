@@ -1,4 +1,4 @@
-// TC-V-03 S-03 自分の ToDo (初期・空・読込中・エラー・成功; 375 is Scope 3) and
+// TC-V-03 S-03 自分の ToDo (初期・空・読込中・エラー・成功; 375 is Scope 3, dropped: ADR-009) and
 // TC-V-04 S-04 会議 (初期・読込中・エラー, 作成のダイアログ).
 import { reseed } from '../support';
 import { compare, expect, logInBoth, mockState, test, walkStates } from './support';
