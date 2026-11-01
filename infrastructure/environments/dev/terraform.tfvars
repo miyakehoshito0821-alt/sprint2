@@ -17,11 +17,11 @@ private_subnet_cidrs = ["10.0.10.0/24", "10.0.11.0/24"]
 desired_count = 1
 
 # Commit SHA of the images currently deployed; update before every apply
-frontend_image_tag = "bb8069f8a0ac6eb91fe417c49ead6212ed6d8809"
-backend_image_tag  = "bb8069f8a0ac6eb91fe417c49ead6212ed6d8809"
+frontend_image_tag = "0bfb682e785bfc1f5f4b388fd1e22e0b2b574cec"
+backend_image_tag  = "0bfb682e785bfc1f5f4b388fd1e22e0b2b574cec"
 
 # Set true only after /salt-sprint2/prod/anthropic-api-key has been put by hand (06 §11, ADR-008)
-anthropic_api_key_registered = false
+anthropic_api_key_registered = true
 
 # sub_claim_prefix of `gh api repos/mitsushin71-sudo/SALT_Sprint2/actions/oidc/customization/sub`
 # (immutable form: the repository was created after 2026-07-15)
