@@ -1,0 +1,34 @@
+# Trivy findings accepted by the design (ADR-011). The infra checks workflow passes this file with
+# --ignorefile; a HIGH or CRITICAL finding that is not listed here fails the check.
+# Add an entry only with the decision that accepts it (06 / ADR), and remove it when the reason
+# goes away (for example AWS-0054 when production moves to HTTPS).
+# https://trivy.dev/latest/docs/configuration/filtering/
+misconfigurations:
+  - id: AWS-0054
+    statement: >-
+      Plain HTTP on the ALB. Production is HTTP only until it moves to HTTPS (06 §3); fictional
+      data only until then (02 §6 #5).
+  - id: AWS-0053
+    statement: The ALB is the public entry point of the service by design (06 §1, §3).
+  - id: AWS-0077
+    statement: >-
+      RDS keeps automated backups for 1 day: the Free Plan account refuses more (ADR-007,
+      N-05).
+  - id: AWS-0176
+    statement: The application signs in to RDS with a password from SSM (06 §4); no IAM auth.
+  - id: AWS-0095
+    paths:
+      - "infrastructure/monitoring.tf"
+    statement: >-
+      The alarm topic carries no secrets, only alarm states (06 §7). Encrypting it needs a
+      customer managed KMS key that CloudWatch may use, a monthly cost outside 06 §9.
+  - id: DS-0002
+    paths:
+      - "frontend/Dockerfile"
+    statement: >-
+      The official nginx image starts its master process as root to listen on :80 and runs the
+      workers as the nginx user (06 §1). Moving to an unprivileged image is future work.
+  - id: DS-0002
+    paths:
+      - "backend/Dockerfile.dev"
+    statement: Local development image for Docker Compose only (06 §2); never deployed.

@@ -1,0 +1,120 @@
+# Infra checks on pull requests into dev that touch Terraform, the Dockerfiles, nginx or the
+# lockfiles (ADR-011): terraform fmt / validate and Trivy, summed up in one PR comment that is
+# updated on every push. terraform plan is not run: the state lives only on the operator's
+# machine (06 §5), and plan / apply stay manual.
+# Actions are pinned to the commit SHA of the release in the trailing comment. Trivy is not taken
+# from aquasecurity/trivy-action or setup-trivy (their tags were replaced with malware in March
+# 2026, CVE-2026-33634): the release tarball is downloaded and checked against a fixed SHA-256.
+name: Infra checks
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "infrastructure/**"
+      - "**/Dockerfile*"
+      - "frontend/nginx.conf"
+      - "backend/uv.lock"
+      - "frontend/package-lock.json"
+      - ".trivyignore.yaml"
+      - ".github/workflows/infra-checks.yml"
+      - "scripts/ci/infra-report.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  infra:
+    name: infra (terraform fmt / validate, Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # the summary comment
+    env:
+      OUT: ${{ github.workspace }}/../infra-checks
+      # https://github.com/aquasecurity/trivy/releases/tag/v0.76.1 (checksums.txt; provenance
+      # checked with `gh attestation verify -R aquasecurity/trivy`, 2026-11-02)
+      TRIVY_VERSION: 0.76.1
+      TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: |
+          mkdir -p "$OUT" "$RUNNER_TEMP/trivy"
+          curl -fsSL -o "$RUNNER_TEMP/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/trivy" trivy
+          echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
+
+      # Before terraform init: with infrastructure/.terraform present Trivy reports the modules
+      # twice. Trivy fetches the registry modules itself.
+      - name: Trivy misconfigurations
+        run: |
+          trivy config --quiet --ignorefile .trivyignore.yaml --format json \
+            --output "$OUT/config.json" .
+
+      - name: Trivy vulnerabilities (lockfiles)
+        run: |
+          trivy fs --quiet --scanners vuln --format json --output "$OUT/vuln.json" .
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        working-directory: infrastructure
+        run: |
+          rc=0
+          terraform fmt -check -recursive -diff -no-color > "$OUT/fmt.txt" 2>&1 || rc=$?
+          echo "$rc" > "$OUT/fmt.rc"
+
+      - name: terraform validate
+        working-directory: infrastructure
+        run: |
+          rc=0
+          { terraform init -backend=false -input=false -no-color \
+            && terraform validate -no-color; } > "$OUT/validate.txt" 2>&1 || rc=$?
+          echo "$rc" > "$OUT/validate.rc"
+
+      - name: Build the report
+        if: always()
+        run: |
+          python3 scripts/ci/infra-report.py "$OUT" "${{ github.event.pull_request.head.sha }}" \
+            > "$OUT/report.md"
+          cat "$OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # The token cannot write to pull requests from forks; the step summary still has the report.
+      - name: Comment on the pull request
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          test -s "$OUT/report.md"
+          id="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- infra-checks -->"))) | .id' \
+            | tail -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$OUT/report.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$OUT/report.md" > /dev/null
+          fi
+
+      - name: Result
+        if: always()
+        run: |
+          if [ "$(cat "$OUT/failed" 2>/dev/null)" != "false" ]; then
+            echo "::error::infra checks failed (see the pull request comment or the step summary)"
+            exit 1
+          fi
