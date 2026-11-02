@@ -45,7 +45,7 @@ flowchart LR
 | コンポーネント | 役割 | 実行形態 | 対応する N- |
 |--------------|------|---------|------------|
 | ALB | 利用者からの HTTP（80 番）を受け、nginx の 80 番に渡す。80 番の受け口だけを作り、443 番の受け口は作らない（§3）。待ち時間（アイドルタイムアウト）は 130 秒 | マネージドサービス。パブリックサブネット 2 つにまたがる | N-03, N-04 |
-| nginx コンテナ | ビルドした SPA を返す。`/api/` へのリクエストを `localhost:8000` の FastAPI に中継する。中継の待ち時間（`proxy_read_timeout`）は 130 秒。受け付ける本文の大きさの上限（`client_max_body_size`）は 2MB（05 API-20 の確定の本文は最大約 1MB。ゲート3 G3-7）。SIGTERM を受けたら、新しい接続をやめ、処理中のリクエストを終えてから止まる | ECS タスクのコンテナ（イメージ: ECR `frontend`） | N-01, N-03, N-04 |
+| nginx コンテナ | ビルドした SPA を返す。`/api/` へのリクエストを `localhost:8000` の FastAPI に中継する。中継の待ち時間（`proxy_read_timeout`）は 130 秒。受け付ける本文の大きさの上限（`client_max_body_size`）は 2MB（05 API-20 の確定の本文は最大約 1MB。ゲート3 G3-7）。`/api/` に、クライアントの IP（ALB が `X-Forwarded-For` の最後に足したもの）ごとのレート制限を掛け、超えたら 429 を返す（10 r/s・burst 40。ログインはさらに 10 r/m・burst 5。ヘルスチェックは数えない）。全部の応答に `X-Content-Type-Options`・`X-Frame-Options`・`Content-Security-Policy: frame-ancestors 'none'`・`Referrer-Policy` を付ける（HSTS は付けない。§3）（ADR-010）。SIGTERM を受けたら、新しい接続をやめ、処理中のリクエストを終えてから止まる | ECS タスクのコンテナ（イメージ: ECR `frontend`） | N-01, N-03, N-04 |
 | FastAPI コンテナ | API。8000 番はタスクの外に出さない。`/api/health` でデータベースへの接続も確かめる。SIGTERM を受けたら、新しいリクエストの受け付けをやめ、処理中のリクエストを終えてから止まる | ECS タスクのコンテナ（イメージ: ECR `backend`） | N-03, N-04, N-06, N-07, N-09 |
 | ECS タスク | 上の 2 つのコンテナを動かす。タスク全体で 0.5 vCPU・メモリ 1GB、x86_64。動かす数は 1。起動の仕方は Fargate Spot だけ。止めるときの待ち時間（`stopTimeout`）は 120 秒 | ECS サービス（Fargate Spot） | N-01, N-03, N-04 |
 | RDS | PostgreSQL 18、db.t4g.micro、1 つのアベイラビリティゾーン（Single-AZ）。ストレージは gp3 の 20GB。外からは接続できない。自動バックアップあり、削除保護あり（§6）。この組み合わせを作れないときのフォールバックは §2 の注記 | マネージドサービス。プライベートサブネット 2 つの DB サブネットグループ | N-04, N-05, N-14 |
