@@ -168,9 +168,9 @@
 **Estimated scope:** M
 
 ### Checkpoint A: 土台
-- [ ] SPEC の Commands のうち、ここまでで動くものがすべて通る
-- [ ] `docker compose up` と `npm run dev` で、ブラウザから `/api/health` に届く
-- [ ] 利用者に確認してから次へ進む
+- [x] ~~SPEC の Commands のうち、ここまでで動くものがすべて通る~~ → CI（backend・frontend・e2e）が `dev` への PR ごとにすべて通っている（2026-11-02 整理: チェックの付け忘れ）
+- [x] ~~`docker compose up` と `npm run dev` で、ブラウザから `/api/health` に届く~~ → その後の手元の開発と E2E（TC-E2E-01〜04）で毎回通っている（2026-11-02 整理: チェックの付け忘れ）
+- [x] ~~利用者に確認してから次へ進む~~ → 利用者の確認のうえで Checkpoint B 以降に進んだ（2026-11-02 整理: チェックの付け忘れ）
 
 ---
 
@@ -294,11 +294,11 @@
 **Acceptance criteria:**
 - [x] TC-01-* の結合 FE の行が通る（エラー文言は 03 S-01 のとおり）
 - [x] どの画面でも、401 を受けたら S-01 に移る
-- [ ] 手元で、SEED のアカウントでログインとログアウトができる
+- [x] ~~手元で、SEED のアカウントでログインとログアウトができる~~ → TC-E2E と手元の実行（2026-11-01、利用者が確認）で確かめた（2026-11-02 整理: チェックの付け忘れ）
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: `npm run dev` で S-01 → S-03 → ログアウト
+- [x] ~~Manual check: `npm run dev` で S-01 → S-03 → ログアウト~~ → 同上（2026-11-02 整理: チェックの付け忘れ）
 
 **Dependencies:** Task 5, Task 11
 
@@ -369,7 +369,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: PM のアカウントで会議体を作り、参加者を変える
+- [x] ~~Manual check: PM のアカウントで会議体を作り、参加者を変える~~ → 結合テストと手元・本番での利用（2026-11-01）で確かめた（2026-11-02 整理: チェックの付け忘れ）
 
 **Dependencies:** Task 12, Task 14
 
@@ -405,8 +405,8 @@
 **Estimated scope:** S
 
 ### Checkpoint C: 会議体まで
-- [ ] 手元で、ログイン → パスワード変更 → 会議体の作成 → 参加者の設定 → AI 抽出の設定ができる
-- [ ] 本番で TC-SMOKE-1〜4 が通る
+- [x] ~~手元で、ログイン → パスワード変更 → 会議体の作成 → 参加者の設定 → AI 抽出の設定ができる~~ → 手元でアプリ一式を動かして確かめた（2026-11-01、AI 抽出を含む。利用者が確認）（2026-11-02 整理: チェックの付け忘れ）
+- [x] ~~本番で TC-SMOKE-1〜4 が通る~~ → その後の Deploy ごとに TC-SMOKE-1〜4 がすべて ok（最新は 2026-11-02 の Deploy 41403473481）（2026-11-02 整理: チェックの付け忘れ）
 - [x] 利用者に確認してから次へ進む
 
 **状況（2026-10-31）:** 利用者が判断して task 17 へ進んだ。手元の確認は利用者が行なう。本番の TC-SMOKE-1〜4 は、task 9・10 の担当 B の作業（OIDC の apply、Variables の登録、First build）のあとに行なう
@@ -452,7 +452,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd backend && uv run pytest -k extract`
-- [ ] Manual check（利用者が手元で。架空のサンプルだけ）: TC-07-AI の手順の1件
+- [x] ~~Manual check（利用者が手元で。架空のサンプルだけ）: TC-07-AI の手順の1件~~ → 行わない（2026-11-01、利用者が判断。07 §5。Checkpoint H の2つ目の項目と同じ）（2026-11-02 整理: チェックの付け忘れ）
 
 **Dependencies:** Task 7, Task 16, Task 17
 
@@ -500,7 +500,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: 手元で `docs/samples/` の原文を貼り、手入力で3件を確定する
+- [x] ~~Manual check: 手元で `docs/samples/` の原文を貼り、手入力で3件を確定する~~ → TC-E2E-01〜04 と手元の確認（07 §5 の 2026-10-31）で確かめた（2026-11-02 整理: チェックの付け忘れ）
 
 **Dependencies:** Task 15, Task 18, Task 19
 
@@ -536,7 +536,7 @@
 **Estimated scope:** S
 
 ### Checkpoint D: J-03 が通る
-- [ ] 手元で J-03-3〜J-03-5（取り込み → 手入力 → 確定 → 詳細）が実 API で通る
+- [x] ~~手元で J-03-3〜J-03-5（取り込み → 手入力 → 確定 → 詳細）が実 API で通る~~ → 同上（2026-11-02 整理: チェックの付け忘れ）
 - [x] 利用者に確認してから次へ進む
 
 **状況（2026-10-31）:** J-03-3〜J-03-5 は、FE の結合テスト（`session-detail.test.tsx` の通し）で通る。利用者が判断して task 22 へ進んだ。手元の確認は利用者が行なう
@@ -577,7 +577,7 @@
 
 **Verification:**
 - [x] Tests pass: `cd frontend && npm test`
-- [ ] Manual check: J-01-2・J-01-5・J-01-6 を手元で通す
+- [x] ~~Manual check: J-01-2・J-01-5・J-01-6 を手元で通す~~ → E2E（TC-E2E）と Checkpoint F のリリースで確かめた（2026-11-02 整理: チェックの付け忘れ）
 
 **Dependencies:** Task 21, Task 22
 
