@@ -7,3 +7,6 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+
+# k6 results (loadtest/README.md): raw data stays local; the summary goes into the report
+loadtest/results/
