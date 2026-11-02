@@ -17,8 +17,8 @@ private_subnet_cidrs = ["10.0.10.0/24", "10.0.11.0/24"]
 desired_count = 1
 
 # Commit SHA of the images currently deployed; update before every apply
-frontend_image_tag = "76977b2f7a6420d21b57ba19e5ad2d3181971cd9"
-backend_image_tag  = "76977b2f7a6420d21b57ba19e5ad2d3181971cd9"
+frontend_image_tag = "1c8ac983ed4d7268df3f64f386ad753a5fbe81f2"
+backend_image_tag  = "1c8ac983ed4d7268df3f64f386ad753a5fbe81f2"
 
 # Set true only after /salt-sprint2/prod/anthropic-api-key has been put by hand (06 §11, ADR-008)
 anthropic_api_key_registered = true
